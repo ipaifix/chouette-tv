@@ -103,6 +103,8 @@ var App = App || {};
         return App.$featurePanel;
     }
     App.closeFeature = function (restore) {
+        if (App.dataResetBusy) { return; }
+        if (App.dataResetStarted) { window.location.reload(); return; }
         if (cancelDetails) { cancelDetails(); cancelDetails = null; }
         if (App.releaseHomeArtwork) { App.releaseHomeArtwork(App.$featurePanel); }
         generation++;
@@ -129,6 +131,7 @@ var App = App || {};
         }
     };
     App.onFeatureKeys = function (e) {
+        if (App.dataResetBusy) { e.preventDefault(); return; }
         var key = e.keyCode;
         var current = controls[focus];
         if (key === App.KEY.RETURN || key === App.KEY.ESC) {
@@ -154,6 +157,39 @@ var App = App || {};
             else { current.click(); }
         }
         e.preventDefault();
+    };
+
+    App.showDataPrivacy = function () {
+        var host = surface(I18n.t('Données et confidentialité'), 'privacy');
+        node('p', I18n.t('Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.'), 'feature-muted', host);
+        node('p', I18n.t('Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.'), 'feature-muted', host);
+        node('p', I18n.t('Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr'), 'feature-muted', host);
+        button(I18n.t('Effacer toutes les données…'), function () { App.showDataResetConfirmation(); }, host);
+        focusAt(0);
+    };
+
+    App.showDataResetConfirmation = function () {
+        var host = surface(I18n.t('Effacer toutes les données ?'), 'reset');
+        node('p', I18n.t('Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.'), 'feature-muted', host);
+        button(I18n.t('Annuler'), App.showDataPrivacy, host);
+        var erase = button(I18n.t('Confirmer l’effacement'), function () {
+            if (App.dataResetBusy) { return; }
+            App.dataResetBusy = true; App.dataResetStarted = true;
+            controls.forEach(function (el) { el.disabled = true; });
+            erase.textContent = I18n.t('Effacement…');
+            App.catalogLoadGen = (App.catalogLoadGen || 0) + 1;
+            if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
+            if (App.setBackgroundSuspended) { App.setBackgroundSuspended(true); }
+            Player.stop();
+            Storage.clearAll(function (ok) {
+                App.dataResetBusy = false;
+                if (ok) { window.location.reload(); return; }
+                erase.disabled = false; erase.textContent = I18n.t('Réessayer l’effacement');
+                node('p', I18n.t('L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.'), 'feature-muted', host);
+                focusAt(controls.indexOf(erase));
+            });
+        }, host);
+        focusAt(1);
     };
     App.showProfiles = function () {
         var keepFocus = App.uiState === 'feature' && surfaceType === 'profiles' ? focus : 1;

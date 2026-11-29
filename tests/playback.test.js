@@ -86,6 +86,27 @@ test('AVPlay ignores prepare and listener callbacks after a channel change', () 
     assert.equal(h.statuses.at(-1)[0], 'playing');
 });
 
+test('screensaver follows playback, pause, background, errors and stale stream callbacks', () => {
+    const h = avplayHarness(), states = [];
+    h.webapis.appcommon = { AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
+        setScreenSaver(state) { states.push(state); } };
+    h.avplay.getState = () => 'PLAYING';
+    h.avplay.pause = () => {};
+    h.Player.play('https://example.test/first'); h.callbacks[0].ok();
+    assert.equal(states.at(-1), 0);
+    h.Player.suspend(); assert.equal(states.at(-1), 1);
+    h.listeners[0].onbufferingcomplete(); assert.equal(states.at(-1), 1);
+    h.Player.restore(); assert.equal(states.at(-1), 0);
+    h.Player.pause(); assert.equal(states.at(-1), 1);
+    h.avplay.getState = () => 'PAUSED';
+    h.Player.resume(); assert.equal(states.at(-1), 0);
+    h.listeners[0].onerror('failed'); assert.equal(states.at(-1), 1);
+    h.Player.play('https://example.test/second');
+    h.listeners[0].onbufferingcomplete(); assert.equal(states.at(-1), 1);
+    h.callbacks[1].ok(); assert.equal(states.at(-1), 0);
+    h.Player.stop(); assert.equal(states.at(-1), 1);
+});
+
 test('AVPlay cannot restart playback when preparation finishes after Stop', () => {
     const h = avplayHarness();
     h.Player.play('https://example.test/a');

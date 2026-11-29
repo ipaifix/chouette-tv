@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { firefox } = require('playwright');
+const browsers = require('playwright');
 
 async function main() {
     const root = path.resolve(__dirname, '../app');
@@ -29,8 +29,11 @@ async function main() {
     const origin = `http://127.0.0.1:${server.address().port}`;
     let browser;
     try {
-        browser = await firefox.launch({ headless: true });
-        const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+        const engine = process.env.BROWSER_ENGINE || 'firefox';
+        if (!['firefox', 'chromium'].includes(engine)) { throw Error('Unsupported BROWSER_ENGINE'); }
+        browser = await browsers[engine].launch({ headless: true,
+            ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
+        const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, locale: 'fr-FR' });
         const page = await context.newPage();
         const errors = [];
         const external = [];
@@ -99,6 +102,36 @@ async function main() {
         assert.ok(guideLayout.timelineWidth > 100);
         console.log('PASS Guide TV rows keep a usable timeline width');
         if (process.env.AUDIT_SCREENSHOT) { await page.screenshot({ path: process.env.AUDIT_SCREENSHOT }); }
+        await context.setOffline(true);
+        await page.waitForFunction(() => !document.getElementById('network-status').classList.contains('hidden'));
+        await context.setOffline(false);
+        await page.waitForFunction(() => document.getElementById('network-status').classList.contains('hidden'));
+        console.log('PASS persistent network-loss notice clears on recovery');
+
+        await page.evaluate(() => App.closeFeature());
+        await page.evaluate(() => App.showSettings());
+        await page.locator('#setting-privacy').click();
+        assert.ok((await page.locator('#feature-panel').innerText()).includes('chouette-tv@ouifix.fr'));
+        if (process.env.AUDIT_SCREENSHOT_DIR) {
+            fs.mkdirSync(process.env.AUDIT_SCREENSHOT_DIR, { recursive: true });
+            await page.screenshot({ path: path.join(process.env.AUDIT_SCREENSHOT_DIR, 'privacy.png') });
+        }
+        await page.getByRole('button', { name: 'Effacer toutes les données…' }).click();
+        const confirm = page.getByRole('button', { name: 'Confirmer l’effacement' });
+        assert.equal(await confirm.evaluate(el => el.classList.contains('focused')), false);
+        await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+        assert.ok(await page.evaluate(() => !!Storage.get(Storage.KEYS.playlistUrl)));
+        await page.getByRole('button', { name: 'Effacer toutes les données…' }).click();
+        if (process.env.AUDIT_SCREENSHOT_DIR) {
+            await page.screenshot({ path: path.join(process.env.AUDIT_SCREENSHOT_DIR, 'reset-confirm.png') });
+        }
+        await page.evaluate(() => localStorage.setItem('other-app.keep', 'preserve'));
+        await Promise.all([page.waitForEvent('load'), confirm.click()]);
+        await page.waitForFunction(() => App.uiState === 'settings');
+        assert.equal(await page.evaluate(() => Storage.get(Storage.KEYS.playlistUrl)), '');
+        assert.equal(await page.evaluate(() => localStorage.getItem('chouette-tv.catalogCache')), null);
+        assert.equal(await page.evaluate(() => localStorage.getItem('other-app.keep')), 'preserve');
+        console.log('PASS privacy, safe cancel and confirmed reset return to first-run settings');
         assert.deepEqual(errors, [], 'uncaught browser errors');
         assert.deepEqual(external, [], 'no request to an external source');
         console.log('PASS no uncaught JavaScript error or external network request');

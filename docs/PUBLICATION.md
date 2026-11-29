@@ -61,6 +61,11 @@ réécrire l’historique ne suffit pas.
 - Source de test pour reviewers : aucun ancien flux n’est présenté comme garanti disponible ou autorisé.
 - Qualification sur les TV cibles et vérification d’un premier lancement sans donnée personnelle.
 
+Les écritures utilisent `wgt-private`, sans import automatique des anciens fichiers
+partagés. Réglages → Données et confidentialité permet un effacement confirmé.
+L’économiseur suit les états du lecteur ; une perte réseau affiche une notification
+persistante. Les essais physiques sur TV restent indispensables.
+
 Pour préparer une copie finale :
 
 ```sh

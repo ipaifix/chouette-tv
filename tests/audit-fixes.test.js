@@ -202,15 +202,15 @@ test('journal cache writes and reads small batches and rejects interrupted snaps
 });
 
 test('a failed journal promotion leaves the previous offline snapshot untouched', async () => {
-    const old = 'previous working cache', files = new Map([['/documents/chouette-tv-catalog.jsonl', old]]);
-    const file = name => ({ fullPath: '/documents/' + name, openStream(mode, done) {
+    const old = 'previous working cache', files = new Map([['/wgt-private/chouette-tv-catalog.jsonl', old]]);
+    const file = name => ({ fullPath: '/wgt-private/' + name, openStream(mode, done) {
         files.set(this.fullPath, ''); const pathname = this.fullPath;
         done({ write(chunk) { files.set(pathname, files.get(pathname) + chunk); }, close() {} });
     } });
-    const dir = { fullPath: '/documents', resolve: file, createFile: file, moveTo(from, to, overwrite, done, fail) { fail(); } };
+    const dir = { fullPath: '/wgt-private', resolve: file, createFile: file, moveTo(from, to, overwrite, done, fail) { fail(); } };
     const { Storage } = load(['data-jobs', 'storage'], { tizen: { filesystem: { resolve(name, done) { done(dir); } } } });
     const ok = await new Promise(resolve => Storage.saveCatalogCache({ fingerprint: 'new', catalog: empty() }, resolve));
-    assert.equal(ok, false); assert.equal(files.get('/documents/chouette-tv-catalog.jsonl'), old);
+    assert.equal(ok, false); assert.equal(files.get('/wgt-private/chouette-tv-catalog.jsonl'), old);
 });
 
 test('background suspension stops guide/history/follow work and invalidates old requests', () => {

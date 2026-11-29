@@ -15,6 +15,24 @@ var Player = (function createPlaybackController() {
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
     var pausedFlag = false, timePollTimer = null, TIME_POLL_MS = 500;
     var subtitlesSilent = false, selectedAudioIndex = -1, selectedTextIndex = -1;
+    var activeVideo = false, background = false;
+
+    function updateScreenSaver() {
+        attempt(function () {
+            var common = webapis.appcommon;
+            if (!common || !common.setScreenSaver) { return; }
+            var states = common.AppCommonScreenSaverState;
+            common.setScreenSaver(activeVideo && !background ? states.SCREEN_SAVER_OFF : states.SCREEN_SAVER_ON,
+                function () {}, function () {});
+        });
+    }
+
+    function reportStatus(status) {
+        if (status === 'playing') { activeVideo = true; }
+        else if (status === 'paused' || status === 'ended' || status === 'error' || status === 'blocked') { activeVideo = false; }
+        updateScreenSaver();
+        statusCb.apply(null, arguments);
+    }
 
     function attempt(operation) {
         try { return operation(); } catch (unsupported) { return undefined; }
@@ -22,6 +40,7 @@ var Player = (function createPlaybackController() {
 
     function init(onStatus) {
         if (typeof onStatus === 'function') { statusCb = onStatus; }
+        updateScreenSaver();
         if (hasAvplay) { return; }
         videoEl = document.getElementById('html5-player');
         if (!videoEl) { return; }
@@ -32,10 +51,10 @@ var Player = (function createPlaybackController() {
             timeupdate: emitTime,
             pause: function () { pausedFlag = true; },
             play: function () { pausedFlag = false; },
-            seeking: function () { statusCb('seeking'); },
-            seeked: function () { statusCb('seeked'); emitTime(); },
-            waiting: function () { statusCb('buffering'); },
-            canplay: function () { if (!videoEl.paused) { statusCb('playing'); } }
+            seeking: function () { reportStatus('seeking'); },
+            seeked: function () { reportStatus('seeked'); emitTime(); },
+            waiting: function () { reportStatus('buffering'); },
+            canplay: function () { if (!videoEl.paused) { reportStatus('playing'); } }
         };
         Object.keys(callbacks).forEach(function (event) { videoEl.addEventListener(event, callbacks[event]); });
     }
@@ -162,6 +181,8 @@ var Player = (function createPlaybackController() {
     }
 
     function stop() {
+        activeVideo = false;
+        updateScreenSaver();
         playbackToken++;
         clearAutoplayResume();
         stopTimePoll();
@@ -192,7 +213,7 @@ var Player = (function createPlaybackController() {
         function guarded(action) {
             return function () { if (session === playbackToken) { action.apply(null, arguments); } };
         }
-        function failure(error) { statusCb('error', error && error.message ? error.message : error); }
+        function failure(error) { reportStatus('error', error && error.message ? error.message : error); }
         try {
             var native = webapis.avplay;
             native.open(address);
@@ -203,14 +224,14 @@ var Player = (function createPlaybackController() {
             native.setDisplayRect(viewport.x, viewport.y, viewport.w, viewport.h);
             native.setListener({
                 onerror: guarded(failure),
-                onbufferingstart: guarded(function () { statusCb('buffering'); }),
+                onbufferingstart: guarded(function () { reportStatus('buffering'); }),
                 oncurrentplaytime: guarded(emitTime),
-                onbufferingcomplete: guarded(function () { if (!pausedFlag) { statusCb('playing'); } emitTime(); }),
+                onbufferingcomplete: guarded(function () { if (!pausedFlag) { reportStatus('playing'); } emitTime(); }),
                 onsubtitlechange: guarded(function (duration, text) { emitSubtitle(subtitlesSilent ? '' : text); }),
                 onstreamcompleted: guarded(function () {
                     playbackToken++;
                     attempt(function () { native.stop(); });
-                    stopTimePoll(); pausedFlag = false; emitSubtitle(''); statusCb('ended');
+                    stopTimePoll(); pausedFlag = false; emitSubtitle(''); reportStatus('ended');
                 })
             });
             native.prepareAsync(guarded(function () {
@@ -220,7 +241,7 @@ var Player = (function createPlaybackController() {
                     subtitlesSilent = false;
                     native.play();
                     pausedFlag = false;
-                    startTimePoll(); refreshSelectedFromStream(); statusCb('playing'); emitTime();
+                    startTimePoll(); refreshSelectedFromStream(); reportStatus('playing'); emitTime();
                 } catch (error) { failure(error); }
             }), guarded(failure));
         } catch (error) { failure(error); }
@@ -242,20 +263,20 @@ var Player = (function createPlaybackController() {
 
     function openBrowser(address) {
         var session = playbackToken;
-        if (!videoEl) { statusCb('error', I18n.t('Lecteur vidéo HTML5 introuvable')); return; }
+        if (!videoEl) { reportStatus('error', I18n.t('Lecteur vidéo HTML5 introuvable')); return; }
         function current() { return session === playbackToken; }
         videoEl.onplaying = function () {
             if (!current()) { return; }
-            clearAutoplayResume(); pausedFlag = false; statusCb('playing'); emitTime();
+            clearAutoplayResume(); pausedFlag = false; reportStatus('playing'); emitTime();
         };
         videoEl.onended = function () {
-            if (current()) { playbackToken++; clearAutoplayResume(); pausedFlag = false; statusCb('ended'); }
+            if (current()) { playbackToken++; clearAutoplayResume(); pausedFlag = false; reportStatus('ended'); }
         };
         videoEl.onerror = function () {
-            if (current()) { statusCb('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo')); }
+            if (current()) { reportStatus('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo')); }
         };
         applyDisplayMode();
-        statusCb('buffering');
+        reportStatus('buffering');
         var hls = /\.m3u8(?:[?#]|$)/i.test(address);
         if (!hls || videoEl.canPlayType('application/vnd.apple.mpegurl')) {
             videoEl.src = address;
@@ -264,10 +285,10 @@ var Player = (function createPlaybackController() {
         }
         requestHls(function (Library) {
             if (!current()) { return; }
-            if (!Library || !Library.isSupported()) { statusCb('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
+            if (!Library || !Library.isSupported()) { reportStatus('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
             hlsInstance = new Library();
             hlsInstance.on(Library.Events.ERROR, function (event, error) {
-                if (current() && error.fatal) { statusCb('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type })); }
+                if (current() && error.fatal) { reportStatus('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type })); }
             });
             hlsInstance.attachMedia(videoEl);
             hlsInstance.loadSource(address);
@@ -287,14 +308,14 @@ var Player = (function createPlaybackController() {
         if (session !== playbackToken || !videoEl) { return; }
         var promise;
         try { promise = videoEl.play(); }
-        catch (error) { statusCb('error', I18n.t('Lecture vidéo indisponible')); return; }
+        catch (error) { reportStatus('error', I18n.t('Lecture vidéo indisponible')); return; }
         if (!promise || typeof promise.catch !== 'function') { return; }
         promise.catch(function (error) {
             if (session !== playbackToken || !error || error.name !== 'NotAllowedError') { return; }
             clearAutoplayResume();
             autoplayResume = function () { clearAutoplayResume(); tryPlay(session); };
             ['click', 'keydown'].forEach(function (event) { document.addEventListener(event, autoplayResume); });
-            statusCb('blocked');
+            reportStatus('blocked');
         });
     }
 
@@ -305,7 +326,7 @@ var Player = (function createPlaybackController() {
                 if (st === 'PLAYING') {
                     webapis.avplay.pause();
                     pausedFlag = true;
-                    statusCb('paused');
+                    reportStatus('paused');
                     emitTime();
                     return true;
                 }
@@ -315,7 +336,7 @@ var Player = (function createPlaybackController() {
         if (videoEl && !videoEl.paused) {
             videoEl.pause();
             pausedFlag = true;
-            statusCb('paused');
+            reportStatus('paused');
             emitTime();
             return true;
         }
@@ -329,14 +350,14 @@ var Player = (function createPlaybackController() {
                 if (st === 'PAUSED') {
                     webapis.avplay.play();
                     pausedFlag = false;
-                    statusCb('playing');
+                    reportStatus('playing');
                     emitTime();
                     return true;
                 }
                 if (st === 'READY' || st === 'IDLE') {
                     webapis.avplay.play();
                     pausedFlag = false;
-                    statusCb('playing');
+                    reportStatus('playing');
                     return true;
                 }
             } catch (e) {}
@@ -345,7 +366,7 @@ var Player = (function createPlaybackController() {
         if (videoEl && videoEl.paused) {
             tryPlay();
             pausedFlag = false;
-            statusCb('playing');
+            reportStatus('playing');
             emitTime();
             return true;
         }
@@ -417,22 +438,22 @@ var Player = (function createPlaybackController() {
         if (hasAvplay) {
             try {
                 var ms = Math.round(seconds * 1000);
-                statusCb('seeking');
+                reportStatus('seeking');
                 webapis.avplay.seekTo(ms, function () {
                     if (token !== playbackToken) { return; }
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                 }, function () {
                     if (token !== playbackToken) { return; }
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                 });
                 return true;
             } catch (e) {
                 try {
                     webapis.avplay.seekTo(Math.round(seconds * 1000));
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                     return true;
                 } catch (e2) {
                     return false;
@@ -454,8 +475,8 @@ var Player = (function createPlaybackController() {
     function decoderLifecycle(method) {
         if (hasAvplay) { attempt(function () { webapis.avplay[method](); }); }
     }
-    function suspend() { decoderLifecycle('suspend'); }
-    function restore() { decoderLifecycle('restore'); }
+    function suspend() { background = true; updateScreenSaver(); decoderLifecycle('suspend'); }
+    function restore() { background = false; decoderLifecycle('restore'); updateScreenSaver(); }
 
     function refreshSelectedFromStream() {
         if (hasAvplay) {

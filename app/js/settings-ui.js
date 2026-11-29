@@ -277,6 +277,9 @@ var App = App || {};
         App.$settingLang.addEventListener('click', App.cycleLanguage);
     }
     App.showLanguageSetting();
+    if (App.$settingPrivacy && App.$settingPrivacy.addEventListener) {
+        App.$settingPrivacy.addEventListener('click', function () { App.showDataPrivacy(); });
+    }
     (function bindSettingsInputClicks() {
         var inputs = [App.$settingXtreamServer, App.$settingXtreamUser,
             App.$settingXtreamPass, App.$settingUrl, App.$settingEpg];

@@ -294,7 +294,20 @@ var I18n = (function () {
             "Avec : {cast}": "Cast: {cast}",
             "Réalisation : {director}": "Director: {director}",
             "Audio : {track}": "Audio: {track}",
-            "Langue : {name}": "Language: {name}"
+            "Langue : {name}": "Language: {name}",
+            "Données et confidentialité": "Data and privacy",
+            "Connexion réseau interrompue. Vérifiez la connexion du téléviseur.": "Network connection lost. Check the TV’s network connection.",
+            "Connexion réseau rétablie": "Network connection restored",
+            "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "This player supplies no channels, playlist or subscription. Only use sources you are allowed to access.",
+            "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV access details, profiles, favorites, searches and playback positions are stored on this device. Access details are not encrypted by the application. Your provider and image hosts receive your requests and IP address.",
+            "Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr": "No project telemetry. Support: chouette-tv@ouifix.fr",
+            "Effacer toutes les données…": "Erase all data…",
+            "Effacer toutes les données ?": "Erase all data?",
+            "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV access details, every profile, favorite, history and cache for this app will be removed. You will need to set up your source again.",
+            "Confirmer l’effacement": "Confirm erasure",
+            "Effacement…": "Erasing…",
+            "Réessayer l’effacement": "Retry erasure",
+            "L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.": "Full erasure could not be confirmed. Try again. Back restarts the app; some data may remain."
         },
         nl: {
             "Accueil": "Start",
@@ -583,7 +596,20 @@ var I18n = (function () {
             "Avec : {cast}": "Met: {cast}",
             "Réalisation : {director}": "Regie: {director}",
             "Audio : {track}": "Audio: {track}",
-            "Langue : {name}": "Taal: {name}"
+            "Langue : {name}": "Taal: {name}",
+            "Données et confidentialité": "Gegevens en privacy",
+            "Connexion réseau interrompue. Vérifiez la connexion du téléviseur.": "Netwerkverbinding verbroken. Controleer de netwerkverbinding van de tv.",
+            "Connexion réseau rétablie": "Netwerkverbinding hersteld",
+            "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "Deze speler levert geen zenders, afspeellijst of abonnement. Gebruik alleen bronnen die je mag raadplegen.",
+            "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV-toegang, profielen, favorieten, zoekopdrachten en afspeelposities worden op dit apparaat opgeslagen. Toegangsgegevens worden niet door de app versleuteld. Je provider en de hosts van afbeeldingen ontvangen je verzoeken en IP-adres.",
+            "Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr": "Geen projecttelemetrie. Support: chouette-tv@ouifix.fr",
+            "Effacer toutes les données…": "Alle gegevens wissen…",
+            "Effacer toutes les données ?": "Alle gegevens wissen?",
+            "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV-toegang, alle profielen, favorieten, geschiedenis en caches van deze app worden verwijderd. Je moet je bron opnieuw instellen.",
+            "Confirmer l’effacement": "Wissen bevestigen",
+            "Effacement…": "Bezig met wissen…",
+            "Réessayer l’effacement": "Wissen opnieuw proberen",
+            "L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.": "Volledig wissen kon niet worden bevestigd. Probeer opnieuw. Terug start de app opnieuw; sommige gegevens kunnen achterblijven."
         }
     };
 

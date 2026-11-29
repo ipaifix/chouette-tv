@@ -40,7 +40,7 @@ test('public app starts without importing foreign accounts from preferences or s
     assert.equal(hydrated, true);
     assert.equal(Storage.get(Storage.KEYS.xtreamUser), '');
     assert.equal(localStorage.entries.get('personal.xtreamUser'), 'private-user');
-    assert.deepEqual([...new Set(opened)], ['documents/chouette-tv-settings.json']);
+    assert.deepEqual([...new Set(opened)], ['wgt-private/chouette-tv-settings.json']);
 });
 test('legacy migration is opt-in and remains functional for a private variant', () => {
     const { Storage, localStorage } = storage({ storageNamespace: 'personal', legacyStorageNamespace: 'old-player' }, { 'old-player.xtreamUser': 'demo' });
@@ -96,6 +96,8 @@ test('audit reports real-host credential URLs but accepts reserved-domain fixtur
     assert.equal(JSON.stringify(findings).includes(secret), false);
     assert.equal(scanText('https://example.invalid/get.php?username=demo&password=demo', 'fixture').length, 0);
     assert.equal(scanText('person@example.invalid', 'fixture').length, 0);
+    assert.equal(scanText('chouette-tv@ouifix.fr', 'public-support').length, 0);
+    assert.equal(scanText(['someone-else', 'ouifix.fr'].join('@'), 'private-contact')[0].rule, 'email-address');
     assert.equal(scanText(origin + '/live/user/pass/7.ts', 'fixture')[0].rule, 'authenticated-url');
     assert.equal(scanText('a reference to private-provider', 'fixture', ['private-provider'])[0].rule, 'known-private-value');
 });

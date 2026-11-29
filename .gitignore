@@ -8,6 +8,9 @@ creeds.ignore
 app/.tizen-rds/
 .DS_Store
 
+# Local agent instructions (not for the public repo)
+AGENTS.md
+
 # Private branding, source accounts, reports, drafts and generated variants
 private/
 dist/

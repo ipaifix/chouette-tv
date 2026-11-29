@@ -44,6 +44,10 @@ requêtes externes et contrôle configuration, navigation et rechargement.
 recherche et mémoire du processus sur ordinateur. `node tools/audit-netflix-light.js`
 exécute les diagnostics synthétiques. Ces mesures ne remplacent pas un profilage TV.
 
+Le parcours navigateur accepte aussi `BROWSER_ENGINE=chromium` et
+`BROWSER_EXECUTABLE` pour utiliser un Chrome local dans un profil temporaire.
+`AUDIT_SCREENSHOT_DIR` conserve les captures de confidentialité et confirmation.
+
 ## EPG facultatif
 
 `make-channels.js` rapproche les identifiants d’une playlist d’un checkout local

@@ -10,7 +10,7 @@ var App = App || {};
      *   EPG: saved URL, else Xtream xmltv.php, else url-tvg="" from M3U header
      *
      * Persistence: Storage module (localStorage + preference + documents file).
-     * Catalogue: snapshot documents/<namespace>-catalog.json — chargé au boot depuis
+     * Catalogue: snapshot wgt-private/<namespace>-catalog.json — chargé au boot depuis
      *   le cache ; actualisation réseau manuelle depuis Réglages.
      */
 
@@ -166,6 +166,7 @@ var App = App || {};
         '$settingRefresh': 'setting-refresh',
         '$settingCancel': 'setting-cancel',
         '$settingLang': 'setting-lang',
+        '$settingPrivacy': 'setting-privacy',
         '$exit': 'exit-confirm',
         '$exitYes': 'exit-yes',
         '$exitNo': 'exit-no',
@@ -227,7 +228,7 @@ var App = App || {};
         var raw = [
             App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass,
             App.$settingUrl, App.$settingEpg,
-            App.$settingSave, App.$settingRefresh, App.$settingCancel, App.$settingLang
+            App.$settingSave, App.$settingRefresh, App.$settingCancel, App.$settingLang, App.$settingPrivacy
         ];
         for (var i = 0; i < raw.length; i++) {
             if (raw[i]) { App.settingsFocusables.push(raw[i]); }

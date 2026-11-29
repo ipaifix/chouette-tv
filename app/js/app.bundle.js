@@ -214,7 +214,7 @@ var DataJobs = (function () {
 
 
 /* ==== storage.js ==== */
-/* Persistent settings: localStorage + tizen.preference + documents/ file.
+/* Persistent settings: localStorage + tizen.preference + app-private files.
  * Each build has its own namespace; legacy migration is explicitly opt-in. */
 var Storage = (function () {
     'use strict';
@@ -243,16 +243,17 @@ var Storage = (function () {
     }
 
     var SETTINGS_FILE_NAME = brand.storageNamespace + '-settings.json';
-    var SETTINGS_FILE = 'documents/' + SETTINGS_FILE_NAME;
+    var PRIVATE_ROOT = 'wgt-private';
+    var SETTINGS_FILE = PRIVATE_ROOT + '/' + SETTINGS_FILE_NAME;
     var SETTINGS_FILE_NAME_LEGACY = brand.legacyStorageNamespace ? brand.legacyStorageNamespace + '-settings.json' : '';
-    var SETTINGS_FILE_LEGACY = SETTINGS_FILE_NAME_LEGACY ? 'documents/' + SETTINGS_FILE_NAME_LEGACY : '';
+    var SETTINGS_FILE_LEGACY = SETTINGS_FILE_NAME_LEGACY ? PRIVATE_ROOT + '/' + SETTINGS_FILE_NAME_LEGACY : '';
 
     /* Catalogue snapshot (live/vod/series) — fichier séparé, trop gros pour settings. */
     var CATALOG_FILE_NAME = brand.storageNamespace + '-catalog.json';
-    var CATALOG_FILE = 'documents/' + CATALOG_FILE_NAME;
+    var CATALOG_FILE = PRIVATE_ROOT + '/' + CATALOG_FILE_NAME;
     var CATALOG_LS_KEY = PREFIX_NEW + 'catalogCache';
     var CATALOG_JOURNAL_NAME = brand.storageNamespace + '-catalog.jsonl';
-    var CATALOG_JOURNAL = 'documents/' + CATALOG_JOURNAL_NAME;
+    var CATALOG_JOURNAL = PRIVATE_ROOT + '/' + CATALOG_JOURNAL_NAME;
     var CATALOG_PENDING_NAME = brand.storageNamespace + '-catalog.pending.jsonl';
     var catalogWriting = false;
     var catalogPending = null;
@@ -271,6 +272,7 @@ var Storage = (function () {
     var fileFlushTimer = null;
     var fileFlushInProgress = false;
     var fileFlushAgain = false;
+    var resetting = false, resetBusy = false, classicWrites = 0;
 
     function hasTizenPreference() {
         return typeof tizen !== 'undefined' && tizen.preference &&
@@ -290,6 +292,7 @@ var Storage = (function () {
     }
 
     function readRaw(key) {
+        if (resetting) { return ''; }
         if (Object.prototype.hasOwnProperty.call(storeCache, key)) {
             return storeCache[key];
         }
@@ -330,6 +333,7 @@ var Storage = (function () {
     }
 
     function writeRaw(key, value) {
+        if (resetting) { return; }
         value = value == null ? '' : String(value);
         /* Keep empty values too: a failed deletion must not revive stale storage. */
         storeCache[key] = value;
@@ -375,6 +379,7 @@ var Storage = (function () {
     }
 
     function applySettingsObject(obj, onlyIfEmpty) {
+        if (resetting) { return; }
         if (!obj || typeof obj !== 'object') { return; }
         var k;
         for (k in obj) {
@@ -503,6 +508,7 @@ var Storage = (function () {
     function flush() {
         clearTimeout(fileFlushTimer);
         fileFlushTimer = null;
+        if (resetting) { return; }
         if (fileFlushInProgress) {
             fileFlushAgain = true;
             return;
@@ -525,6 +531,7 @@ var Storage = (function () {
     }
 
     function scheduleFlush() {
+        if (resetting) { return; }
         clearTimeout(fileFlushTimer);
         fileFlushTimer = setTimeout(flush, 50);
     }
@@ -599,10 +606,13 @@ var Storage = (function () {
     }
 
     function writeNamedFileClassic(fileName, json, done) {
+        if (resetting) { if (done) { done(false); } return; }
+        classicWrites++;
         var completed = false;
         function finish(ok) {
             if (completed) { return; }
             completed = true;
+            classicWrites--;
             if (done) { done(ok); }
         }
         if (!hasTizenFilesystem() || typeof tizen.filesystem.resolve !== 'function') {
@@ -634,7 +644,7 @@ var Storage = (function () {
             }
         }
         try {
-            tizen.filesystem.resolve('documents', resolved, function () { finish(false); }, 'rw');
+            tizen.filesystem.resolve(PRIVATE_ROOT, resolved, function () { finish(false); }, 'rw');
         } catch (eResolve) {
             if (completed) { throw eResolve; }
             finish(false);
@@ -660,6 +670,7 @@ var Storage = (function () {
     }
 
     function saveCatalogCache(payload, done) {
+        if (resetting) { if (done) { done(false); } return; }
         var size = 0;
         ['live', 'vod', 'series'].forEach(function (type) {
             size += payload && payload.catalog && payload.catalog[type] && payload.catalog[type].items.length || 0;
@@ -722,7 +733,7 @@ var Storage = (function () {
         /* Never truncate the working cache. Only replace it after the temporary journal is closed. */
         if (!hasTizenFilesystem() || typeof tizen.filesystem.resolve !== 'function') { finish(false); return; }
         try {
-            tizen.filesystem.resolve('documents', function (dir) {
+            tizen.filesystem.resolve(PRIVATE_ROOT, function (dir) {
                 if (typeof dir.moveTo !== 'function') { finish(false); return; }
                 var file;
                 try { file = dir.resolve(CATALOG_PENDING_NAME); }
@@ -733,7 +744,10 @@ var Storage = (function () {
                 try {
                     file.openStream('w', function (opened) {
                         stream = opened;
-                        DataJobs.writeCatalog(payload, function (chunk) { stream.write(chunk); }, function () {
+                        DataJobs.writeCatalog(payload, function (chunk) {
+                            if (resetting) { throw new Error('Storage reset'); }
+                            stream.write(chunk);
+                        }, function () {
                             try { stream.close(); stream = null; }
                             catch (eClose) { finish(false); return; }
                             try {
@@ -807,6 +821,92 @@ var Storage = (function () {
         });
     }
 
+    /* Freeze writers until page reload, drain in-flight writes, then delete only
+     * this build's namespaces. Never read shared documents during startup: an
+     * old development file must not resurrect credentials after reinstall. */
+    function clearAll(done) {
+        if (resetBusy) { return; }
+        resetBusy = true;
+        var keys = Object.keys(storeCache).concat(SETTINGS_KEYS, [CATALOG_LS_KEY]);
+        Object.keys(KEYS).forEach(function (name) { keys.push(KEYS[name]); });
+        keys = keys.concat(parseRegistry(readRaw(KEYS.profileRegistry)));
+        resetting = true;
+        clearTimeout(fileFlushTimer); fileFlushTimer = null; fileFlushAgain = false;
+        if (catalogPending && catalogPending.done) { catalogPending.done(false); }
+        catalogPending = null;
+        var completed = false, ok = true;
+        function finish(success) {
+            if (completed) { return; }
+            completed = true; resetBusy = false; clearTimeout(timeout);
+            storeCache = Object.create(null);
+            if (done) { done(success); }
+        }
+        var timeout = setTimeout(function () { finish(false); }, 10000);
+        function owned(key) {
+            return typeof key === 'string' && (key.indexOf(PREFIX_NEW) === 0 ||
+                (PREFIX_OLD && key.indexOf(PREFIX_OLD) === 0));
+        }
+        function removeValues() {
+            try {
+                var local = window.localStorage;
+                for (var j = 0; j < local.length; j++) { keys.push(local.key(j)); }
+                if (hasTizenPreference() && typeof tizen.preference.getAll === 'function') {
+                    tizen.preference.getAll().forEach(function (entry) { keys.push(entry.key); });
+                }
+            } catch (eList) { ok = false; }
+            var original = keys.slice();
+            original.forEach(function (key) { var legacy = legacyKeyFor(key); if (legacy) { keys.push(legacy); } });
+            keys.filter(function (key, index) { return owned(key) && keys.indexOf(key) === index; }).forEach(function (key) {
+                try { window.localStorage.removeItem(key); } catch (eLocal) { ok = false; }
+                if (hasTizenPreference()) {
+                    try {
+                        if (tizen.preference.exists(key)) { tizen.preference.remove(key); }
+                    } catch (ePref) { ok = false; }
+                }
+            });
+        }
+        function removeFiles() {
+            if (!hasTizenFilesystem()) { finish(ok); return; }
+            var names = [], roots = [PRIVATE_ROOT, 'documents'];
+            [brand.storageNamespace, brand.legacyStorageNamespace].forEach(function (namespace) {
+                if (!namespace) { return; }
+                ['-settings.json', '-catalog.json', '-catalog.jsonl', '-catalog.pending.jsonl'].forEach(function (suffix) {
+                    names.push(namespace + suffix);
+                });
+            });
+            function nextRoot() {
+                if (completed) { return; }
+                if (!roots.length) { finish(ok); return; }
+                var root = roots.shift();
+                try {
+                    tizen.filesystem.resolve(root, function (dir) {
+                        var queue = names.slice();
+                        function nextFile() {
+                            if (completed) { return; }
+                            if (!queue.length) { nextRoot(); return; }
+                            var file;
+                            try { file = dir.resolve(queue.shift()); }
+                            catch (eMissing) { if (!eMissing || eMissing.name !== 'NotFoundError') { ok = false; } nextFile(); return; }
+                            try { dir.deleteFile(file.fullPath, nextFile, function () { ok = false; nextFile(); }); }
+                            catch (eDelete) { ok = false; nextFile(); }
+                        }
+                        nextFile();
+                    }, function (error) {
+                        if (!error || error.name !== 'NotFoundError') { ok = false; }
+                        nextRoot();
+                    }, 'rw');
+                } catch (eRoot) { ok = false; nextRoot(); }
+            }
+            nextRoot();
+        }
+        function drain() {
+            if (completed) { return; }
+            if (fileFlushInProgress || catalogWriting || classicWrites) { setTimeout(drain, 10); return; }
+            removeValues(); removeFiles();
+        }
+        drain();
+    }
+
     return {
         KEYS: KEYS,
         LEGACY_KEYS: LEGACY_KEYS,
@@ -818,6 +918,7 @@ var Storage = (function () {
         scopedKey: scopedKey,
         flush: flush,
         hydrate: hydrate,
+        clearAll: clearAll,
         saveCatalogCache: saveCatalogCache,
         loadCatalogCache: loadCatalogCache
     };
@@ -1121,7 +1222,20 @@ var I18n = (function () {
             "Avec : {cast}": "Cast: {cast}",
             "Réalisation : {director}": "Director: {director}",
             "Audio : {track}": "Audio: {track}",
-            "Langue : {name}": "Language: {name}"
+            "Langue : {name}": "Language: {name}",
+            "Données et confidentialité": "Data and privacy",
+            "Connexion réseau interrompue. Vérifiez la connexion du téléviseur.": "Network connection lost. Check the TV’s network connection.",
+            "Connexion réseau rétablie": "Network connection restored",
+            "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "This player supplies no channels, playlist or subscription. Only use sources you are allowed to access.",
+            "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV access details, profiles, favorites, searches and playback positions are stored on this device. Access details are not encrypted by the application. Your provider and image hosts receive your requests and IP address.",
+            "Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr": "No project telemetry. Support: chouette-tv@ouifix.fr",
+            "Effacer toutes les données…": "Erase all data…",
+            "Effacer toutes les données ?": "Erase all data?",
+            "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV access details, every profile, favorite, history and cache for this app will be removed. You will need to set up your source again.",
+            "Confirmer l’effacement": "Confirm erasure",
+            "Effacement…": "Erasing…",
+            "Réessayer l’effacement": "Retry erasure",
+            "L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.": "Full erasure could not be confirmed. Try again. Back restarts the app; some data may remain."
         },
         nl: {
             "Accueil": "Start",
@@ -1410,7 +1524,20 @@ var I18n = (function () {
             "Avec : {cast}": "Met: {cast}",
             "Réalisation : {director}": "Regie: {director}",
             "Audio : {track}": "Audio: {track}",
-            "Langue : {name}": "Taal: {name}"
+            "Langue : {name}": "Taal: {name}",
+            "Données et confidentialité": "Gegevens en privacy",
+            "Connexion réseau interrompue. Vérifiez la connexion du téléviseur.": "Netwerkverbinding verbroken. Controleer de netwerkverbinding van de tv.",
+            "Connexion réseau rétablie": "Netwerkverbinding hersteld",
+            "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "Deze speler levert geen zenders, afspeellijst of abonnement. Gebruik alleen bronnen die je mag raadplegen.",
+            "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV-toegang, profielen, favorieten, zoekopdrachten en afspeelposities worden op dit apparaat opgeslagen. Toegangsgegevens worden niet door de app versleuteld. Je provider en de hosts van afbeeldingen ontvangen je verzoeken en IP-adres.",
+            "Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr": "Geen projecttelemetrie. Support: chouette-tv@ouifix.fr",
+            "Effacer toutes les données…": "Alle gegevens wissen…",
+            "Effacer toutes les données ?": "Alle gegevens wissen?",
+            "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV-toegang, alle profielen, favorieten, geschiedenis en caches van deze app worden verwijderd. Je moet je bron opnieuw instellen.",
+            "Confirmer l’effacement": "Wissen bevestigen",
+            "Effacement…": "Bezig met wissen…",
+            "Réessayer l’effacement": "Wissen opnieuw proberen",
+            "L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.": "Volledig wissen kon niet worden bevestigd. Probeer opnieuw. Terug start de app opnieuw; sommige gegevens kunnen achterblijven."
         }
     };
 
@@ -2490,6 +2617,24 @@ var Player = (function createPlaybackController() {
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
     var pausedFlag = false, timePollTimer = null, TIME_POLL_MS = 500;
     var subtitlesSilent = false, selectedAudioIndex = -1, selectedTextIndex = -1;
+    var activeVideo = false, background = false;
+
+    function updateScreenSaver() {
+        attempt(function () {
+            var common = webapis.appcommon;
+            if (!common || !common.setScreenSaver) { return; }
+            var states = common.AppCommonScreenSaverState;
+            common.setScreenSaver(activeVideo && !background ? states.SCREEN_SAVER_OFF : states.SCREEN_SAVER_ON,
+                function () {}, function () {});
+        });
+    }
+
+    function reportStatus(status) {
+        if (status === 'playing') { activeVideo = true; }
+        else if (status === 'paused' || status === 'ended' || status === 'error' || status === 'blocked') { activeVideo = false; }
+        updateScreenSaver();
+        statusCb.apply(null, arguments);
+    }
 
     function attempt(operation) {
         try { return operation(); } catch (unsupported) { return undefined; }
@@ -2497,6 +2642,7 @@ var Player = (function createPlaybackController() {
 
     function init(onStatus) {
         if (typeof onStatus === 'function') { statusCb = onStatus; }
+        updateScreenSaver();
         if (hasAvplay) { return; }
         videoEl = document.getElementById('html5-player');
         if (!videoEl) { return; }
@@ -2507,10 +2653,10 @@ var Player = (function createPlaybackController() {
             timeupdate: emitTime,
             pause: function () { pausedFlag = true; },
             play: function () { pausedFlag = false; },
-            seeking: function () { statusCb('seeking'); },
-            seeked: function () { statusCb('seeked'); emitTime(); },
-            waiting: function () { statusCb('buffering'); },
-            canplay: function () { if (!videoEl.paused) { statusCb('playing'); } }
+            seeking: function () { reportStatus('seeking'); },
+            seeked: function () { reportStatus('seeked'); emitTime(); },
+            waiting: function () { reportStatus('buffering'); },
+            canplay: function () { if (!videoEl.paused) { reportStatus('playing'); } }
         };
         Object.keys(callbacks).forEach(function (event) { videoEl.addEventListener(event, callbacks[event]); });
     }
@@ -2637,6 +2783,8 @@ var Player = (function createPlaybackController() {
     }
 
     function stop() {
+        activeVideo = false;
+        updateScreenSaver();
         playbackToken++;
         clearAutoplayResume();
         stopTimePoll();
@@ -2667,7 +2815,7 @@ var Player = (function createPlaybackController() {
         function guarded(action) {
             return function () { if (session === playbackToken) { action.apply(null, arguments); } };
         }
-        function failure(error) { statusCb('error', error && error.message ? error.message : error); }
+        function failure(error) { reportStatus('error', error && error.message ? error.message : error); }
         try {
             var native = webapis.avplay;
             native.open(address);
@@ -2678,14 +2826,14 @@ var Player = (function createPlaybackController() {
             native.setDisplayRect(viewport.x, viewport.y, viewport.w, viewport.h);
             native.setListener({
                 onerror: guarded(failure),
-                onbufferingstart: guarded(function () { statusCb('buffering'); }),
+                onbufferingstart: guarded(function () { reportStatus('buffering'); }),
                 oncurrentplaytime: guarded(emitTime),
-                onbufferingcomplete: guarded(function () { if (!pausedFlag) { statusCb('playing'); } emitTime(); }),
+                onbufferingcomplete: guarded(function () { if (!pausedFlag) { reportStatus('playing'); } emitTime(); }),
                 onsubtitlechange: guarded(function (duration, text) { emitSubtitle(subtitlesSilent ? '' : text); }),
                 onstreamcompleted: guarded(function () {
                     playbackToken++;
                     attempt(function () { native.stop(); });
-                    stopTimePoll(); pausedFlag = false; emitSubtitle(''); statusCb('ended');
+                    stopTimePoll(); pausedFlag = false; emitSubtitle(''); reportStatus('ended');
                 })
             });
             native.prepareAsync(guarded(function () {
@@ -2695,7 +2843,7 @@ var Player = (function createPlaybackController() {
                     subtitlesSilent = false;
                     native.play();
                     pausedFlag = false;
-                    startTimePoll(); refreshSelectedFromStream(); statusCb('playing'); emitTime();
+                    startTimePoll(); refreshSelectedFromStream(); reportStatus('playing'); emitTime();
                 } catch (error) { failure(error); }
             }), guarded(failure));
         } catch (error) { failure(error); }
@@ -2717,20 +2865,20 @@ var Player = (function createPlaybackController() {
 
     function openBrowser(address) {
         var session = playbackToken;
-        if (!videoEl) { statusCb('error', I18n.t('Lecteur vidéo HTML5 introuvable')); return; }
+        if (!videoEl) { reportStatus('error', I18n.t('Lecteur vidéo HTML5 introuvable')); return; }
         function current() { return session === playbackToken; }
         videoEl.onplaying = function () {
             if (!current()) { return; }
-            clearAutoplayResume(); pausedFlag = false; statusCb('playing'); emitTime();
+            clearAutoplayResume(); pausedFlag = false; reportStatus('playing'); emitTime();
         };
         videoEl.onended = function () {
-            if (current()) { playbackToken++; clearAutoplayResume(); pausedFlag = false; statusCb('ended'); }
+            if (current()) { playbackToken++; clearAutoplayResume(); pausedFlag = false; reportStatus('ended'); }
         };
         videoEl.onerror = function () {
-            if (current()) { statusCb('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo')); }
+            if (current()) { reportStatus('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo')); }
         };
         applyDisplayMode();
-        statusCb('buffering');
+        reportStatus('buffering');
         var hls = /\.m3u8(?:[?#]|$)/i.test(address);
         if (!hls || videoEl.canPlayType('application/vnd.apple.mpegurl')) {
             videoEl.src = address;
@@ -2739,10 +2887,10 @@ var Player = (function createPlaybackController() {
         }
         requestHls(function (Library) {
             if (!current()) { return; }
-            if (!Library || !Library.isSupported()) { statusCb('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
+            if (!Library || !Library.isSupported()) { reportStatus('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
             hlsInstance = new Library();
             hlsInstance.on(Library.Events.ERROR, function (event, error) {
-                if (current() && error.fatal) { statusCb('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type })); }
+                if (current() && error.fatal) { reportStatus('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type })); }
             });
             hlsInstance.attachMedia(videoEl);
             hlsInstance.loadSource(address);
@@ -2762,14 +2910,14 @@ var Player = (function createPlaybackController() {
         if (session !== playbackToken || !videoEl) { return; }
         var promise;
         try { promise = videoEl.play(); }
-        catch (error) { statusCb('error', I18n.t('Lecture vidéo indisponible')); return; }
+        catch (error) { reportStatus('error', I18n.t('Lecture vidéo indisponible')); return; }
         if (!promise || typeof promise.catch !== 'function') { return; }
         promise.catch(function (error) {
             if (session !== playbackToken || !error || error.name !== 'NotAllowedError') { return; }
             clearAutoplayResume();
             autoplayResume = function () { clearAutoplayResume(); tryPlay(session); };
             ['click', 'keydown'].forEach(function (event) { document.addEventListener(event, autoplayResume); });
-            statusCb('blocked');
+            reportStatus('blocked');
         });
     }
 
@@ -2780,7 +2928,7 @@ var Player = (function createPlaybackController() {
                 if (st === 'PLAYING') {
                     webapis.avplay.pause();
                     pausedFlag = true;
-                    statusCb('paused');
+                    reportStatus('paused');
                     emitTime();
                     return true;
                 }
@@ -2790,7 +2938,7 @@ var Player = (function createPlaybackController() {
         if (videoEl && !videoEl.paused) {
             videoEl.pause();
             pausedFlag = true;
-            statusCb('paused');
+            reportStatus('paused');
             emitTime();
             return true;
         }
@@ -2804,14 +2952,14 @@ var Player = (function createPlaybackController() {
                 if (st === 'PAUSED') {
                     webapis.avplay.play();
                     pausedFlag = false;
-                    statusCb('playing');
+                    reportStatus('playing');
                     emitTime();
                     return true;
                 }
                 if (st === 'READY' || st === 'IDLE') {
                     webapis.avplay.play();
                     pausedFlag = false;
-                    statusCb('playing');
+                    reportStatus('playing');
                     return true;
                 }
             } catch (e) {}
@@ -2820,7 +2968,7 @@ var Player = (function createPlaybackController() {
         if (videoEl && videoEl.paused) {
             tryPlay();
             pausedFlag = false;
-            statusCb('playing');
+            reportStatus('playing');
             emitTime();
             return true;
         }
@@ -2892,22 +3040,22 @@ var Player = (function createPlaybackController() {
         if (hasAvplay) {
             try {
                 var ms = Math.round(seconds * 1000);
-                statusCb('seeking');
+                reportStatus('seeking');
                 webapis.avplay.seekTo(ms, function () {
                     if (token !== playbackToken) { return; }
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                 }, function () {
                     if (token !== playbackToken) { return; }
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                 });
                 return true;
             } catch (e) {
                 try {
                     webapis.avplay.seekTo(Math.round(seconds * 1000));
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                     return true;
                 } catch (e2) {
                     return false;
@@ -2929,8 +3077,8 @@ var Player = (function createPlaybackController() {
     function decoderLifecycle(method) {
         if (hasAvplay) { attempt(function () { webapis.avplay[method](); }); }
     }
-    function suspend() { decoderLifecycle('suspend'); }
-    function restore() { decoderLifecycle('restore'); }
+    function suspend() { background = true; updateScreenSaver(); decoderLifecycle('suspend'); }
+    function restore() { background = false; decoderLifecycle('restore'); updateScreenSaver(); }
 
     function refreshSelectedFromStream() {
         if (hasAvplay) {
@@ -3385,7 +3533,7 @@ var App = App || {};
      *   EPG: saved URL, else Xtream xmltv.php, else url-tvg="" from M3U header
      *
      * Persistence: Storage module (localStorage + preference + documents file).
-     * Catalogue: snapshot documents/<namespace>-catalog.json — chargé au boot depuis
+     * Catalogue: snapshot wgt-private/<namespace>-catalog.json — chargé au boot depuis
      *   le cache ; actualisation réseau manuelle depuis Réglages.
      */
 
@@ -3541,6 +3689,7 @@ var App = App || {};
         '$settingRefresh': 'setting-refresh',
         '$settingCancel': 'setting-cancel',
         '$settingLang': 'setting-lang',
+        '$settingPrivacy': 'setting-privacy',
         '$exit': 'exit-confirm',
         '$exitYes': 'exit-yes',
         '$exitNo': 'exit-no',
@@ -3602,7 +3751,7 @@ var App = App || {};
         var raw = [
             App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass,
             App.$settingUrl, App.$settingEpg,
-            App.$settingSave, App.$settingRefresh, App.$settingCancel, App.$settingLang
+            App.$settingSave, App.$settingRefresh, App.$settingCancel, App.$settingLang, App.$settingPrivacy
         ];
         for (var i = 0; i < raw.length; i++) {
             if (raw[i]) { App.settingsFocusables.push(raw[i]); }
@@ -9283,6 +9432,9 @@ var App = App || {};
         App.$settingLang.addEventListener('click', App.cycleLanguage);
     }
     App.showLanguageSetting();
+    if (App.$settingPrivacy && App.$settingPrivacy.addEventListener) {
+        App.$settingPrivacy.addEventListener('click', function () { App.showDataPrivacy(); });
+    }
     (function bindSettingsInputClicks() {
         var inputs = [App.$settingXtreamServer, App.$settingXtreamUser,
             App.$settingXtreamPass, App.$settingUrl, App.$settingEpg];
@@ -12385,6 +12537,8 @@ var App = App || {};
         return App.$featurePanel;
     }
     App.closeFeature = function (restore) {
+        if (App.dataResetBusy) { return; }
+        if (App.dataResetStarted) { window.location.reload(); return; }
         if (cancelDetails) { cancelDetails(); cancelDetails = null; }
         if (App.releaseHomeArtwork) { App.releaseHomeArtwork(App.$featurePanel); }
         generation++;
@@ -12411,6 +12565,7 @@ var App = App || {};
         }
     };
     App.onFeatureKeys = function (e) {
+        if (App.dataResetBusy) { e.preventDefault(); return; }
         var key = e.keyCode;
         var current = controls[focus];
         if (key === App.KEY.RETURN || key === App.KEY.ESC) {
@@ -12436,6 +12591,39 @@ var App = App || {};
             else { current.click(); }
         }
         e.preventDefault();
+    };
+
+    App.showDataPrivacy = function () {
+        var host = surface(I18n.t('Données et confidentialité'), 'privacy');
+        node('p', I18n.t('Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.'), 'feature-muted', host);
+        node('p', I18n.t('Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.'), 'feature-muted', host);
+        node('p', I18n.t('Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr'), 'feature-muted', host);
+        button(I18n.t('Effacer toutes les données…'), function () { App.showDataResetConfirmation(); }, host);
+        focusAt(0);
+    };
+
+    App.showDataResetConfirmation = function () {
+        var host = surface(I18n.t('Effacer toutes les données ?'), 'reset');
+        node('p', I18n.t('Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.'), 'feature-muted', host);
+        button(I18n.t('Annuler'), App.showDataPrivacy, host);
+        var erase = button(I18n.t('Confirmer l’effacement'), function () {
+            if (App.dataResetBusy) { return; }
+            App.dataResetBusy = true; App.dataResetStarted = true;
+            controls.forEach(function (el) { el.disabled = true; });
+            erase.textContent = I18n.t('Effacement…');
+            App.catalogLoadGen = (App.catalogLoadGen || 0) + 1;
+            if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
+            if (App.setBackgroundSuspended) { App.setBackgroundSuspended(true); }
+            Player.stop();
+            Storage.clearAll(function (ok) {
+                App.dataResetBusy = false;
+                if (ok) { window.location.reload(); return; }
+                erase.disabled = false; erase.textContent = I18n.t('Réessayer l’effacement');
+                node('p', I18n.t('L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.'), 'feature-muted', host);
+                focusAt(controls.indexOf(erase));
+            });
+        }, host);
+        focusAt(1);
     };
     App.showProfiles = function () {
         var keepFocus = App.uiState === 'feature' && surfaceType === 'profiles' ? focus : 1;
@@ -13192,6 +13380,7 @@ var App = App || {};
                 else if (el === App.$settingRefresh) { App.refreshCatalogFromSettings(); }
                 else if (el === App.$settingCancel) { App.hideSettings(); }
                 else if (el && el === App.$settingLang && App.cycleLanguage) { App.cycleLanguage(); }
+                else if (el === App.$settingPrivacy) { App.showDataPrivacy(); }
                 else if (App.isSettingsInput(el)) {
                     if (App.settingsEditing) {
                         App.blurSettingsInputs();
@@ -13264,6 +13453,41 @@ var App = App || {};
 
     /* Invalide les callbacks réseau périmés (Save rapide, double boot, etc.). */
     App.catalogLoadGen = 0;
+
+    App.startNetworkMonitor = function () {
+        if (App.networkMonitorStarted) { return; }
+        App.networkMonitorStarted = true;
+        var network = null, listener = null;
+        function update(online) {
+            var previous = App.networkOnline;
+            App.networkOnline = online;
+            var banner = document.getElementById('network-status');
+            if (banner) { banner.classList.toggle('hidden', online); }
+            if (online && previous === false) { App.toast(I18n.t('Connexion réseau rétablie')); }
+        }
+        function check() {
+            try { if (network) { update(network.isConnectedToGateway()); return; } } catch (e) {}
+            if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') { update(navigator.onLine); }
+        }
+        window.addEventListener('offline', function () { update(false); });
+        window.addEventListener('online', check);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { check(); } });
+        try {
+            if (typeof webapis !== 'undefined' && webapis.network) {
+                network = webapis.network;
+                listener = network.addNetworkStateChangeListener(function (state) {
+                    var states = network.NetworkState || {};
+                    if (state === states.INTERNET_DISCONNECTED || state === states.GATEWAY_DISCONNECTED) { update(false); }
+                    else if (state === states.INTERNET_CONNECTED || state === states.GATEWAY_CONNECTED) { update(true); }
+                    else { check(); }
+                });
+            }
+        } catch (eNetwork) {}
+        window.addEventListener('unload', function () {
+            try { if (network && listener !== null) { network.removeNetworkStateChangeListener(listener); } } catch (e) {}
+        });
+        check();
+    };
 
     
 
@@ -13613,6 +13837,7 @@ var App = App || {};
             Player.setTimeUpdate(App.onPlayerTimeUpdate);
             Player.setSubtitleHandler(App.setSubtitleText);
             App.registerTvKeys();
+            App.startNetworkMonitor();
             App.bindHomeBrandActions();
             if (typeof App.bindBrowseListClicks === 'function') {
                 App.bindBrowseListClicks();
@@ -13630,6 +13855,7 @@ var App = App || {};
                 }
             });
             document.addEventListener('visibilitychange', function () {
+                if (App.dataResetStarted) { return; }
                 if (document.hidden) {
                     if (App.hideNextEpisodePrompt) { App.hideNextEpisodePrompt(true); }
                     App.persistResumePosition(true);

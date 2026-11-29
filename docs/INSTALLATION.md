@@ -81,7 +81,7 @@ bash tools/build-bundle.sh
 node tools/build-variant.js branding/public.json dist/chouette-update/app
 ```
 
-Open that generated project, select the same signing profile and TV, then run it again. Keep the application identity and author certificate consistent. A development reinstall or uninstall may retain credentials; see [privacy notes](PRIVACY.md).
+Open that generated project, select the same signing profile and TV, then run it again. Keep the application identity and author certificate consistent. Files now use app-private storage. Older development versions may have left shared files; use **Réglages → Données et confidentialité → Effacer toutes les données** to erase this app's known data. Verify uninstall/reinstall on the target TV; see [privacy notes](PRIVACY.md).
 
 ## Troubleshooting
 

@@ -6,6 +6,41 @@ var App = App || {};
     /* Invalide les callbacks réseau périmés (Save rapide, double boot, etc.). */
     App.catalogLoadGen = 0;
 
+    App.startNetworkMonitor = function () {
+        if (App.networkMonitorStarted) { return; }
+        App.networkMonitorStarted = true;
+        var network = null, listener = null;
+        function update(online) {
+            var previous = App.networkOnline;
+            App.networkOnline = online;
+            var banner = document.getElementById('network-status');
+            if (banner) { banner.classList.toggle('hidden', online); }
+            if (online && previous === false) { App.toast(I18n.t('Connexion réseau rétablie')); }
+        }
+        function check() {
+            try { if (network) { update(network.isConnectedToGateway()); return; } } catch (e) {}
+            if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') { update(navigator.onLine); }
+        }
+        window.addEventListener('offline', function () { update(false); });
+        window.addEventListener('online', check);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { check(); } });
+        try {
+            if (typeof webapis !== 'undefined' && webapis.network) {
+                network = webapis.network;
+                listener = network.addNetworkStateChangeListener(function (state) {
+                    var states = network.NetworkState || {};
+                    if (state === states.INTERNET_DISCONNECTED || state === states.GATEWAY_DISCONNECTED) { update(false); }
+                    else if (state === states.INTERNET_CONNECTED || state === states.GATEWAY_CONNECTED) { update(true); }
+                    else { check(); }
+                });
+            }
+        } catch (eNetwork) {}
+        window.addEventListener('unload', function () {
+            try { if (network && listener !== null) { network.removeNetworkStateChangeListener(listener); } } catch (e) {}
+        });
+        check();
+    };
+
     
 
     App.loadEpg = function () {
@@ -354,6 +389,7 @@ var App = App || {};
             Player.setTimeUpdate(App.onPlayerTimeUpdate);
             Player.setSubtitleHandler(App.setSubtitleText);
             App.registerTvKeys();
+            App.startNetworkMonitor();
             App.bindHomeBrandActions();
             if (typeof App.bindBrowseListClicks === 'function') {
                 App.bindBrowseListClicks();
@@ -371,6 +407,7 @@ var App = App || {};
                 }
             });
             document.addEventListener('visibilitychange', function () {
+                if (App.dataResetStarted) { return; }
                 if (document.hidden) {
                     if (App.hideNextEpisodePrompt) { App.hideNextEpisodePrompt(true); }
                     App.persistResumePosition(true);
