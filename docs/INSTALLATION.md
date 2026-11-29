@@ -1,4 +1,16 @@
-# Install on a Samsung TV with VS Code
+# Install Chouette TV on a Samsung TV
+
+## Install with Apps2Samsung
+
+1. Install [Apps2Samsung](https://apps2samsung.com/) on your computer or phone. Connect it to the same local network as the TV.
+2. Follow the [Developer Mode steps below](#3-enable-developer-mode-on-the-tv). Enter the local IP address of the device running Apps2Samsung as the host, then reboot the TV.
+3. Open Apps2Samsung, scan for TVs and select yours. Search the catalog for **Chouette TV**. If it appears, select it. If you have a Chouette TV `.wgt` package, you can instead choose **Custom WGT/TPK** and open the file. If neither is available, use the [source installation guide](#install-from-source-with-vs-code) below.
+4. Select **Install** and complete the Samsung account sign-in if prompted so Apps2Samsung can sign the package for your TV.
+5. Open **Chouette TV** on the TV. In **Réglages**, enter your Xtream account or M3U playlist URL.
+
+See the [Apps2Samsung installation wiki](https://github.com/Apps2Samsung/Apps2Samsung/wiki) for device-specific help.
+
+## Install from source with VS Code
 
 This guide installs Chouette TV on your own Samsung Tizen TV through Developer Mode. It is a development installation, not a store submission. Checked against Samsung's documentation on 15 October 2026; this documentation update did not include a physical-TV installation test.
 

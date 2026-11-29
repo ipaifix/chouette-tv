@@ -4,7 +4,7 @@ An IPTV player for **Samsung Smart TVs running Tizen**, designed for remote-cont
 
 Chouette TV includes **no channels, playlists, subscriptions or source accounts**. Connect your own source in Settings on first launch. The interface is available in French, English and Dutch. You can change the language in Settings.
 
-[Install on your TV with VS Code](docs/INSTALLATION.md) · [Screenshots](#screenshots) · [Build and customize](#development-and-customization)
+[Install on your Samsung TV](docs/INSTALLATION.md) · [Screenshots](#screenshots) · [Build and customize](#development-and-customization)
 
 ![Chouette TV movie catalogue with fictional films and demonstration artwork](docs/screenshots/movies.png)
 
@@ -19,7 +19,9 @@ Chouette TV includes **no channels, playlists, subscriptions or source accounts*
 
 ## Install on a Samsung TV
 
-Follow the [step-by-step VS Code installation guide](docs/INSTALLATION.md). It covers the Samsung Tizen TV extension, Developer Mode, connecting the TV, creating a Samsung certificate, signing and running the app.
+To install from the catalog if listed, or from a Chouette TV `.wgt` file, follow the [Apps2Samsung instructions](docs/INSTALLATION.md#install-with-apps2samsung).
+
+To build from source, follow the [VS Code installation guide](docs/INSTALLATION.md#install-from-source-with-vs-code). It covers the Samsung Tizen TV extension, Developer Mode, connecting the TV, creating a Samsung certificate, signing and running the app.
 
 The repository contains source code. The build tool prepares an unsigned Tizen project; signing and installation require your own certificate and TV connection. Playback formats and compatibility depend on the TV model and firmware.
 
