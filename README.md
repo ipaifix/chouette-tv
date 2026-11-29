@@ -1,5 +1,7 @@
 # Chouette TV
 
+<img src="branding/chouette/logo.svg" alt="Chouette TV logo" width="128">
+
 An IPTV player for **Samsung Smart TVs running Tizen**, designed for remote-control navigation. Browse live TV, movies and series, explore the programme guide, and keep separate local viewing profiles.
 
 Chouette TV includes **no channels, playlists, subscriptions or source accounts**. Connect your own source in Settings on first launch. The interface is available in French, English and Dutch. You can change the language in Settings.
