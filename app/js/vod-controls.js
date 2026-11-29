@@ -42,16 +42,17 @@ var App = App || {};
     }
 
     App.updateAspectActionLabels = function () {
-        var label = 'Aspect · ' + Player.currentModeLabel();
+        var mode = Player.currentModeLabel();
+        var label = I18n.t('Aspect · {mode}', { mode: mode });
         if (App.$vodActionAspect) { App.$vodActionAspect.textContent = label; }
         if (App.$infoActionAspect) { App.$infoActionAspect.textContent = label; }
-        if (App.$infoMode) { App.$infoMode.textContent = Player.currentModeLabel(); }
+        if (App.$infoMode) { App.$infoMode.textContent = mode; }
     }
 
     App.cycleAspectFromOverlay = function () {
         var mode = Player.cycleDisplayMode(1);
         App.updateAspectActionLabels();
-        App.toast('Aspect: ' + mode);
+        App.toast(I18n.t('Aspect : {mode}', { mode: mode }));
         return mode;
     }
 

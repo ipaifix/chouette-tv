@@ -18,7 +18,8 @@ function load(opts) {
             get: function (k) { return saved[k] || ''; },
             set: function (k, v) { saved[k] = v; },
             flush: function () {}
-        }
+        },
+        console: { warn: function () {} }
     };
     if (opts.navigator !== undefined) { ctx.navigator = opts.navigator; }
     vm.createContext(ctx);
@@ -32,10 +33,23 @@ test('French is the source: returned as-is in French', () => {
     assert.equal(I18n.t('Réglages'), 'Réglages');
 });
 
-test('English and Dutch lookups, with French fallback for an unknown string', () => {
+test('English and Dutch lookups, with English then French fallback', () => {
     assert.equal(load({ navigator: { language: 'en-GB' } }).I18n.t('Réglages'), 'Settings');
     assert.equal(load({ navigator: { language: 'nl-NL' } }).I18n.t('Réglages'), 'Instellingen');
     assert.equal(load({ navigator: { language: 'nl-NL' } }).I18n.t('Pas dans la table'), 'Pas dans la table');
+});
+
+test('Dutch falls back to English before French for a key missing only in nl', () => {
+    const { I18n } = load({ navigator: { language: 'nl-NL' } });
+    I18n._tables.en['Clé seulement EN'] = 'English only';
+    assert.equal(I18n.t('Clé seulement EN'), 'English only');
+    delete I18n._tables.en['Clé seulement EN'];
+});
+
+test('plural picks the singular or plural key', () => {
+    const en = load({ navigator: { language: 'en' } }).I18n;
+    assert.equal(en.plural(1, '{n} résultat', '{n} résultats'), '1 result');
+    assert.equal(en.plural(3, '{n} résultat', '{n} résultats'), '3 results');
 });
 
 test('placeholders are filled in every language', () => {
@@ -47,7 +61,7 @@ test('placeholders are filled in every language', () => {
 });
 
 test('{app} is the product name from Branding, so white-label variants translate too', () => {
-    const ctx = { Branding: { name: 'Owl TV' }, navigator: { language: 'en' } };
+    const ctx = { Branding: { name: 'Owl TV' }, navigator: { language: 'en' }, console: { warn: function () {} } };
     vm.createContext(ctx);
     vm.runInContext(fs.readFileSync(path.join(JS, 'i18n.js'), 'utf8'), ctx);
     assert.equal(ctx.I18n.t('Quitter {app} ?'), 'Exit Owl TV?');
@@ -80,18 +94,25 @@ function sourceFiles() {
     return fs.readdirSync(JS).filter((f) => f.endsWith('.js') && f !== 'app.bundle.js' && f !== 'i18n.js');
 }
 
-/* Every I18n.t('…') key in the sources and every data-i18n text or attribute in index.html. */
+/* Every I18n.t('…') / I18n.t("…") and I18n.plural keys, plus data-i18n in index.html. */
 function decode(s) {
     return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 }
 
 function usedKeys() {
     const keys = new Set();
-    const call = /I18n\.t\(\s*'((?:[^'\\]|\\.)*)'/g;
+    const callSingle = /I18n\.t\(\s*'((?:[^'\\]|\\.)*)'/g;
+    const callDouble = /I18n\.t\(\s*"((?:[^"\\]|\\.)*)"/g;
+    const plural = /I18n\.plural\(\s*[^,]+,\s*'((?:[^'\\]|\\.)*)'\s*,\s*'((?:[^'\\]|\\.)*)'/g;
     for (const f of sourceFiles()) {
         const src = fs.readFileSync(path.join(JS, f), 'utf8');
         let m;
-        while ((m = call.exec(src))) { keys.add(m[1].replace(/\\'/g, "'")); }
+        while ((m = callSingle.exec(src))) { keys.add(m[1].replace(/\\'/g, "'")); }
+        while ((m = callDouble.exec(src))) { keys.add(m[1].replace(/\\"/g, '"')); }
+        while ((m = plural.exec(src))) {
+            keys.add(m[1].replace(/\\'/g, "'"));
+            keys.add(m[2].replace(/\\'/g, "'"));
+        }
     }
     const html = fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8');
     const text = /<([a-z0-9]+)\b[^>]*\sdata-i18n(?=[\s>])[^>]*>([^<]*)<\/\1>/g;
@@ -141,6 +162,11 @@ test('placeholders match between French and each translation', () => {
     }
 });
 
+const BARE_FR_UI = [
+    'Maintenant', '☆ Favori', '★ Favori', 'Programme —', 'Actualisation',
+    'Aspect ·', 'Aspect:', 'En direct', 'Sans image'
+];
+
 test('no accented French literal is left outside I18n.t()', () => {
     const accent = /[éèêàâçùûôîïëÉÈÀÇ]/;
     const literal = /'((?:[^'\\\n]|\\.)*)'/g;
@@ -152,8 +178,34 @@ test('no accented French literal is left outside I18n.t()', () => {
             let m;
             while ((m = literal.exec(code))) {
                 if (!accent.test(m[1])) { continue; }
-                if (/I18n\.t\(\s*$/.test(code.slice(0, m.index))) { continue; }
+                if (/I18n\.(?:t|plural)\(\s*$/.test(code.slice(0, m.index))) { continue; }
+                if (/I18n\.(?:t|plural)\([^)]*$/.test(code.slice(0, m.index)) &&
+                    /I18n\.(?:t|plural)\(/.test(code.slice(0, m.index))) {
+                    /* inside a multi-arg I18n.plural(…, 'a', 'b') call on the same line */
+                    const before = code.slice(0, m.index);
+                    if (/I18n\.plural\([^;]*$/.test(before)) { continue; }
+                }
                 offenders.push(f + ':' + (i + 1) + ' ' + m[1]);
+            }
+        });
+    }
+    assert.deepEqual(offenders, []);
+});
+
+test('common unaccented French UI literals stay inside I18n.t()', () => {
+    const literal = /'((?:[^'\\\n]|\\.)*)'/g;
+    const offenders = [];
+    for (const f of sourceFiles()) {
+        fs.readFileSync(path.join(JS, f), 'utf8').split('\n').forEach((line, i) => {
+            const code = line.replace(/\/\/.*$/, '');
+            if (/^\s*(\*|\/\*)/.test(code)) { return; }
+            let m;
+            while ((m = literal.exec(code))) {
+                const text = m[1];
+                if (!BARE_FR_UI.some((needle) => text.indexOf(needle) >= 0)) { continue; }
+                if (/I18n\.(?:t|plural)\(\s*$/.test(code.slice(0, m.index))) { continue; }
+                if (/I18n\.plural\([^;]*$/.test(code.slice(0, m.index))) { continue; }
+                offenders.push(f + ':' + (i + 1) + ' ' + text);
             }
         });
     }

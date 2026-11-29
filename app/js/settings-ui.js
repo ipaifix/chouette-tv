@@ -166,7 +166,7 @@ var App = App || {};
         App.settingsRefreshBusy = true;
         if (App.$settingRefresh) {
             App.$settingRefresh.disabled = true;
-            App.$settingRefresh.textContent = 'Actualisation…';
+            App.$settingRefresh.textContent = I18n.t('Actualisation…');
         }
         App.blurSettingsInputs();
         App.updateSettingsFocusClasses();
@@ -246,32 +246,63 @@ var App = App || {};
     if (App.$settingCancel && App.$settingCancel.addEventListener) {
         App.$settingCancel.addEventListener('click', function () { App.hideSettings(); });
     }
-    /* Interface language: each press moves to the next language, saves it and reloads, so labels built
-       at start-up change too. */
+    /* Interface language: cycle saves the choice and refreshes labels without a full reload. */
     App.showLanguageSetting = function () {
         if (App.$settingLang) {
             App.$settingLang.textContent = I18n.t('Langue : {name}', { name: I18n.languageName(I18n.lang()) });
         }
     };
-    /* Session-only marker: after the reload, settings reopen on the language button instead of Home. */
-    var REOPEN_SETTINGS = 'chouette-tv.reopenSettings';
+    App.applyLanguage = function () {
+        if (typeof I18n !== 'undefined' && I18n.applyDom && typeof document !== 'undefined') {
+            I18n.applyDom(document);
+        }
+        if (typeof App.buildTypeRows === 'function') { App.buildTypeRows(); }
+        if (typeof App.buildViewerPresets === 'function') { App.buildViewerPresets(); }
+        App.showLanguageSetting();
+        if (App.$settingRefresh && !App.settingsRefreshBusy) {
+            App.$settingRefresh.textContent = I18n.t('Actualiser le catalogue');
+        }
+        if (App.$settingXtreamPass) {
+            var hasSaved = App.$settingXtreamPass.getAttribute('data-has-saved') === '1';
+            App.$settingXtreamPass.placeholder = hasSaved
+                ? I18n.t('•••• (enregistré)')
+                : I18n.t('Votre mot de passe');
+        }
+        if (typeof App.updateAspectActionLabels === 'function') { App.updateAspectActionLabels(); }
+        if (typeof App.updateInfoFocusUi === 'function') { App.updateInfoFocusUi(); }
+        if (App.uiState === 'epg' && typeof App.renderEpgPanel === 'function') {
+            try { App.renderEpgPanel(); } catch (eEpg) { /* keep current panel */ }
+        }
+        if (App.uiState === 'tracks' && typeof App.renderTracksPanel === 'function') {
+            try { App.renderTracksPanel(); } catch (eTracks) { /* keep current menu */ }
+        }
+        if (App.uiState === 'search' && typeof App.renderSearchShell === 'function') {
+            try { App.renderSearchShell(); } catch (eSearch) { /* keep search */ }
+        } else if (App.uiState === 'browse') {
+            if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
+                try { App.renderHomeDash(); } catch (eHome) { /* keep home */ }
+            } else if (typeof App.refreshBrowseLabels === 'function') {
+                try { App.refreshBrowseLabels(); } catch (eBrowse) { /* keep browse */ }
+            } else if (App.listLevel === 'types' && typeof App.openTypes === 'function') {
+                try { App.openTypes(); } catch (eTypes) { /* keep types */ }
+            }
+        }
+        if (App.uiState === 'settings' && typeof App.updateSettingsFocusClasses === 'function') {
+            App.updateSettingsFocusClasses();
+        }
+    };
     App.cycleLanguage = function () {
         if (!I18n.setLang(I18n.next(I18n.lang()))) { return; }
         Storage.flush();
-        try { window.sessionStorage.setItem(REOPEN_SETTINGS, '1'); } catch (e) { /* lands on Home, as before */ }
-        try { window.location.reload(); } catch (e2) { App.showLanguageSetting(); }
-    };
-    /* Called once the catalog is on screen after boot; true when settings were reopened. */
-    App.reopenSettingsAfterLanguageChange = function () {
-        try {
-            if (window.sessionStorage.getItem(REOPEN_SETTINGS) !== '1') { return false; }
-            window.sessionStorage.removeItem(REOPEN_SETTINGS);
-        } catch (e) { return false; }
-        App.showSettings();
-        for (var i = 0; i < App.settingsFocusables.length; i++) {
-            if (App.settingsFocusables[i] === App.$settingLang) { App.setSettingsFocus(i); break; }
+        App.applyLanguage();
+        if (App.uiState === 'settings' && App.$settingLang) {
+            for (var i = 0; i < App.settingsFocusables.length; i++) {
+                if (App.settingsFocusables[i] === App.$settingLang) {
+                    App.setSettingsFocus(i);
+                    break;
+                }
+            }
         }
-        return true;
     };
     if (App.$settingLang && App.$settingLang.addEventListener) {
         App.$settingLang.addEventListener('click', App.cycleLanguage);

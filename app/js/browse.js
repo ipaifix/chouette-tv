@@ -455,7 +455,7 @@ var App = App || {};
         art.className = 'home-card-art poster-art';
         var placeholder = document.createElement('span');
         placeholder.className = 'home-card-placeholder poster-placeholder';
-        placeholder.textContent = isLive ? 'TV' : I18n.t('Sans image');
+        placeholder.textContent = isLive ? I18n.t('En direct') : I18n.t('Sans image');
         art.appendChild(placeholder);
 
         if (item && item.logo) {

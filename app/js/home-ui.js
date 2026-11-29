@@ -469,7 +469,7 @@ var App = App || {};
         art.className = 'home-card-art';
         var placeholder = document.createElement('span');
         placeholder.className = 'home-card-placeholder';
-        placeholder.textContent = item.kind === 'live' ? 'TV' : I18n.t('Sans image');
+        placeholder.textContent = item.kind === 'live' ? I18n.t('En direct') : I18n.t('Sans image');
         art.appendChild(placeholder);
 
         if (item.logo) {

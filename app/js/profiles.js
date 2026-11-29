@@ -5,12 +5,15 @@ var App = App || {};
     var viewerRaw = null, viewerCache = null;
     /* 'ui' = the interface language, resolved at playback, so a preset keeps meaning
      * "my language" after the interface language changes. */
-    App.viewerPresets = [
-        { name: I18n.t('VF · sans sous-titres'), audio: 'ui', subtitles: 'off' },
-        { name: I18n.t('VOSTFR'), audio: 'original', subtitles: 'ui' },
-        { name: I18n.t('VF · sous-titres français'), audio: 'ui', subtitles: 'ui' },
-        { name: I18n.t('VO · sans sous-titres'), audio: 'original', subtitles: 'off' }
-    ];
+    App.buildViewerPresets = function () {
+        App.viewerPresets = [
+            { name: I18n.t('Audio interface · sans sous-titres'), audio: 'ui', subtitles: 'off' },
+            { name: I18n.t('VO · sous-titres interface'), audio: 'original', subtitles: 'ui' },
+            { name: I18n.t('Audio interface · sous-titres interface'), audio: 'ui', subtitles: 'ui' },
+            { name: I18n.t('VO · sans sous-titres'), audio: 'original', subtitles: 'off' }
+        ];
+    };
+    App.buildViewerPresets();
     App.resolveTrackLang = function (pref) {
         return pref === 'ui' ? I18n.contentLang() : pref;
     };
@@ -59,7 +62,7 @@ var App = App || {};
         var data = App.loadViewers();
         if (data.list.length >= 8) { App.toast(I18n.t('8 profils maximum')); return null; }
         var id = 'user-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-        data.list.push({ id: id, name: name, audio: I18n.contentLang(), subtitles: 'off', autoplay: false });
+        data.list.push({ id: id, name: name, audio: 'ui', subtitles: 'off', autoplay: false });
         Storage.set(Storage.KEYS.viewers, JSON.stringify(data));
         return id;
     };

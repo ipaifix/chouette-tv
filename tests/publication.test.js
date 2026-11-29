@@ -106,7 +106,7 @@ test('public export has no private files, personal branding or Git database and 
     prepare(out);
     assert.equal(fs.existsSync(path.join(out, '.git')), false);
     assert.equal(fs.existsSync(path.join(out, 'private')), false);
-    assert.equal(fs.existsSync(path.join(out, 'store/reviewer-test.m3u')), false);
+    assert.equal(fs.existsSync(path.join(out, 'store')), false);
     assert.equal(fs.existsSync(path.join(out, 'settings.jpg')), false);
     assert.deepEqual(scanTree(out).findings, []);
     assert.equal(fs.existsSync(path.join(out, 'LICENSE')), true);

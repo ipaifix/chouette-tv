@@ -82,7 +82,7 @@ var App = App || {};
 
         var nn = (ch.kind === 'live' && ch.id) ? EPG.nowNext(ch.id) : null;
         if (nn && nn.now) {
-            App.$epgNow.textContent = 'Maintenant   ' + EPG.fmtTime(nn.now.start) + '–' +
+            App.$epgNow.textContent = I18n.t('Maintenant') + '   ' + EPG.fmtTime(nn.now.start) + '–' +
                 EPG.fmtTime(nn.now.stop) + '   ' + nn.now.title;
         } else if (ch.kind === 'live' && EPG.isLoaded()) {
             App.$epgNow.textContent = I18n.t('Aucun programme disponible pour cette chaîne');
@@ -113,7 +113,7 @@ var App = App || {};
             App.$infoActionFavorite.className = 'watch-action' +
                 (App.infoFocus === 'favorite' ? ' focused' : '') +
                 (favorite ? ' is-on' : '');
-            App.$infoActionFavorite.textContent = favorite ? '★ Favori' : '☆ Favori';
+            App.$infoActionFavorite.textContent = favorite ? I18n.t('★ Favori') : I18n.t('☆ Favori');
         }
         if (typeof App.updateAspectActionLabels === 'function') {
             App.updateAspectActionLabels();

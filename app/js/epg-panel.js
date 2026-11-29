@@ -19,7 +19,7 @@ var App = App || {};
         if (!media) { return; }
         var live = media.kind === 'live';
         app.epgItems = live && media.id ? EPG.schedule(media.id) : [];
-        app.$epgTitle.textContent = 'Programme — ' + media.name;
+        app.$epgTitle.textContent = I18n.t('Programme — {name}', { name: media.name });
         app.$epgItems.innerHTML = '';
         var clock = Date.now();
         var rows = app.epgItems.map(function (programme) {

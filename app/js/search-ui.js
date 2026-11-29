@@ -26,7 +26,7 @@ var App = App || {};
         if (kind === 'series') { return I18n.t('Série'); }
         if (kind === 'episode') { return I18n.t('Épisode'); }
         if (kind === 'search-query') { return I18n.t('Recherche'); }
-        return 'TV';
+        return I18n.t('En direct');
     };
 
     App.listSearchHistory = function () {
@@ -143,7 +143,7 @@ var App = App || {};
         }
         var rows = [];
         if (byKind.live.length) {
-            rows.push({ id: 'search-live', title: 'TV', items: byKind.live });
+            rows.push({ id: 'search-live', title: I18n.t('En direct'), items: byKind.live });
         }
         if (byKind.series.length) {
             rows.push({ id: 'search-series', title: I18n.t('Séries'), items: byKind.series });
@@ -249,9 +249,7 @@ var App = App || {};
             } else if (!App.searchRows.length) {
                 App.$searchShellMeta.textContent = I18n.t('Aucun résultat');
             } else {
-                App.$searchShellMeta.textContent = App.searchResults.length > 1
-                    ? I18n.t('{n} résultats', { n: App.searchResults.length })
-                    : I18n.t('{n} résultat', { n: App.searchResults.length });
+                App.$searchShellMeta.textContent = I18n.plural(App.searchResults.length, '{n} résultat', '{n} résultats');
             }
         }
         if (!q) {

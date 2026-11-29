@@ -109,11 +109,14 @@ var App = App || {};
     App.seriesLoading = false;
 
 
-    App.TYPE_ROWS = [
-        { type: 'live', label: 'TV' },
-        { type: 'vod', label: I18n.t('Films') },
-        { type: 'series', label: I18n.t('Séries') }
-    ];
+    App.buildTypeRows = function () {
+        App.TYPE_ROWS = [
+            { type: 'live', label: I18n.t('En direct') },
+            { type: 'vod', label: I18n.t('Films') },
+            { type: 'series', label: I18n.t('Séries') }
+        ];
+    };
+    App.buildTypeRows();
 
     var surfaceIds = {
         '$nextEpisodeCancel': 'next-episode-cancel',

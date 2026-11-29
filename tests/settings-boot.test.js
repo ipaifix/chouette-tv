@@ -183,27 +183,27 @@ test('the Samsung WebAPI library loads before AVPlay detection in the bundle', (
     assert.ok(scripts.indexOf('$WEBAPIS/webapis/webapis.js') < scripts.indexOf('js/app.bundle.js'));
 });
 
-test('changing language reloads once and reopens settings on the language button', () => {
-    const session = new Map();
-    let reloads = 0, opened = 0;
-    const lang = { textContent: '' };
-    const App = { $settingLang: lang, settingsFocusables: [{}, {}, lang], settingsFocus: 0 };
-    const Storage = { KEYS: { uiLang: 'uiLang' }, get: () => '', set() {}, flush() {} };
-    const window = {
-        sessionStorage: { getItem: k => session.get(k) || null, setItem: (k, v) => session.set(k, v), removeItem: k => session.delete(k) },
-        location: { reload() { reloads++; } }
+test('changing language refreshes labels without reload and keeps focus on the language button', () => {
+    let reloads = 0;
+    const el = () => ({ textContent: '', classList: { add() {}, remove() {} }, scrollIntoView() {} });
+    const lang = el();
+    const App = {
+        $settingLang: lang,
+        settingsFocusables: [el(), el(), lang],
+        settingsFocus: 0,
+        uiState: 'settings'
     };
-    const ctx = vm.createContext({ App, Storage, window, I18n: frenchI18n() });
+    const Storage = { KEYS: { uiLang: 'uiLang' }, get: () => '', set() {}, flush() {} };
+    const window = { location: { reload() { reloads++; } } };
+    const I18n = frenchI18n();
+    const ctx = vm.createContext({ App, Storage, window, I18n });
     vm.runInContext(source('settings-ui.js'), ctx);
-    App.showSettings = () => { opened++; };
     App.setSettingsFocus = i => { App.settingsFocus = i; };
 
+    assert.equal(I18n.lang(), 'fr');
     App.cycleLanguage();
-    assert.equal(reloads, 1);
-
-    assert.equal(App.reopenSettingsAfterLanguageChange(), true);
-    assert.equal(opened, 1);
+    assert.equal(reloads, 0);
+    assert.equal(I18n.lang(), 'en');
     assert.equal(App.settingsFocus, 2);
-    assert.equal(App.reopenSettingsAfterLanguageChange(), false, 'only once per change');
-    assert.equal(opened, 1);
+    assert.match(lang.textContent, /English|Language|Langue/);
 });

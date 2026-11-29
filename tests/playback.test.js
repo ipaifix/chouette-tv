@@ -46,7 +46,7 @@ function avplayHarness() {
     return { ...context, avplay, callbacks, listeners, statuses, calls };
 }
 
-test('preferred tracks select VF without subtitles and VOSTFR using original-language metadata', () => {
+test('preferred tracks select interface audio without subtitles and original audio with interface subtitles', () => {
     const h = avplayHarness();
     const selected = [], silent = [];
     h.avplay.getTotalTrackInfo = () => [

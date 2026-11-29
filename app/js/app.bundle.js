@@ -969,6 +969,7 @@ var I18n = (function () {
             "Favoris": "Favorites",
             "★ Favoris": "★ Favorites",
             "☆ Favori": "☆ Favorite",
+            "★ Favori": "★ Favorite",
             "TV favoris": "Favorite channels",
             "Continuer à regarder": "Continue watching",
             "Derniers ajouts": "Recently added",
@@ -984,13 +985,23 @@ var I18n = (function () {
             "Options": "Options",
             "Menu principal": "Main menu",
             "Rubriques": "Sections",
-            "Unknown": "Unknown",
+            "Inconnu": "Unknown",
             "Maison": "Home",
             "Stéréo": "Stereo",
             "Aspect": "Aspect",
+            "Aspect · {mode}": "Aspect · {mode}",
+            "Aspect : {mode}": "Aspect: {mode}",
+            "Original": "Original",
+            "Étiré": "Stretch",
+            "Boîtes aux lettres": "Letterbox",
+            "Large 4:3": "Wide 4:3",
             "Audio": "Audio",
-            "Subtitles": "Subtitles",
-            "Off": "Off",
+            "Sous-titres": "Subtitles",
+            "Désactivé": "Off",
+            "Audio {n}": "Audio {n}",
+            "Sous-titres {n}": "Subtitle {n}",
+            "Programme — {name}": "Schedule — {name}",
+            "Actualisation…": "Refreshing…",
             "Choisis TV, Films ou Séries": "Choose TV, Movies or Series",
             "Choisissez TV, Films ou Séries": "Choose TV, Movies or Series",
             "Sélectionnez le logo pour actualiser": "Select the logo to refresh",
@@ -1179,9 +1190,9 @@ var I18n = (function () {
             "Saisons suivantes →": "Next seasons →",
             "Informations indisponibles. Vous pouvez réessayer.": "Information unavailable. You can try again.",
             "Réessayer": "Try again",
-            "VF · sans sous-titres": "English audio · no subtitles",
-            "VOSTFR": "Original audio · English subtitles",
-            "VF · sous-titres français": "English audio · English subtitles",
+            "Audio interface · sans sous-titres": "Interface audio · no subtitles",
+            "VO · sous-titres interface": "Original audio · interface subtitles",
+            "Audio interface · sous-titres interface": "Interface audio · interface subtitles",
             "VO · sans sous-titres": "Original audio · no subtitles",
             "Personnalisé · {audio} / {subtitles}": "Custom · {audio} / {subtitles}",
             "Récent": "Recent",
@@ -1271,6 +1282,7 @@ var I18n = (function () {
             "Favoris": "Favorieten",
             "★ Favoris": "★ Favorieten",
             "☆ Favori": "☆ Favoriet",
+            "★ Favori": "★ Favoriet",
             "TV favoris": "Favoriete zenders",
             "Continuer à regarder": "Verder kijken",
             "Derniers ajouts": "Recent toegevoegd",
@@ -1286,13 +1298,23 @@ var I18n = (function () {
             "Options": "Opties",
             "Menu principal": "Hoofdmenu",
             "Rubriques": "Rubrieken",
-            "Unknown": "Onbekend",
+            "Inconnu": "Onbekend",
             "Maison": "Thuis",
             "Stéréo": "Stereo",
             "Aspect": "Beeldverhouding",
+            "Aspect · {mode}": "Beeldverhouding · {mode}",
+            "Aspect : {mode}": "Beeldverhouding: {mode}",
+            "Original": "Origineel",
+            "Étiré": "Uitrekken",
+            "Boîtes aux lettres": "Letterbox",
+            "Large 4:3": "Breed 4:3",
             "Audio": "Audio",
-            "Subtitles": "Ondertitels",
-            "Off": "Uit",
+            "Sous-titres": "Ondertitels",
+            "Désactivé": "Uit",
+            "Audio {n}": "Audio {n}",
+            "Sous-titres {n}": "Ondertitel {n}",
+            "Programme — {name}": "Programma — {name}",
+            "Actualisation…": "Vernieuwen…",
             "Choisis TV, Films ou Séries": "Kies tv, Films of Series",
             "Choisissez TV, Films ou Séries": "Kies tv, Films of Series",
             "Sélectionnez le logo pour actualiser": "Selecteer het logo om te vernieuwen",
@@ -1481,9 +1503,9 @@ var I18n = (function () {
             "Saisons suivantes →": "Volgende seizoenen →",
             "Informations indisponibles. Vous pouvez réessayer.": "Informatie niet beschikbaar. Je kunt het opnieuw proberen.",
             "Réessayer": "Opnieuw proberen",
-            "VF · sans sous-titres": "Nederlandse audio · geen ondertitels",
-            "VOSTFR": "Originele audio · Nederlandse ondertitels",
-            "VF · sous-titres français": "Nederlandse audio · Nederlandse ondertitels",
+            "Audio interface · sans sous-titres": "Interface-audio · geen ondertitels",
+            "VO · sous-titres interface": "Originele audio · interface-ondertitels",
+            "Audio interface · sous-titres interface": "Interface-audio · interface-ondertitels",
             "VO · sans sous-titres": "Originele audio · geen ondertitels",
             "Personnalisé · {audio} / {subtitles}": "Aangepast · {audio} / {subtitles}",
             "Récent": "Recent",
@@ -1586,10 +1608,36 @@ var I18n = (function () {
         });
     }
 
+    function lookup(fr, lang) {
+        var table = TABLES[lang];
+        if (table && Object.prototype.hasOwnProperty.call(table, fr)) { return table[fr]; }
+        return null;
+    }
+
     function t(fr, params) {
-        var table = TABLES[current];
-        var s = table && Object.prototype.hasOwnProperty.call(table, fr) ? table[fr] : fr;
+        var s = null;
+        if (current === 'fr') {
+            s = fr;
+        } else {
+            s = lookup(fr, current);
+            if (s === null && current !== 'en') { s = lookup(fr, 'en'); }
+            if (s === null) {
+                try {
+                    if (typeof console !== 'undefined' && console.warn) {
+                        console.warn('I18n missing [' + current + ']: ' + fr);
+                    }
+                } catch (e) { /* ignore */ }
+                s = fr;
+            }
+        }
         return fill(s, params);
+    }
+
+    function plural(n, oneKey, manyKey, params) {
+        var key = (Number(n) === 1) ? oneKey : manyKey;
+        var p = params ? params : {};
+        if (!Object.prototype.hasOwnProperty.call(p, 'n')) { p.n = n; }
+        return t(key, p);
     }
 
     function setLang(l) {
@@ -1641,6 +1689,7 @@ var I18n = (function () {
 
     return {
         t: t,
+        plural: plural,
         lang: function () { return current; },
         setLang: setLang,
         next: next,
@@ -1713,7 +1762,7 @@ var Playlist = (function createPlaylistReader() {
                         output.categories.push({ name: group, id: category });
                     }
                 }
-                record = { name: metadata.label || I18n.t('Unknown'), logo: fields['tvg-logo'] || '',
+                record = { name: metadata.label || I18n.t('Inconnu'), logo: fields['tvg-logo'] || '',
                     id: fields['tvg-id'] || '', kind: 'live', categoryId: category,
                     referrer: '', userAgent: '' };
                 return;
@@ -2604,10 +2653,10 @@ var EPG = (function createGuideRepository() {
 var Player = (function createPlaybackController() {
     'use strict';
     var projectionProfiles = [
-        ['Original', 'AUTO_ASPECT_RATIO', 'contain', 1],
-        ['Stretch', 'FULL_SCREEN', 'fill', 1],
-        ['Letterbox', 'LETTER_BOX', 'contain', 1],
-        ['Wide 4:3', 'FULL_SCREEN', 'contain', 4 / 3]
+        ['original', 'AUTO_ASPECT_RATIO', 'contain', 1],
+        ['stretch', 'FULL_SCREEN', 'fill', 1],
+        ['letterbox', 'LETTER_BOX', 'contain', 1],
+        ['wide43', 'FULL_SCREEN', 'contain', 4 / 3]
     ];
     var hasAvplay;
     try { hasAvplay = typeof webapis === 'object' && !!webapis.avplay; }
@@ -2706,6 +2755,9 @@ var Player = (function createPlaybackController() {
             bits.push(String(extra.fourCC));
         }
         if (bits.length) { return bits.join(' · '); }
+        if (typeof I18n !== 'undefined' && I18n.t) {
+            return I18n.t(type === 'AUDIO' ? 'Audio {n}' : 'Sous-titres {n}', { n: index + 1 });
+        }
         return (type === 'AUDIO' ? 'Audio' : 'Subtitle') + ' ' + (index + 1);
     }
 
@@ -2775,7 +2827,15 @@ var Player = (function createPlaybackController() {
         if (!customRect) { return null; }
         return JSON.parse(JSON.stringify(customRect));
     }
-    function currentModeLabel() { return projectionProfiles[modeIndex][0]; }
+    function currentModeLabel() {
+        if (typeof I18n === 'undefined' || !I18n.t) {
+            return projectionProfiles[modeIndex][0];
+        }
+        if (modeIndex === 1) { return I18n.t('Étiré'); }
+        if (modeIndex === 2) { return I18n.t('Boîtes aux lettres'); }
+        if (modeIndex === 3) { return I18n.t('Large 4:3'); }
+        return I18n.t('Original');
+    }
     function cycleDisplayMode(direction) {
         var count = projectionProfiles.length;
         modeIndex = ((modeIndex + (direction || 1)) % count + count) % count;
@@ -3151,7 +3211,8 @@ var Player = (function createPlaybackController() {
                     index: a,
                     type: 'AUDIO',
                     lang: String(at.language || '').trim(),
-                    label: (at.label || at.language || ('Audio ' + (a + 1))),
+                    label: (at.label || at.language || (typeof I18n !== 'undefined' && I18n.t
+                        ? I18n.t('Audio {n}', { n: a + 1 }) : ('Audio ' + (a + 1)))),
                     extra: {}
                 });
                 if (at.enabled) { selectedAudioIndex = a; }
@@ -3166,7 +3227,8 @@ var Player = (function createPlaybackController() {
                     index: s,
                     type: 'TEXT',
                     lang: String(st.language || '').trim(),
-                    label: (st.label || st.language || ('Subtitle ' + (s + 1))),
+                    label: (st.label || st.language || (typeof I18n !== 'undefined' && I18n.t
+                        ? I18n.t('Sous-titres {n}', { n: s + 1 }) : ('Subtitle ' + (s + 1)))),
                     extra: {}
                 });
                 if (st.mode === 'showing') { selectedTextIndex = s; }
@@ -3632,11 +3694,14 @@ var App = App || {};
     App.seriesLoading = false;
 
 
-    App.TYPE_ROWS = [
-        { type: 'live', label: 'TV' },
-        { type: 'vod', label: I18n.t('Films') },
-        { type: 'series', label: I18n.t('Séries') }
-    ];
+    App.buildTypeRows = function () {
+        App.TYPE_ROWS = [
+            { type: 'live', label: I18n.t('En direct') },
+            { type: 'vod', label: I18n.t('Films') },
+            { type: 'series', label: I18n.t('Séries') }
+        ];
+    };
+    App.buildTypeRows();
 
     var surfaceIds = {
         '$nextEpisodeCancel': 'next-episode-cancel',
@@ -4332,12 +4397,15 @@ var App = App || {};
     var viewerRaw = null, viewerCache = null;
     /* 'ui' = the interface language, resolved at playback, so a preset keeps meaning
      * "my language" after the interface language changes. */
-    App.viewerPresets = [
-        { name: I18n.t('VF · sans sous-titres'), audio: 'ui', subtitles: 'off' },
-        { name: I18n.t('VOSTFR'), audio: 'original', subtitles: 'ui' },
-        { name: I18n.t('VF · sous-titres français'), audio: 'ui', subtitles: 'ui' },
-        { name: I18n.t('VO · sans sous-titres'), audio: 'original', subtitles: 'off' }
-    ];
+    App.buildViewerPresets = function () {
+        App.viewerPresets = [
+            { name: I18n.t('Audio interface · sans sous-titres'), audio: 'ui', subtitles: 'off' },
+            { name: I18n.t('VO · sous-titres interface'), audio: 'original', subtitles: 'ui' },
+            { name: I18n.t('Audio interface · sous-titres interface'), audio: 'ui', subtitles: 'ui' },
+            { name: I18n.t('VO · sans sous-titres'), audio: 'original', subtitles: 'off' }
+        ];
+    };
+    App.buildViewerPresets();
     App.resolveTrackLang = function (pref) {
         return pref === 'ui' ? I18n.contentLang() : pref;
     };
@@ -4386,7 +4454,7 @@ var App = App || {};
         var data = App.loadViewers();
         if (data.list.length >= 8) { App.toast(I18n.t('8 profils maximum')); return null; }
         var id = 'user-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-        data.list.push({ id: id, name: name, audio: I18n.contentLang(), subtitles: 'off', autoplay: false });
+        data.list.push({ id: id, name: name, audio: 'ui', subtitles: 'off', autoplay: false });
         Storage.set(Storage.KEYS.viewers, JSON.stringify(data));
         return id;
     };
@@ -4557,7 +4625,7 @@ var App = App || {};
 
         var nn = (ch.kind === 'live' && ch.id) ? EPG.nowNext(ch.id) : null;
         if (nn && nn.now) {
-            App.$epgNow.textContent = 'Maintenant   ' + EPG.fmtTime(nn.now.start) + '–' +
+            App.$epgNow.textContent = I18n.t('Maintenant') + '   ' + EPG.fmtTime(nn.now.start) + '–' +
                 EPG.fmtTime(nn.now.stop) + '   ' + nn.now.title;
         } else if (ch.kind === 'live' && EPG.isLoaded()) {
             App.$epgNow.textContent = I18n.t('Aucun programme disponible pour cette chaîne');
@@ -4588,7 +4656,7 @@ var App = App || {};
             App.$infoActionFavorite.className = 'watch-action' +
                 (App.infoFocus === 'favorite' ? ' focused' : '') +
                 (favorite ? ' is-on' : '');
-            App.$infoActionFavorite.textContent = favorite ? '★ Favori' : '☆ Favori';
+            App.$infoActionFavorite.textContent = favorite ? I18n.t('★ Favori') : I18n.t('☆ Favori');
         }
         if (typeof App.updateAspectActionLabels === 'function') {
             App.updateAspectActionLabels();
@@ -4739,7 +4807,7 @@ var App = App || {};
         if (!media) { return; }
         var live = media.kind === 'live';
         app.epgItems = live && media.id ? EPG.schedule(media.id) : [];
-        app.$epgTitle.textContent = 'Programme — ' + media.name;
+        app.$epgTitle.textContent = I18n.t('Programme — {name}', { name: media.name });
         app.$epgItems.innerHTML = '';
         var clock = Date.now();
         var rows = app.epgItems.map(function (programme) {
@@ -5234,7 +5302,7 @@ var App = App || {};
         art.className = 'home-card-art poster-art';
         var placeholder = document.createElement('span');
         placeholder.className = 'home-card-placeholder poster-placeholder';
-        placeholder.textContent = isLive ? 'TV' : I18n.t('Sans image');
+        placeholder.textContent = isLive ? I18n.t('En direct') : I18n.t('Sans image');
         art.appendChild(placeholder);
 
         if (item && item.logo) {
@@ -6590,7 +6658,7 @@ var App = App || {};
         art.className = 'home-card-art';
         var placeholder = document.createElement('span');
         placeholder.className = 'home-card-placeholder';
-        placeholder.textContent = item.kind === 'live' ? 'TV' : I18n.t('Sans image');
+        placeholder.textContent = item.kind === 'live' ? I18n.t('En direct') : I18n.t('Sans image');
         art.appendChild(placeholder);
 
         if (item.logo) {
@@ -8398,7 +8466,7 @@ var App = App || {};
         if (kind === 'series') { return I18n.t('Série'); }
         if (kind === 'episode') { return I18n.t('Épisode'); }
         if (kind === 'search-query') { return I18n.t('Recherche'); }
-        return 'TV';
+        return I18n.t('En direct');
     };
 
     App.listSearchHistory = function () {
@@ -8515,7 +8583,7 @@ var App = App || {};
         }
         var rows = [];
         if (byKind.live.length) {
-            rows.push({ id: 'search-live', title: 'TV', items: byKind.live });
+            rows.push({ id: 'search-live', title: I18n.t('En direct'), items: byKind.live });
         }
         if (byKind.series.length) {
             rows.push({ id: 'search-series', title: I18n.t('Séries'), items: byKind.series });
@@ -8621,9 +8689,7 @@ var App = App || {};
             } else if (!App.searchRows.length) {
                 App.$searchShellMeta.textContent = I18n.t('Aucun résultat');
             } else {
-                App.$searchShellMeta.textContent = App.searchResults.length > 1
-                    ? I18n.t('{n} résultats', { n: App.searchResults.length })
-                    : I18n.t('{n} résultat', { n: App.searchResults.length });
+                App.$searchShellMeta.textContent = I18n.plural(App.searchResults.length, '{n} résultat', '{n} résultats');
             }
         }
         if (!q) {
@@ -9321,7 +9387,7 @@ var App = App || {};
         App.settingsRefreshBusy = true;
         if (App.$settingRefresh) {
             App.$settingRefresh.disabled = true;
-            App.$settingRefresh.textContent = 'Actualisation…';
+            App.$settingRefresh.textContent = I18n.t('Actualisation…');
         }
         App.blurSettingsInputs();
         App.updateSettingsFocusClasses();
@@ -9401,32 +9467,63 @@ var App = App || {};
     if (App.$settingCancel && App.$settingCancel.addEventListener) {
         App.$settingCancel.addEventListener('click', function () { App.hideSettings(); });
     }
-    /* Interface language: each press moves to the next language, saves it and reloads, so labels built
-       at start-up change too. */
+    /* Interface language: cycle saves the choice and refreshes labels without a full reload. */
     App.showLanguageSetting = function () {
         if (App.$settingLang) {
             App.$settingLang.textContent = I18n.t('Langue : {name}', { name: I18n.languageName(I18n.lang()) });
         }
     };
-    /* Session-only marker: after the reload, settings reopen on the language button instead of Home. */
-    var REOPEN_SETTINGS = 'chouette-tv.reopenSettings';
+    App.applyLanguage = function () {
+        if (typeof I18n !== 'undefined' && I18n.applyDom && typeof document !== 'undefined') {
+            I18n.applyDom(document);
+        }
+        if (typeof App.buildTypeRows === 'function') { App.buildTypeRows(); }
+        if (typeof App.buildViewerPresets === 'function') { App.buildViewerPresets(); }
+        App.showLanguageSetting();
+        if (App.$settingRefresh && !App.settingsRefreshBusy) {
+            App.$settingRefresh.textContent = I18n.t('Actualiser le catalogue');
+        }
+        if (App.$settingXtreamPass) {
+            var hasSaved = App.$settingXtreamPass.getAttribute('data-has-saved') === '1';
+            App.$settingXtreamPass.placeholder = hasSaved
+                ? I18n.t('•••• (enregistré)')
+                : I18n.t('Votre mot de passe');
+        }
+        if (typeof App.updateAspectActionLabels === 'function') { App.updateAspectActionLabels(); }
+        if (typeof App.updateInfoFocusUi === 'function') { App.updateInfoFocusUi(); }
+        if (App.uiState === 'epg' && typeof App.renderEpgPanel === 'function') {
+            try { App.renderEpgPanel(); } catch (eEpg) { /* keep current panel */ }
+        }
+        if (App.uiState === 'tracks' && typeof App.renderTracksPanel === 'function') {
+            try { App.renderTracksPanel(); } catch (eTracks) { /* keep current menu */ }
+        }
+        if (App.uiState === 'search' && typeof App.renderSearchShell === 'function') {
+            try { App.renderSearchShell(); } catch (eSearch) { /* keep search */ }
+        } else if (App.uiState === 'browse') {
+            if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
+                try { App.renderHomeDash(); } catch (eHome) { /* keep home */ }
+            } else if (typeof App.refreshBrowseLabels === 'function') {
+                try { App.refreshBrowseLabels(); } catch (eBrowse) { /* keep browse */ }
+            } else if (App.listLevel === 'types' && typeof App.openTypes === 'function') {
+                try { App.openTypes(); } catch (eTypes) { /* keep types */ }
+            }
+        }
+        if (App.uiState === 'settings' && typeof App.updateSettingsFocusClasses === 'function') {
+            App.updateSettingsFocusClasses();
+        }
+    };
     App.cycleLanguage = function () {
         if (!I18n.setLang(I18n.next(I18n.lang()))) { return; }
         Storage.flush();
-        try { window.sessionStorage.setItem(REOPEN_SETTINGS, '1'); } catch (e) { /* lands on Home, as before */ }
-        try { window.location.reload(); } catch (e2) { App.showLanguageSetting(); }
-    };
-    /* Called once the catalog is on screen after boot; true when settings were reopened. */
-    App.reopenSettingsAfterLanguageChange = function () {
-        try {
-            if (window.sessionStorage.getItem(REOPEN_SETTINGS) !== '1') { return false; }
-            window.sessionStorage.removeItem(REOPEN_SETTINGS);
-        } catch (e) { return false; }
-        App.showSettings();
-        for (var i = 0; i < App.settingsFocusables.length; i++) {
-            if (App.settingsFocusables[i] === App.$settingLang) { App.setSettingsFocus(i); break; }
+        App.applyLanguage();
+        if (App.uiState === 'settings' && App.$settingLang) {
+            for (var i = 0; i < App.settingsFocusables.length; i++) {
+                if (App.settingsFocusables[i] === App.$settingLang) {
+                    App.setSettingsFocus(i);
+                    break;
+                }
+            }
         }
-        return true;
     };
     if (App.$settingLang && App.$settingLang.addEventListener) {
         App.$settingLang.addEventListener('click', App.cycleLanguage);
@@ -11033,16 +11130,17 @@ var App = App || {};
     }
 
     App.updateAspectActionLabels = function () {
-        var label = 'Aspect · ' + Player.currentModeLabel();
+        var mode = Player.currentModeLabel();
+        var label = I18n.t('Aspect · {mode}', { mode: mode });
         if (App.$vodActionAspect) { App.$vodActionAspect.textContent = label; }
         if (App.$infoActionAspect) { App.$infoActionAspect.textContent = label; }
-        if (App.$infoMode) { App.$infoMode.textContent = Player.currentModeLabel(); }
+        if (App.$infoMode) { App.$infoMode.textContent = mode; }
     }
 
     App.cycleAspectFromOverlay = function () {
         var mode = Player.cycleDisplayMode(1);
         App.updateAspectActionLabels();
-        App.toast('Aspect: ' + mode);
+        App.toast(I18n.t('Aspect : {mode}', { mode: mode }));
         return mode;
     }
 
@@ -11817,12 +11915,12 @@ var App = App || {};
             }
         }
 
-        App.tracksRows.push({ kind: 'section', label: I18n.t('Subtitles') });
+        App.tracksRows.push({ kind: 'section', label: I18n.t('Sous-titres') });
         App.tracksRows.push({
             kind: 'text',
             index: -1,
             lang: 'off',
-            label: I18n.t('Off'),
+            label: I18n.t('Désactivé'),
             selected: info.selectedText < 0
         });
         if (!info.text.length) {
@@ -12267,7 +12365,6 @@ var App = App || {};
             }
             App.rememberMenu();
             if (App.$list) { App.$list.classList.remove('hidden'); }
-            if (App.reopenSettingsAfterLanguageChange) { App.reopenSettingsAfterLanguageChange(); }
             /* Defer heavy post-paint work so browse is interactive first. */
             setTimeout(function () {
                 if (typeof App.scheduleFollowedSeriesRefresh === 'function') {

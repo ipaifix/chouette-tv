@@ -2,7 +2,7 @@
 
 Effective 22 October 2026. Publisher: **Leroy Pierre-Yves**. The permanent
 version of this notice is available at
-<https://github.com/ipaifix/chouette-tv/blob/main/store/privacy.en.md>.
+<https://github.com/ipaifix/chouette-tv/blob/main/docs/privacy.en.md>.
 Project support: **chouette-tv@ouifix.fr**.
 
 Chouette TV is a player. It supplies no channels, subscriptions, playlists or

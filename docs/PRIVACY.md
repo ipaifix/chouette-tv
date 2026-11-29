@@ -64,6 +64,6 @@ et les éventuels serveurs de vos fournisseurs ; le support ne peut pas les
 effacer à distance.
 
 Avant publication, compléter l’identité légale du responsable, publier cette
-politique et sa [version anglaise](../store/privacy.en.md) à une URL HTTPS stable,
+politique et sa [version anglaise](privacy.en.md) à une URL HTTPS stable,
 et préciser les obligations applicables aux pays de diffusion. Le choix du
 contact ne vaut pas définition de l’identité légale de l’éditeur.

@@ -41,6 +41,7 @@ var I18n = (function () {
             "Favoris": "Favorites",
             "★ Favoris": "★ Favorites",
             "☆ Favori": "☆ Favorite",
+            "★ Favori": "★ Favorite",
             "TV favoris": "Favorite channels",
             "Continuer à regarder": "Continue watching",
             "Derniers ajouts": "Recently added",
@@ -56,13 +57,23 @@ var I18n = (function () {
             "Options": "Options",
             "Menu principal": "Main menu",
             "Rubriques": "Sections",
-            "Unknown": "Unknown",
+            "Inconnu": "Unknown",
             "Maison": "Home",
             "Stéréo": "Stereo",
             "Aspect": "Aspect",
+            "Aspect · {mode}": "Aspect · {mode}",
+            "Aspect : {mode}": "Aspect: {mode}",
+            "Original": "Original",
+            "Étiré": "Stretch",
+            "Boîtes aux lettres": "Letterbox",
+            "Large 4:3": "Wide 4:3",
             "Audio": "Audio",
-            "Subtitles": "Subtitles",
-            "Off": "Off",
+            "Sous-titres": "Subtitles",
+            "Désactivé": "Off",
+            "Audio {n}": "Audio {n}",
+            "Sous-titres {n}": "Subtitle {n}",
+            "Programme — {name}": "Schedule — {name}",
+            "Actualisation…": "Refreshing…",
             "Choisis TV, Films ou Séries": "Choose TV, Movies or Series",
             "Choisissez TV, Films ou Séries": "Choose TV, Movies or Series",
             "Sélectionnez le logo pour actualiser": "Select the logo to refresh",
@@ -251,9 +262,9 @@ var I18n = (function () {
             "Saisons suivantes →": "Next seasons →",
             "Informations indisponibles. Vous pouvez réessayer.": "Information unavailable. You can try again.",
             "Réessayer": "Try again",
-            "VF · sans sous-titres": "English audio · no subtitles",
-            "VOSTFR": "Original audio · English subtitles",
-            "VF · sous-titres français": "English audio · English subtitles",
+            "Audio interface · sans sous-titres": "Interface audio · no subtitles",
+            "VO · sous-titres interface": "Original audio · interface subtitles",
+            "Audio interface · sous-titres interface": "Interface audio · interface subtitles",
             "VO · sans sous-titres": "Original audio · no subtitles",
             "Personnalisé · {audio} / {subtitles}": "Custom · {audio} / {subtitles}",
             "Récent": "Recent",
@@ -343,6 +354,7 @@ var I18n = (function () {
             "Favoris": "Favorieten",
             "★ Favoris": "★ Favorieten",
             "☆ Favori": "☆ Favoriet",
+            "★ Favori": "★ Favoriet",
             "TV favoris": "Favoriete zenders",
             "Continuer à regarder": "Verder kijken",
             "Derniers ajouts": "Recent toegevoegd",
@@ -358,13 +370,23 @@ var I18n = (function () {
             "Options": "Opties",
             "Menu principal": "Hoofdmenu",
             "Rubriques": "Rubrieken",
-            "Unknown": "Onbekend",
+            "Inconnu": "Onbekend",
             "Maison": "Thuis",
             "Stéréo": "Stereo",
             "Aspect": "Beeldverhouding",
+            "Aspect · {mode}": "Beeldverhouding · {mode}",
+            "Aspect : {mode}": "Beeldverhouding: {mode}",
+            "Original": "Origineel",
+            "Étiré": "Uitrekken",
+            "Boîtes aux lettres": "Letterbox",
+            "Large 4:3": "Breed 4:3",
             "Audio": "Audio",
-            "Subtitles": "Ondertitels",
-            "Off": "Uit",
+            "Sous-titres": "Ondertitels",
+            "Désactivé": "Uit",
+            "Audio {n}": "Audio {n}",
+            "Sous-titres {n}": "Ondertitel {n}",
+            "Programme — {name}": "Programma — {name}",
+            "Actualisation…": "Vernieuwen…",
             "Choisis TV, Films ou Séries": "Kies tv, Films of Series",
             "Choisissez TV, Films ou Séries": "Kies tv, Films of Series",
             "Sélectionnez le logo pour actualiser": "Selecteer het logo om te vernieuwen",
@@ -553,9 +575,9 @@ var I18n = (function () {
             "Saisons suivantes →": "Volgende seizoenen →",
             "Informations indisponibles. Vous pouvez réessayer.": "Informatie niet beschikbaar. Je kunt het opnieuw proberen.",
             "Réessayer": "Opnieuw proberen",
-            "VF · sans sous-titres": "Nederlandse audio · geen ondertitels",
-            "VOSTFR": "Originele audio · Nederlandse ondertitels",
-            "VF · sous-titres français": "Nederlandse audio · Nederlandse ondertitels",
+            "Audio interface · sans sous-titres": "Interface-audio · geen ondertitels",
+            "VO · sous-titres interface": "Originele audio · interface-ondertitels",
+            "Audio interface · sous-titres interface": "Interface-audio · interface-ondertitels",
             "VO · sans sous-titres": "Originele audio · geen ondertitels",
             "Personnalisé · {audio} / {subtitles}": "Aangepast · {audio} / {subtitles}",
             "Récent": "Recent",
@@ -658,10 +680,36 @@ var I18n = (function () {
         });
     }
 
+    function lookup(fr, lang) {
+        var table = TABLES[lang];
+        if (table && Object.prototype.hasOwnProperty.call(table, fr)) { return table[fr]; }
+        return null;
+    }
+
     function t(fr, params) {
-        var table = TABLES[current];
-        var s = table && Object.prototype.hasOwnProperty.call(table, fr) ? table[fr] : fr;
+        var s = null;
+        if (current === 'fr') {
+            s = fr;
+        } else {
+            s = lookup(fr, current);
+            if (s === null && current !== 'en') { s = lookup(fr, 'en'); }
+            if (s === null) {
+                try {
+                    if (typeof console !== 'undefined' && console.warn) {
+                        console.warn('I18n missing [' + current + ']: ' + fr);
+                    }
+                } catch (e) { /* ignore */ }
+                s = fr;
+            }
+        }
         return fill(s, params);
+    }
+
+    function plural(n, oneKey, manyKey, params) {
+        var key = (Number(n) === 1) ? oneKey : manyKey;
+        var p = params ? params : {};
+        if (!Object.prototype.hasOwnProperty.call(p, 'n')) { p.n = n; }
+        return t(key, p);
     }
 
     function setLang(l) {
@@ -713,6 +761,7 @@ var I18n = (function () {
 
     return {
         t: t,
+        plural: plural,
         lang: function () { return current; },
         setLang: setLang,
         next: next,

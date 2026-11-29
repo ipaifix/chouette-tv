@@ -2,10 +2,10 @@
 var Player = (function createPlaybackController() {
     'use strict';
     var projectionProfiles = [
-        ['Original', 'AUTO_ASPECT_RATIO', 'contain', 1],
-        ['Stretch', 'FULL_SCREEN', 'fill', 1],
-        ['Letterbox', 'LETTER_BOX', 'contain', 1],
-        ['Wide 4:3', 'FULL_SCREEN', 'contain', 4 / 3]
+        ['original', 'AUTO_ASPECT_RATIO', 'contain', 1],
+        ['stretch', 'FULL_SCREEN', 'fill', 1],
+        ['letterbox', 'LETTER_BOX', 'contain', 1],
+        ['wide43', 'FULL_SCREEN', 'contain', 4 / 3]
     ];
     var hasAvplay;
     try { hasAvplay = typeof webapis === 'object' && !!webapis.avplay; }
@@ -104,6 +104,9 @@ var Player = (function createPlaybackController() {
             bits.push(String(extra.fourCC));
         }
         if (bits.length) { return bits.join(' · '); }
+        if (typeof I18n !== 'undefined' && I18n.t) {
+            return I18n.t(type === 'AUDIO' ? 'Audio {n}' : 'Sous-titres {n}', { n: index + 1 });
+        }
         return (type === 'AUDIO' ? 'Audio' : 'Subtitle') + ' ' + (index + 1);
     }
 
@@ -173,7 +176,15 @@ var Player = (function createPlaybackController() {
         if (!customRect) { return null; }
         return JSON.parse(JSON.stringify(customRect));
     }
-    function currentModeLabel() { return projectionProfiles[modeIndex][0]; }
+    function currentModeLabel() {
+        if (typeof I18n === 'undefined' || !I18n.t) {
+            return projectionProfiles[modeIndex][0];
+        }
+        if (modeIndex === 1) { return I18n.t('Étiré'); }
+        if (modeIndex === 2) { return I18n.t('Boîtes aux lettres'); }
+        if (modeIndex === 3) { return I18n.t('Large 4:3'); }
+        return I18n.t('Original');
+    }
     function cycleDisplayMode(direction) {
         var count = projectionProfiles.length;
         modeIndex = ((modeIndex + (direction || 1)) % count + count) % count;
@@ -549,7 +560,8 @@ var Player = (function createPlaybackController() {
                     index: a,
                     type: 'AUDIO',
                     lang: String(at.language || '').trim(),
-                    label: (at.label || at.language || ('Audio ' + (a + 1))),
+                    label: (at.label || at.language || (typeof I18n !== 'undefined' && I18n.t
+                        ? I18n.t('Audio {n}', { n: a + 1 }) : ('Audio ' + (a + 1)))),
                     extra: {}
                 });
                 if (at.enabled) { selectedAudioIndex = a; }
@@ -564,7 +576,8 @@ var Player = (function createPlaybackController() {
                     index: s,
                     type: 'TEXT',
                     lang: String(st.language || '').trim(),
-                    label: (st.label || st.language || ('Subtitle ' + (s + 1))),
+                    label: (st.label || st.language || (typeof I18n !== 'undefined' && I18n.t
+                        ? I18n.t('Sous-titres {n}', { n: s + 1 }) : ('Subtitle ' + (s + 1)))),
                     extra: {}
                 });
                 if (st.mode === 'showing') { selectedTextIndex = s; }

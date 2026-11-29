@@ -30,12 +30,12 @@ var App = App || {};
             }
         }
 
-        App.tracksRows.push({ kind: 'section', label: I18n.t('Subtitles') });
+        App.tracksRows.push({ kind: 'section', label: I18n.t('Sous-titres') });
         App.tracksRows.push({
             kind: 'text',
             index: -1,
             lang: 'off',
-            label: I18n.t('Off'),
+            label: I18n.t('Désactivé'),
             selected: info.selectedText < 0
         });
         if (!info.text.length) {
