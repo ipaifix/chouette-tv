@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget id="https://example.org/chouette-tv" version="0.1.1" viewmodes="maximized"
+<widget id="https://example.org/chouette-tv" version="0.1.2" viewmodes="maximized"
         xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets">
   <name>Chouette TV</name>
   <icon src="icon.png" />
