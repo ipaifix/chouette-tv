@@ -2,7 +2,7 @@
 
 An IPTV player for **Samsung Smart TVs running Tizen**, designed for remote-control navigation. Browse live TV, movies and series, explore the programme guide, and keep separate local viewing profiles.
 
-Chouette TV includes **no channels, playlists, subscriptions or source accounts**. Connect your own source in Settings on first launch. The interface is currently in French; this introduction and the installation guide are in English.
+Chouette TV includes **no channels, playlists, subscriptions or source accounts**. Connect your own source in Settings on first launch. The interface is available in French, English and Dutch. You can change the language in Settings.
 
 [Install on your TV with VS Code](docs/INSTALLATION.md) · [Screenshots](#screenshots) · [Build and customize](#development-and-customization)
 
