@@ -943,7 +943,6 @@ var I18n = (function () {
             "Séries": "Series",
             "Recherche": "Search",
             "Rechercher": "Search",
-            "Profil": "Profile",
             "Réglages": "Settings",
             "Chaîne": "Channel",
             "chaîne": "channel",
@@ -986,7 +985,35 @@ var I18n = (function () {
             "Menu principal": "Main menu",
             "Rubriques": "Sections",
             "Inconnu": "Unknown",
-            "Maison": "Home",
+            "Athéna": "Athena",
+            "Bienvenue": "Welcome",
+            "Votre source": "Your source",
+            "Votre profil": "Your profile",
+            "Choisissez la langue de l’interface.": "Choose the interface language.",
+            "Comment souhaitez-vous connecter vos chaînes ?": "How do you want to connect your channels?",
+            "Playlist M3U": "M3U playlist",
+            "Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.": "An M3U playlist provides live channels. Movies and series need an Xtream account.",
+            "Continuer": "Continue",
+            "Terminer": "Finish",
+            "Choisissez le nom affiché pour ce profil sur l’appareil.": "Choose the name shown for this profile on the device.",
+            "Nom du profil": "Profile name",
+            "Profil « {name} » prêt — chargement du catalogue…": "Profile “{name}” ready — loading catalog…",
+            "◀▶ naviguer · OK choisir · BACK quitter": "◀▶ navigate · OK select · BACK quit",
+            "▲▼ naviguer · OK choisir · BACK retour": "▲▼ navigate · OK select · BACK back",
+            "▲▼ naviguer · OK éditer · BACK retour": "▲▼ navigate · OK edit · BACK back",
+            "Guide TV (facultatif)": "TV guide (optional)",
+            "Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.": "One playlist link is enough. The guide is optional: without an address, the playlist’s own guide is used when present.",
+            "▲▼◀▶ naviguer · OK valider · BACK retour": "▲▼◀▶ navigate · OK confirm · BACK back",
+            "Source active : {source}": "Active source: {source}",
+            "Aucune source enregistrée": "No saved source",
+            "▲▼ naviguer · OK ouvrir · BACK fermer": "▲▼ navigate · OK open · BACK close",
+            "◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour": "◀▶ avatar · ↓ button · ↑ avatars · OK select · BACK back",
+            "Choisissez une rubrique. Les réglages et profils restent sur cet appareil.": "Choose a section. Settings and profiles stay on this device.",
+            "Modifiez votre source IPTV, puis enregistrez pour recharger le catalogue.": "Edit your IPTV source, then save to reload the catalog.",
+            "Source IPTV": "IPTV source",
+            "Langue": "Language",
+            "Profils": "Profiles",
+            "Sélectionnez un profil pour continuer.": "Select a profile to continue.",
             "Stéréo": "Stereo",
             "Aspect": "Aspect",
             "Aspect · {mode}": "Aspect · {mode}",
@@ -1166,14 +1193,21 @@ var I18n = (function () {
             "Fin de la série": "End of series",
             "← Retour": "← Back",
             "Qui regarde ?": "Who’s watching?",
-            "Préférences de {name}": "Preferences for {name}",
-            "Audio et sous-titres : {preset}": "Audio and subtitles: {preset}",
-            "La VO utilise la langue originale renseignée ou une piste identifiée « original ». Sinon, la piste actuelle est conservée.": "Original audio uses the listed original language or a track marked “original”. Otherwise the current track is kept.",
-            "Épisode suivant automatique : {state}": "Autoplay next episode: {state}",
             "Nom du profil": "Profile name",
-            "Renommer": "Rename",
-            "Créer un profil avec ce nom": "Create a profile with this name",
-            "Chaque profil conserve ses reprises, favoris, recherches et séries suivies. Les profils sont enregistrés sur cet appareil.": "Each profile keeps its own resume points, favorites, searches and followed series. Profiles are stored on this device.",
+            "Connexion impossible. Vérifiez la source puis réessayez.": "Connection failed. Check the source and try again.",
+            "OK saisir · BACK terminer la saisie · BACK hors saisie : quitter sans enregistrer": "OK to edit · BACK to finish editing · BACK outside a field to discard changes",
+            "Enregistrer": "Save",
+            "Ajouter un profil": "Add a profile",
+            "Ajouter": "Add",
+            "Avatar": "Avatar",
+            "Sans genre": "Neutral",
+            "Homme": "Male",
+            "Femme": "Female",
+            "Enfant": "Child",
+            "Profil enregistré": "Profile saved",
+            "Choisissez un nom pour ce profil": "Choose a name for this profile",
+            "Choisissez un avatar pour ce profil.": "Choose an avatar for this profile.",
+            "Modifiez le nom et l’avatar du profil actif. Pour changer de profil, revenez à l’accueil puis appuyez sur Retour.": "Edit the active profile’s name and avatar. To switch profiles, go back to Home then press Back.",
             "8 profils maximum": "8 profiles maximum",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "This item is no longer available, but it can be removed from the list.",
             "Chargement des informations…": "Loading information…",
@@ -1208,8 +1242,6 @@ var I18n = (function () {
             "Aucun résultat pour « {query} ».": "No results for “{query}”.",
             "← Précédents": "← Previous",
             "Chaîne, film, série…": "Channel, movie, series…",
-            "▲▼ naviguer · OK éditer · BACK fermer": "▲▼ navigate · OK edit · BACK close",
-            "Configurez votre source IPTV. Les réglages et profils sont enregistrés sur cet appareil.": "Set up your IPTV source. Settings and profiles are stored on this device.",
             "Compte IPTV (Xtream)": "IPTV account (Xtream)",
             "Adresse du serveur": "Server address",
             "Identifiant": "Username",
@@ -1217,13 +1249,10 @@ var I18n = (function () {
             "Mot de passe": "Password",
             "Votre mot de passe": "Your password",
             "•••• (enregistré)": "•••• (saved)",
-            "Playlist et guide (facultatif)": "Playlist and guide (optional)",
             "Adresse de la playlist M3U": "M3U playlist address",
-            "Adresse du guide TV": "TV guide address",
             "Enregistrer et recharger": "Save and reload",
-            "Actualiser le catalogue": "Refresh the catalog",
+            "Actualiser la source enregistrée": "Refresh the saved source",
             "Annuler": "Cancel",
-            "Xtream est prioritaire. Le guide de la source est utilisé si aucune adresse EPG n’est renseignée.": "Xtream takes priority. The source’s own guide is used when no EPG address is entered.",
             "Enregistrez d’abord un compte IPTV ou une playlist M3U": "Save an IPTV account or an M3U playlist first",
             "Renseignez le serveur, le compte et son mot de passe": "Enter the server, the account and its password",
             "Renseignez un compte Xtream ou une URL M3U": "Enter an Xtream account or an M3U address",
@@ -1256,7 +1285,6 @@ var I18n = (function () {
             "Séries": "Series",
             "Recherche": "Zoeken",
             "Rechercher": "Zoeken",
-            "Profil": "Profiel",
             "Réglages": "Instellingen",
             "Chaîne": "Zender",
             "chaîne": "zender",
@@ -1299,7 +1327,35 @@ var I18n = (function () {
             "Menu principal": "Hoofdmenu",
             "Rubriques": "Rubrieken",
             "Inconnu": "Onbekend",
-            "Maison": "Thuis",
+            "Athéna": "Athena",
+            "Bienvenue": "Welkom",
+            "Votre source": "Jouw bron",
+            "Votre profil": "Jouw profiel",
+            "Choisissez la langue de l’interface.": "Kies de taal van de interface.",
+            "Comment souhaitez-vous connecter vos chaînes ?": "Hoe wil je je zenders verbinden?",
+            "Playlist M3U": "M3U-afspeellijst",
+            "Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.": "Een M3U-afspeellijst biedt live zenders. Films en series vereisen een Xtream-account.",
+            "Continuer": "Doorgaan",
+            "Terminer": "Voltooien",
+            "Choisissez le nom affiché pour ce profil sur l’appareil.": "Kies de naam die voor dit profiel op het apparaat wordt getoond.",
+            "Nom du profil": "Profielnaam",
+            "Profil « {name} » prêt — chargement du catalogue…": "Profiel “{name}” klaar — catalogus laden…",
+            "◀▶ naviguer · OK choisir · BACK quitter": "◀▶ navigeren · OK kiezen · BACK afsluiten",
+            "▲▼ naviguer · OK choisir · BACK retour": "▲▼ navigeren · OK kiezen · BACK terug",
+            "▲▼ naviguer · OK éditer · BACK retour": "▲▼ navigeren · OK bewerken · BACK terug",
+            "Guide TV (facultatif)": "Tv-gids (optioneel)",
+            "Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.": "Eén afspeellijstlink volstaat. De gids is optioneel: zonder adres wordt de gids van de afspeellijst gebruikt als die er is.",
+            "▲▼◀▶ naviguer · OK valider · BACK retour": "▲▼◀▶ navigeren · OK bevestigen · BACK terug",
+            "Source active : {source}": "Actieve bron: {source}",
+            "Aucune source enregistrée": "Geen bron opgeslagen",
+            "▲▼ naviguer · OK ouvrir · BACK fermer": "▲▼ navigeren · OK openen · BACK sluiten",
+            "◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour": "◀▶ avatar · ↓ knop · ↑ avatars · OK kiezen · BACK terug",
+            "Choisissez une rubrique. Les réglages et profils restent sur cet appareil.": "Kies een rubriek. Instellingen en profielen blijven op dit apparaat.",
+            "Modifiez votre source IPTV, puis enregistrez pour recharger le catalogue.": "Pas je IPTV-bron aan en sla op om de catalogus te herladen.",
+            "Source IPTV": "IPTV-bron",
+            "Langue": "Taal",
+            "Profils": "Profielen",
+            "Sélectionnez un profil pour continuer.": "Selecteer een profiel om verder te gaan.",
             "Stéréo": "Stereo",
             "Aspect": "Beeldverhouding",
             "Aspect · {mode}": "Beeldverhouding · {mode}",
@@ -1479,14 +1535,21 @@ var I18n = (function () {
             "Fin de la série": "Einde van de serie",
             "← Retour": "← Terug",
             "Qui regarde ?": "Wie kijkt er?",
-            "Préférences de {name}": "Voorkeuren van {name}",
-            "Audio et sous-titres : {preset}": "Audio en ondertitels: {preset}",
-            "La VO utilise la langue originale renseignée ou une piste identifiée « original ». Sinon, la piste actuelle est conservée.": "Originele audio gebruikt de opgegeven oorspronkelijke taal of een spoor gemarkeerd als ‘original’. Anders blijft het huidige spoor behouden.",
-            "Épisode suivant automatique : {state}": "Volgende aflevering automatisch: {state}",
             "Nom du profil": "Profielnaam",
-            "Renommer": "Hernoemen",
-            "Créer un profil avec ce nom": "Profiel met deze naam maken",
-            "Chaque profil conserve ses reprises, favoris, recherches et séries suivies. Les profils sont enregistrés sur cet appareil.": "Elk profiel bewaart eigen hervatpunten, favorieten, zoekopdrachten en gevolgde series. Profielen worden op dit apparaat opgeslagen.",
+            "Connexion impossible. Vérifiez la source puis réessayez.": "Verbinding mislukt. Controleer de bron en probeer opnieuw.",
+            "OK saisir · BACK terminer la saisie · BACK hors saisie : quitter sans enregistrer": "OK om te bewerken · BACK om invoer te beëindigen · BACK buiten een veld om wijzigingen te verwerpen",
+            "Enregistrer": "Opslaan",
+            "Ajouter un profil": "Profiel toevoegen",
+            "Ajouter": "Toevoegen",
+            "Avatar": "Avatar",
+            "Sans genre": "Neutraal",
+            "Homme": "Man",
+            "Femme": "Vrouw",
+            "Enfant": "Kind",
+            "Profil enregistré": "Profiel opgeslagen",
+            "Choisissez un nom pour ce profil": "Kies een naam voor dit profiel",
+            "Choisissez un avatar pour ce profil.": "Kies een avatar voor dit profiel.",
+            "Modifiez le nom et l’avatar du profil actif. Pour changer de profil, revenez à l’accueil puis appuyez sur Retour.": "Pas de naam en avatar van het actieve profiel aan. Om van profiel te wisselen, ga terug naar Home en druk op Terug.",
             "8 profils maximum": "Maximaal 8 profielen",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "Dit item is niet meer beschikbaar, maar kan uit de lijst worden verwijderd.",
             "Chargement des informations…": "Informatie laden…",
@@ -1521,8 +1584,6 @@ var I18n = (function () {
             "Aucun résultat pour « {query} ».": "Geen resultaten voor ‘{query}’.",
             "← Précédents": "← Vorige",
             "Chaîne, film, série…": "Zender, film, serie…",
-            "▲▼ naviguer · OK éditer · BACK fermer": "▲▼ navigeren · OK bewerken · BACK sluiten",
-            "Configurez votre source IPTV. Les réglages et profils sont enregistrés sur cet appareil.": "Stel je IPTV-bron in. Instellingen en profielen worden op dit apparaat opgeslagen.",
             "Compte IPTV (Xtream)": "IPTV-account (Xtream)",
             "Adresse du serveur": "Serveradres",
             "Identifiant": "Gebruikersnaam",
@@ -1530,13 +1591,10 @@ var I18n = (function () {
             "Mot de passe": "Wachtwoord",
             "Votre mot de passe": "Je wachtwoord",
             "•••• (enregistré)": "•••• (opgeslagen)",
-            "Playlist et guide (facultatif)": "Afspeellijst en gids (optioneel)",
             "Adresse de la playlist M3U": "Adres van de M3U-afspeellijst",
-            "Adresse du guide TV": "Adres van de tv-gids",
             "Enregistrer et recharger": "Opslaan en herladen",
-            "Actualiser le catalogue": "Catalogus vernieuwen",
+            "Actualiser la source enregistrée": "Opgeslagen bron vernieuwen",
             "Annuler": "Annuleren",
-            "Xtream est prioritaire. Le guide de la source est utilisé si aucune adresse EPG n’est renseignée.": "Xtream heeft voorrang. De gids van de bron wordt gebruikt als er geen EPG-adres is ingevuld.",
             "Enregistrez d’abord un compte IPTV ou une playlist M3U": "Sla eerst een IPTV-account of M3U-afspeellijst op",
             "Renseignez le serveur, le compte et son mot de passe": "Vul de server, het account en het wachtwoord in",
             "Renseignez un compte Xtream ou une URL M3U": "Vul een Xtream-account of een M3U-adres in",
@@ -3659,16 +3717,19 @@ var App = App || {};
     App.homeFocus = { zone: 'rail', railIndex: 0, rowIndex: 0, itemIndex: 0 };
     App.homeRows = [];
     App.HOME_ROW_MAX = 14;
-    App.HOME_RAIL = [
-        { id: 'home', label: I18n.t('Accueil'), action: 'home' },
-        { id: 'live', label: I18n.t('En direct'), action: 'type', type: 'live' },
-        { id: 'guide', label: I18n.t('Guide TV'), action: 'guide' },
-        { id: 'vod', label: I18n.t('Films'), action: 'type', type: 'vod' },
-        { id: 'series', label: I18n.t('Séries'), action: 'type', type: 'series' },
-        { id: 'search', label: I18n.t('Recherche'), action: 'search' },
-        { id: 'profiles', label: I18n.t('Profil'), action: 'profiles', section: 'secondary' },
-        { id: 'settings', label: I18n.t('Réglages'), action: 'settings' }
-    ];
+    App.buildHomeRail = function () {
+        App.HOME_RAIL = [
+            { id: 'home', label: I18n.t('Accueil'), action: 'home' },
+            { id: 'live', label: I18n.t('En direct'), action: 'type', type: 'live' },
+            { id: 'guide', label: I18n.t('Guide TV'), action: 'guide' },
+            { id: 'vod', label: I18n.t('Films'), action: 'type', type: 'vod' },
+            { id: 'series', label: I18n.t('Séries'), action: 'type', type: 'series' },
+            { id: 'search', label: I18n.t('Recherche'), action: 'search' },
+            { id: 'settings', label: I18n.t('Réglages'), action: 'settings' }
+        ];
+        return App.HOME_RAIL;
+    };
+    App.buildHomeRail();
     App.catalogRefreshing = false;
     App.epgFocusIndex = 0;
     App.epgItems = [];
@@ -3710,6 +3771,8 @@ var App = App || {};
         '$listBrand': 'channel-list-brand',
         '$listLogo': 'channel-list-logo',
         '$homeRail': 'home-rail',
+        '$homeRailBrand': 'home-rail-brand',
+        '$homeRailLogo': 'home-rail-logo',
         '$homeRailNav': 'home-rail-nav',
         '$browsePane': 'browse-pane',
         '$homeMain': 'home-main',
@@ -3745,6 +3808,23 @@ var App = App || {};
         '$searchShellMeta': 'search-shell-meta',
         '$searchShellRows': 'search-shell-rows',
         '$settings': 'settings',
+        '$settingsTitle': 'settings-title',
+        '$settingsHint': 'settings-hint',
+        '$settingsHub': 'settings-hub',
+        '$settingsHubActions': 'settings-hub-actions',
+        '$settingsSource': 'settings-source',
+        '$settingsLanguage': 'settings-language',
+        '$settingsLangActions': 'settings-lang-actions',
+        '$settingsProfile': 'settings-profile',
+        '$settingsProfileName': 'setting-profile-name',
+        '$settingsProfileAvatars': 'settings-profile-avatars',
+        '$settingsProfileRename': 'setting-profile-rename',
+        '$settingsProfileCreate': 'setting-profile-create',
+        '$sourceXtream': 'source-xtream',
+        '$sourceM3u': 'source-m3u',
+        '$sourceStatus': 'source-status',
+        '$sourceAccountFields': 'source-account-fields',
+        '$sourcePlaylistFields': 'source-playlist-fields',
         '$settingXtreamServer': 'setting-xtream-server',
         '$settingXtreamUser': 'setting-xtream-user',
         '$settingXtreamPass': 'setting-xtream-pass',
@@ -3755,6 +3835,10 @@ var App = App || {};
         '$settingCancel': 'setting-cancel',
         '$settingLang': 'setting-lang',
         '$settingPrivacy': 'setting-privacy',
+        '$setupWizard': 'setup-wizard',
+        '$wizardTitle': 'wizard-title',
+        '$wizardHint': 'wizard-hint',
+        '$wizardBody': 'wizard-body',
         '$exit': 'exit-confirm',
         '$exitYes': 'exit-yes',
         '$exitNo': 'exit-no',
@@ -3811,13 +3895,35 @@ var App = App || {};
 
 
     App.settingsFocusables = [];
+    App.settingsView = 'hub';
+    App.sessionProfilePicked = false;
     App.refreshSettingsFocusables = function () {
         App.settingsFocusables = [];
-        var raw = [
-            App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass,
-            App.$settingUrl, App.$settingEpg,
-            App.$settingSave, App.$settingRefresh, App.$settingCancel, App.$settingLang, App.$settingPrivacy
-        ];
+        var raw = [];
+        if (App.settingsView === 'source') {
+            raw = [App.$sourceXtream, App.$sourceM3u].concat(
+                App.settingsSourceKind === 'm3u' ? [App.$settingUrl] :
+                    [App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass],
+                [App.$settingEpg, App.$settingSave]
+            );
+        } else if (App.settingsView === 'language') {
+            if (App.$settingsLangActions) {
+                var langs = App.$settingsLangActions.querySelectorAll('button');
+                for (var l = 0; l < langs.length; l++) { raw.push(langs[l]); }
+            }
+        } else if (App.settingsView === 'profile') {
+            raw.push(App.$settingsProfileName);
+            if (App.$settingsProfileAvatars) {
+                var avatars = App.$settingsProfileAvatars.querySelectorAll('button');
+                for (var a = 0; a < avatars.length; a++) { raw.push(avatars[a]); }
+            }
+            raw.push(App.$settingsProfileRename, App.$settingsProfileCreate);
+        } else {
+            if (App.$settingsHubActions) {
+                var hub = App.$settingsHubActions.querySelectorAll('button');
+                for (var h = 0; h < hub.length; h++) { raw.push(hub[h]); }
+            }
+        }
         for (var i = 0; i < raw.length; i++) {
             if (raw[i]) { App.settingsFocusables.push(raw[i]); }
         }
@@ -4397,6 +4503,30 @@ var App = App || {};
     var viewerRaw = null, viewerCache = null;
     /* 'ui' = the interface language, resolved at playback, so a preset keeps meaning
      * "my language" after the interface language changes. */
+    /* Owl logo variants, inlined so preview/TV packages show them without a separate asset fetch. */
+    App.VIEWER_AVATAR_DATA = {
+        neutral: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxMzFmMmIiLz4KICA8cGF0aCBkPSJNMzkyIDcyYTY1IDY1IDAgMSAwIDQ4IDEwOCA1NyA1NyAwIDAgMS00OC0xMDhaIiBmaWxsPSIjZTdiNjZhIi8+CiAgPHBhdGggZD0iTTEyMiAxNzRjMzItMzAgNTctMzkgMTM0LTM5czEwMiA5IDEzNCAzOXYxMjdjMCA3OC02MCAxMzctMTM0IDEzN3MtMTM0LTU5LTEzNC0xMzdaIiBmaWxsPSIjYmU4NzU2Ii8+CiAgPHBhdGggZD0iTTEzOSAyMDNjMjktNDAgODMtNDEgMTE3LTQgMzQtMzcgODgtMzYgMTE3IDQgMjkgNDAgOCAxMDQtNDMgMTE0bC03NCA1NC03NC01NGMtNTEtMTAtNzItNzQtNDMtMTE0WiIgZmlsbD0iI2Y1ZThkNCIvPgogIDxjaXJjbGUgY3g9IjE5OSIgY3k9IjI0OCIgcj0iMjgiIGZpbGw9IiMxMzFmMmIiLz4KICA8Y2lyY2xlIGN4PSIzMTMiIGN5PSIyNDgiIHI9IjI4IiBmaWxsPSIjMTMxZjJiIi8+CiAgPGNpcmNsZSBjeD0iMjA3IiBjeT0iMjQwIiByPSI3IiBmaWxsPSIjZmZmIi8+CiAgPGNpcmNsZSBjeD0iMzIxIiBjeT0iMjQwIiByPSI3IiBmaWxsPSIjZmZmIi8+CiAgPHBhdGggZD0ibTIzOCAyOTAgMTggMzIgMTgtMzJaIiBmaWxsPSIjZTdiNjZhIi8+CiAgPHBhdGggZD0iTTIwNSAzNzlxNTEgMzIgMTAyIDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2Y1ZThkNCIgc3Ryb2tlLXdpZHRoPSIxMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=',
+        masc: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxMzFmMmIiLz4KICA8cGF0aCBkPSJNMzkyIDcyYTY1IDY1IDAgMSAwIDQ4IDEwOCA1NyA1NyAwIDAgMS00OC0xMDhaIiBmaWxsPSIjZDRhMDVhIi8+CiAgPHBhdGggZD0iTTEyMiAxNzRjMzItMzAgNTctMzkgMTM0LTM5czEwMiA5IDEzNCAzOXYxMjdjMCA3OC02MCAxMzctMTM0IDEzN3MtMTM0LTU5LTEzNC0xMzdaIiBmaWxsPSIjYTY3NDQ4Ii8+CiAgPHBhdGggZD0iTTEzOSAyMDNjMjktNDAgODMtNDEgMTE3LTQgMzQtMzcgODgtMzYgMTE3IDQgMjkgNDAgOCAxMDQtNDMgMTE0bC03NCA1NC03NC01NGMtNTEtMTAtNzItNzQtNDMtMTE0WiIgZmlsbD0iI2VmZTBjOCIvPgogIDxjaXJjbGUgY3g9IjE5OSIgY3k9IjI0OCIgcj0iMjgiIGZpbGw9IiMxMzFmMmIiLz4KICA8Y2lyY2xlIGN4PSIzMTMiIGN5PSIyNDgiIHI9IjI4IiBmaWxsPSIjMTMxZjJiIi8+CiAgPGNpcmNsZSBjeD0iMjA3IiBjeT0iMjQwIiByPSI3IiBmaWxsPSIjZmZmIi8+CiAgPGNpcmNsZSBjeD0iMzIxIiBjeT0iMjQwIiByPSI3IiBmaWxsPSIjZmZmIi8+CiAgPHBhdGggZD0ibTIzOCAyOTAgMTggMzIgMTgtMzJaIiBmaWxsPSIjZDRhMDVhIi8+CiAgPHBhdGggZD0iTTIwNSAzNzlxNTEgMzIgMTAyIDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2VmZTBjOCIgc3Ryb2tlLXdpZHRoPSIxMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTE4NiAzMzBoMTQwYzggMCAxMiAxMCA2IDE2bC03MCA0Mi03MC00MmMtNi02LTItMTYgNi0xNloiIGZpbGw9IiMzZDVhODAiLz4KICA8cmVjdCB4PSIyMzYiIHk9IjM0OCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjI4IiByeD0iNCIgZmlsbD0iI2U3YjY2YSIvPgo8L3N2Zz4K',
+        fem: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxMzFmMmIiLz4KICA8cGF0aCBkPSJNMzkyIDcyYTY1IDY1IDAgMSAwIDQ4IDEwOCA1NyA1NyAwIDAgMS00OC0xMDhaIiBmaWxsPSIjZTdiNjZhIi8+CiAgPHBhdGggZD0iTTEyMiAxNzRjMzItMzAgNTctMzkgMTM0LTM5czEwMiA5IDEzNCAzOXYxMjdjMCA3OC02MCAxMzctMTM0IDEzN3MtMTM0LTU5LTEzNC0xMzdaIiBmaWxsPSIjYzk5NTZhIi8+CiAgPHBhdGggZD0iTTEzOSAyMDNjMjktNDAgODMtNDEgMTE3LTQgMzQtMzcgODgtMzYgMTE3IDQgMjkgNDAgOCAxMDQtNDMgMTE0bC03NCA1NC03NC01NGMtNTEtMTAtNzItNzQtNDMtMTE0WiIgZmlsbD0iI2Y4ZWZlNCIvPgogIDxwYXRoIGQ9Ik0xNjggMjI4YzgtMTQgMjAtMTggMjgtOE0zMTYgMjI4Yy04LTE0LTIwLTE4LTI4LTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzEzMWYyYiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIxOTkiIGN5PSIyNTIiIHI9IjI2IiBmaWxsPSIjMTMxZjJiIi8+CiAgPGNpcmNsZSBjeD0iMzEzIiBjeT0iMjUyIiByPSIyNiIgZmlsbD0iIzEzMWYyYiIvPgogIDxjaXJjbGUgY3g9IjIwNyIgY3k9IjI0NCIgcj0iNyIgZmlsbD0iI2ZmZiIvPgogIDxjaXJjbGUgY3g9IjMyMSIgY3k9IjI0NCIgcj0iNyIgZmlsbD0iI2ZmZiIvPgogIDxwYXRoIGQ9Im0yMzggMjkyIDE4IDI4IDE4LTI4WiIgZmlsbD0iI2U3YjY2YSIvPgogIDxwYXRoIGQ9Ik0yMDUgMzc5cTUxIDMyIDEwMiAwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmOGVmZTQiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xNzAgMTY1YzIwLTI4IDQ4LTM4IDg2LTM4czY2IDEwIDg2IDM4Yy0yOCA4LTU2IDEyLTg2IDEycy01OC00LTg2LTEyWiIgZmlsbD0iIzhiNWE2YiIvPgo8L3N2Zz4K',
+        child: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxYTI4MzgiLz4KICA8cGF0aCBkPSJNMzkyIDg4YTUyIDUyIDAgMSAwIDM4IDg2IDQ2IDQ2IDAgMCAxLTM4LTg2WiIgZmlsbD0iI2YwYzU3YSIvPgogIDxwYXRoIGQ9Ik0xNDggMTk4YzI4LTM0IDU0LTQ2IDEwOC00NnM4MCAxMiAxMDggNDZ2MTEwYzAgNjgtNDggMTE4LTEwOCAxMThzLTEwOC01MC0xMDgtMTE4WiIgZmlsbD0iI2Q0YTA2YSIvPgogIDxwYXRoIGQ9Ik0xNjIgMjIyYzI0LTM2IDY4LTM4IDk0LTQgMjYtMzQgNzAtMzIgOTQgNCAyNCAzNiA2IDkyLTM2IDEwMGwtNTggNDItNTgtNDJjLTQyLTgtNjAtNjQtMzYtMTAwWiIgZmlsbD0iI2ZmZjZlOCIvPgogIDxjaXJjbGUgY3g9IjIxMCIgY3k9IjI2MiIgcj0iMzAiIGZpbGw9IiMxMzFmMmIiLz4KICA8Y2lyY2xlIGN4PSIzMDIiIGN5PSIyNjIiIHI9IjMwIiBmaWxsPSIjMTMxZjJiIi8+CiAgPGNpcmNsZSBjeD0iMjE4IiBjeT0iMjUyIiByPSI4IiBmaWxsPSIjZmZmIi8+CiAgPGNpcmNsZSBjeD0iMzEwIiBjeT0iMjUyIiByPSI4IiBmaWxsPSIjZmZmIi8+CiAgPHBhdGggZD0ibTIzOCAzMDIgMTggMjggMTgtMjhaIiBmaWxsPSIjZjBjNTdhIi8+CiAgPHBhdGggZD0iTTIxNCAzODhxNDIgMjggODQgMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmNmU4IiBzdHJva2Utd2lkdGg9IjE0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIxNjgiIGN5PSIzMTgiIHI9IjE0IiBmaWxsPSIjZTg5YThhIi8+CiAgPGNpcmNsZSBjeD0iMzQ0IiBjeT0iMzE4IiByPSIxNCIgZmlsbD0iI2U4OWE4YSIvPgo8L3N2Zz4K'
+    };
+    App.VIEWER_AVATARS = [
+        { id: 'neutral' },
+        { id: 'masc' },
+        { id: 'fem' },
+        { id: 'child' }
+    ];
+    App.viewerAvatarSrc = function (id) {
+        var code = String(id || 'neutral');
+        return App.VIEWER_AVATAR_DATA[code] || App.VIEWER_AVATAR_DATA.neutral;
+    };
+
+    App.viewerAvatarLabel = function (id) {
+        if (id === 'masc') { return I18n.t('Homme'); }
+        if (id === 'fem') { return I18n.t('Femme'); }
+        if (id === 'child') { return I18n.t('Enfant'); }
+        return I18n.t('Sans genre');
+    };
     App.buildViewerPresets = function () {
         App.viewerPresets = [
             { name: I18n.t('Audio interface · sans sous-titres'), audio: 'ui', subtitles: 'off' },
@@ -4423,10 +4553,14 @@ var App = App || {};
         if (cacheKey === viewerRaw && viewerCache) { return viewerCache; }
         try { data = JSON.parse(raw || 'null'); } catch (e) {}
         if (!data || !Array.isArray(data.list) || !data.list.length) {
-            data = { active: 'default', list: [{ id: 'default', name: I18n.t('Maison'),
+            data = { active: 'default', list: [{ id: 'default', name: I18n.t('Athéna'),
+                avatar: 'neutral',
                 audio: Storage.get(Storage.KEYS.prefAudioLang) || 'ui',
                 subtitles: Storage.get(Storage.KEYS.prefSubLang) || 'off', autoplay: false }] };
         }
+        data.list.forEach(function (person) {
+            if (!person.avatar) { person.avatar = 'neutral'; }
+        });
         viewerRaw = cacheKey; viewerCache = data;
         return data;
     };
@@ -4442,19 +4576,25 @@ var App = App || {};
         var id = App.currentViewer().id;
         data.list.forEach(function (p) {
             if (p.id !== id) { return; }
-            ['name', 'audio', 'subtitles', 'autoplay'].forEach(function (key) {
+            ['name', 'avatar', 'audio', 'subtitles', 'autoplay'].forEach(function (key) {
                 if (Object.prototype.hasOwnProperty.call(changes, key)) { p[key] = changes[key]; }
             });
         });
         Storage.set(Storage.KEYS.viewers, JSON.stringify(data));
     };
-    App.addViewer = function (name) {
+    App.addViewer = function (name, avatar) {
         name = String(name || '').trim().slice(0, 24);
         if (!name) { return null; }
         var data = App.loadViewers();
         if (data.list.length >= 8) { App.toast(I18n.t('8 profils maximum')); return null; }
         var id = 'user-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-        data.list.push({ id: id, name: name, audio: 'ui', subtitles: 'off', autoplay: false });
+        var avatarId = 'neutral';
+        if (avatar) {
+            for (var a = 0; a < App.VIEWER_AVATARS.length; a++) {
+                if (App.VIEWER_AVATARS[a].id === avatar) { avatarId = avatar; break; }
+            }
+        }
+        data.list.push({ id: id, name: name, avatar: avatarId, audio: 'ui', subtitles: 'off', autoplay: false });
         Storage.set(Storage.KEYS.viewers, JSON.stringify(data));
         return id;
     };
@@ -4717,12 +4857,13 @@ var App = App || {};
 
     /*
      * Exclusive overlay layers — only one primary UI surface at a time.
-     * keep: { list, search, settings, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
+     * keep: { list, search, settings, wizard, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
      * Toast + subtitles stay independent (transient / stream-synced).
      */
     App.setExclusiveOverlays = function (keep) {
         keep = keep || {};
         if (!keep.feature && App.$featurePanel) { App.$featurePanel.classList.add('hidden'); }
+        if (!keep.wizard && App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
         if (!keep.liveFavorite && App.$liveFavoritePopup) {
             App.$liveFavoritePopup.classList.add('hidden');
         }
@@ -4755,6 +4896,7 @@ var App = App || {};
         showEl(App.$list, !!keep.list);
         showEl(App.$search, !!keep.search);
         showEl(App.$settings, !!keep.settings);
+        showEl(App.$setupWizard, !!keep.wizard);
         showEl(App.$exit, !!keep.exit);
         showEl(App.$epgPanel, !!keep.epg);
         showEl(App.$tracksPanel, !!keep.tracks);
@@ -6093,20 +6235,7 @@ var App = App || {};
             App.$listMode.textContent = App.typeLabel(App.contentType);
         }
 
-        if (App.isShellRailFocused && App.isShellRailFocused()) {
-            var rail = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
-            if (rail && App.$listTitle) {
-                if (rail.action === 'type') {
-                    App.$listTitle.textContent = rail.label;
-                } else if (rail.action === 'home') {
-                    App.$listTitle.textContent = I18n.t('Accueil');
-                } else {
-                    App.$listTitle.textContent = rail.label;
-                }
-            }
-            return;
-        }
-
+        /* The title describes the pane until a rail destination is activated. */
         var row = App.browseRowAt ? App.browseRowAt(App.focusedIndex) : null;
         if (!row) { return; }
 
@@ -6223,16 +6352,16 @@ var App = App || {};
 
     /* Index rail « section courante » (actif visuel, pas forcément focus). */
     App.currentShellRailIndex = function () {
-        if (App.uiState === 'search' || App.listLevel === 'search') {
-            var rail = App.HOME_RAIL || [];
-            for (var i = 0; i < rail.length; i++) {
-                if (rail[i].action === 'search') { return i; }
-            }
-        }
         if (App.uiState === 'settings') {
             var railS = App.HOME_RAIL || [];
             for (var s = 0; s < railS.length; s++) {
                 if (railS[s].action === 'settings') { return s; }
+            }
+        }
+        if (App.uiState === 'search' || App.listLevel === 'search') {
+            var rail = App.HOME_RAIL || [];
+            for (var i = 0; i < rail.length; i++) {
+                if (rail[i].action === 'search') { return i; }
             }
         }
         if (App.listLevel === 'types') { return App.homeRailIndexForHome(); }
@@ -6449,7 +6578,7 @@ var App = App || {};
         if (rail.length && App.shellRailAvailable && !App.shellRailAvailable(f.railIndex)) {
             f.railIndex = App.homeRailIndexForHome();
         }
-        if (App.isHomeDash()) {
+        if (App.isHomeDash() && App.uiState !== 'settings') {
             var rows = App.homeRows || [];
             if (!rows.length) {
                 f.zone = 'rail';
@@ -6531,30 +6660,45 @@ var App = App || {};
         App.showHomePane();
     };
 
+    App.updateRailBrand = function () {
+        var logo = App.$homeRailLogo || document.getElementById('home-rail-logo');
+        if (!logo) { return; }
+        var viewer = typeof App.currentViewer === 'function' ? App.currentViewer() : null;
+        var src = typeof App.viewerAvatarSrc === 'function'
+            ? App.viewerAvatarSrc(viewer && viewer.avatar) : '';
+        if (src) { logo.src = src; }
+        logo.alt = (viewer && viewer.name) || (typeof Branding !== 'undefined' && Branding.name) || '';
+        if (App.$homeRail) {
+            App.$homeRail.setAttribute('aria-label', I18n.t('Menu principal'));
+        }
+        if (App.$homeRailNav) {
+            App.$homeRailNav.setAttribute('aria-label', I18n.t('Rubriques'));
+        }
+    };
+
     App.renderRail = function () {
         var host = App.$homeRailNav || App.$homeRail;
         if (!host) { return; }
         var rail = App.HOME_RAIL || [];
-        var needBuild = host.children.length !== rail.length;
-        if (needBuild) {
-            host.innerHTML = '';
-            for (var r = 0; r < rail.length; r++) {
-                var btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'home-rail-btn';
-                if (rail[r].section === 'secondary') {
-                    btn.className += ' is-secondary-start';
-                }
-                btn.setAttribute('data-rail', String(r));
-                btn.setAttribute('data-rail-id', rail[r].id || '');
-                btn.textContent = rail[r].label;
-                host.appendChild(btn);
+        /* Always rebuild: language / profile changes must refresh labels immediately. */
+        host.innerHTML = '';
+        for (var r = 0; r < rail.length; r++) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'home-rail-btn';
+            if (rail[r].section === 'secondary') {
+                btn.className += ' is-secondary-start';
             }
+            btn.setAttribute('data-rail', String(r));
+            btn.setAttribute('data-rail-id', rail[r].id || '');
+            btn.textContent = rail[r].label;
+            host.appendChild(btn);
         }
         for (var visible = 0; visible < host.children.length; visible++) {
             if (App.shellRailAvailable(visible)) { host.children[visible].classList.remove('hidden'); }
             else { host.children[visible].classList.add('hidden'); }
         }
+        App.updateRailBrand();
         App.updateRailFocusUi();
     };
     App.shellRailAvailable = function (index) {
@@ -6572,16 +6716,27 @@ var App = App || {};
         App.clampHomeFocus();
         var f = App.homeFocus;
         var activeIdx = App.currentShellRailIndex();
+        var tabIdx = f.zone === 'rail' ? f.railIndex : activeIdx;
+        var focusTarget = null;
         var railBtns = host.children;
         for (var i = 0; i < railBtns.length; i++) {
             var el = railBtns[i];
             if (!el || !el.classList || !el.classList.contains('home-rail-btn')) { continue; }
             var focused = f.zone === 'rail' && i === f.railIndex;
             var active = i === activeIdx;
+            el.tabIndex = i === tabIdx && App.shellRailAvailable(i) ? 0 : -1;
+            if (active) { el.setAttribute('aria-current', 'page'); }
+            else { el.removeAttribute('aria-current'); }
             if (active) { el.classList.add('is-active'); }
             else { el.classList.remove('is-active'); }
             if (focused) { el.classList.add('focused'); }
             else { el.classList.remove('focused'); }
+            if (focused) { focusTarget = el; }
+        }
+        var shellState = App.uiState === 'browse' || App.uiState === 'search' ||
+            App.uiState === 'settings';
+        if (shellState && focusTarget && document.activeElement !== focusTarget) {
+            focusTarget.focus();
         }
     };
 
@@ -7174,10 +7329,9 @@ var App = App || {};
             App.setExclusiveOverlays({ list: true, dim: true });
         }
 
-        if (rail.action === 'profiles' || rail.action === 'guide') {
+        if (rail.action === 'guide') {
             App.restoreAuxReturnMenu(true);
-            if (rail.action === 'profiles') { App.showProfiles(); }
-            else { App.showLiveGuide(); }
+            App.showLiveGuide();
             return;
         }
 
@@ -7290,6 +7444,12 @@ var App = App || {};
 
     App.onShellRailKeys = function (e) {
         switch (e.keyCode) {
+            case 9: /* Tab enters the current pane; Shift+Tab may leave the shell. */
+                if (!e.shiftKey) {
+                    App.focusShellContent();
+                    e.preventDefault();
+                }
+                break;
             case App.KEY.UP:
                 App.moveShellRailFocus(-1);
                 e.preventDefault();
@@ -7311,8 +7471,14 @@ var App = App || {};
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (App.listLevel === 'types') {
-                    App.showExit();
+                if (App.uiState === 'settings') {
+                    App.focusShellContent();
+                } else if (App.listLevel === 'types') {
+                    if (typeof App.showProfilePicker === 'function') {
+                        App.showProfilePicker({ boot: false });
+                    } else {
+                        App.showExit();
+                    }
                 } else {
                     App.onListBack();
                 }
@@ -7351,7 +7517,11 @@ var App = App || {};
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                App.showExit();
+                if (typeof App.showProfilePicker === 'function') {
+                    App.showProfilePicker({ boot: false });
+                } else {
+                    App.showExit();
+                }
                 e.preventDefault();
                 break;
             case App.KEY.CH_UP:
@@ -7371,6 +7541,20 @@ var App = App || {};
         var host = App.$homeRailNav || App.$homeRail;
         if (!host || host.getAttribute('data-bound') === '1') { return; }
         host.setAttribute('data-bound', '1');
+        host.addEventListener('focusin', function (e) {
+            var target = e.target;
+            if (!target || !target.classList ||
+                !target.classList.contains('home-rail-btn')) { return; }
+            var idx = parseInt(target.getAttribute('data-rail'), 10);
+            if (isNaN(idx) || !App.shellRailAvailable(idx)) { return; }
+            if (App.homeFocus && App.homeFocus.zone === 'rail' &&
+                App.homeFocus.railIndex === idx) { return; }
+            if (App.uiState !== 'browse' && App.uiState !== 'search' &&
+                App.uiState !== 'settings') { return; }
+            App.focusShellRail(idx);
+            if (App.uiState === 'settings') { App.updateSettingsFocusClasses(); }
+            if (App.uiState === 'search') { App.updateSearchFocusUi(); }
+        });
         host.addEventListener('click', function (e) {
             var shellState = App.uiState === 'browse' || App.uiState === 'search' ||
                 App.uiState === 'settings';
@@ -8791,6 +8975,9 @@ var App = App || {};
         if (App.$searchQuery) {
             if (!railFocused && f.zone === 'query') {
                 App.$searchQuery.classList.add('focused');
+                if (App.uiState === 'search' && document.activeElement !== App.$searchQuery) {
+                    App.$searchQuery.focus();
+                }
             } else {
                 App.$searchQuery.classList.remove('focused');
             }
@@ -9226,12 +9413,24 @@ var App = App || {};
 
     App.settingsEditing = false;
     App.settingsRefreshBusy = false;
+    var hubFocus = 0;
 
     App.isSettingsInput = function (el) {
         return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
     };
 
+    var testingSource = false;
+    function cancelSourceTest() {
+        if (testingSource && App.cancelCatalogLoad) {
+            App.catalogLoadGen++;
+            App.cancelCatalogLoad();
+            App.catalogRequestActive = false;
+            App.cancelCatalogLoad = null;
+        }
+    }
+
     App.beginSettingsEdit = function () {
+        cancelSourceTest();
         var el = App.settingsFocusables[App.settingsFocus];
         if (!App.isSettingsInput(el)) { return; }
         App.settingsEditing = true;
@@ -9262,6 +9461,10 @@ var App = App || {};
             }
         }
         var focused = !railFocused ? App.settingsFocusables[App.settingsFocus] : null;
+        if (App.uiState === 'settings' && focused && typeof focused.focus === 'function' &&
+            document.activeElement !== focused) {
+            focused.focus();
+        }
         if (focused && focused.scrollIntoView) {
             try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) {
                 focused.scrollIntoView(false);
@@ -9272,26 +9475,91 @@ var App = App || {};
         }
     };
 
-    App.showSettings = function (keepDraft) {
-        var draftFocus = App.settingsFocus;
-        if (App.uiState === 'browse' && typeof App.captureAuxReturnMenu === 'function') {
-            App.captureAuxReturnMenu();
+    function showSettingsPane(view) {
+        if (App.$settingsHub) { App.$settingsHub.classList.toggle('hidden', view !== 'hub'); }
+        if (App.$settingsSource) { App.$settingsSource.classList.toggle('hidden', view !== 'source'); }
+        if (App.$settingsLanguage) { App.$settingsLanguage.classList.toggle('hidden', view !== 'language'); }
+        if (App.$settingsProfile) { App.$settingsProfile.classList.toggle('hidden', view !== 'profile'); }
+    }
+
+    function hubButton(label, action) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'feature-button settings-hub-button';
+        btn.textContent = label;
+        btn.addEventListener('click', action);
+        return btn;
+    }
+
+    App.renderSettingsHub = function () {
+        var host = App.$settingsHubActions;
+        if (!host) { return; }
+        host.textContent = '';
+        host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }));
+        host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }));
+        host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }));
+        host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }));
+        if (App.$settingRefresh) {
+            App.$settingRefresh.className = 'feature-button settings-hub-button';
+            App.$settingRefresh.textContent = App.settingsRefreshBusy
+                ? I18n.t('Actualisation…') : I18n.t('Actualiser la source enregistrée');
+            host.appendChild(App.$settingRefresh);
         }
-        App.settingsReturnState = (App.uiState === 'browse' || App.uiState === 'search') ? 'browse' : 'watch';
-        App.uiState = 'settings';
-        App.blurSettingsInputs();
+        host.appendChild(hubButton(I18n.t('Quitter'), function () { App.showExit(); }));
+    };
+
+    App.renderSettingsLanguage = function () {
+        var host = App.$settingsLangActions;
+        if (!host) { return; }
+        host.textContent = '';
+        var codes = ['fr', 'en', 'nl'];
+        var currentIndex = 0;
+        for (var i = 0; i < codes.length; i++) {
+            (function (code, index) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'feature-button';
+                btn.textContent = I18n.languageName(code);
+                btn.setAttribute('aria-pressed', String(I18n.lang() === code));
+                if (I18n.lang() === code) {
+                    btn.classList.add('is-current');
+                    currentIndex = index;
+                }
+                btn.addEventListener('click', function () {
+                    if (I18n.lang() !== code && I18n.setLang(code)) {
+                        Storage.flush();
+                        App.applyLanguage();
+                    }
+                    /* Stay on the language screen; refresh labels and keep the choice focused. */
+                    App.openSettingsDestination('language');
+                });
+                host.appendChild(btn);
+            })(codes[i], i);
+        }
+        return currentIndex;
+    };
+
+    function selectSource(kind) {
+        cancelSourceTest();
+        App.settingsSourceKind = kind;
+        App.$sourceAccountFields.classList.toggle('hidden', kind !== 'xtream');
+        App.$sourcePlaylistFields.classList.toggle('hidden', kind !== 'm3u');
+        App.$sourceXtream.setAttribute('aria-pressed', String(kind === 'xtream'));
+        App.$sourceM3u.setAttribute('aria-pressed', String(kind === 'm3u'));
         App.refreshSettingsFocusables();
+        App.setSettingsFocus(kind === 'm3u' ? 1 : 0);
+    }
+    if (App.$sourceXtream && App.$sourceM3u) {
+        App.$sourceXtream.addEventListener('click', function () { selectSource('xtream'); });
+        App.$sourceM3u.addEventListener('click', function () { selectSource('m3u'); });
+    }
+
+    App.fillSettingsSourceFields = function (keepDraft) {
         var storedServer = Storage.get(Storage.KEYS.xtreamServer);
         var storedUser = Storage.get(Storage.KEYS.xtreamUser);
         var storedPass = Storage.get(Storage.KEYS.xtreamPass);
-
-        if (!keepDraft && App.$settingXtreamServer) {
-            App.$settingXtreamServer.value = storedServer;
-        }
-        if (!keepDraft && App.$settingXtreamUser) {
-            App.$settingXtreamUser.value = storedUser;
-        }
-
+        if (!keepDraft && App.$settingXtreamServer) { App.$settingXtreamServer.value = storedServer; }
+        if (!keepDraft && App.$settingXtreamUser) { App.$settingXtreamUser.value = storedUser; }
         if (!keepDraft && App.$settingXtreamPass) {
             App.$settingXtreamPass.value = '';
             if (storedPass) {
@@ -9302,10 +9570,141 @@ var App = App || {};
                 App.$settingXtreamPass.setAttribute('data-has-saved', '');
             }
         }
-
         if (!keepDraft && App.$settingUrl) { App.$settingUrl.value = Storage.get(Storage.KEYS.playlistUrl); }
         if (!keepDraft && App.$settingEpg) { App.$settingEpg.value = Storage.get(Storage.KEYS.epgUrl); }
+    };
 
+    App.openSettingsDestination = function (id) {
+        cancelSourceTest();
+        if (App.settingsView === 'hub' && id !== 'hub') {
+            hubFocus = { source: 0, language: 1, profile: 2, privacy: 3 }[id] || 0;
+        }
+        App.blurSettingsInputs();
+        if (id === 'privacy') {
+            if (typeof App.showDataPrivacy === 'function') { App.showDataPrivacy(); }
+            return;
+        }
+        var focusIndex = 0;
+        if (id === 'source') {
+            App.settingsView = 'source';
+            App.fillSettingsSourceFields(false);
+            showSettingsPane('source');
+            var hasAccount = Storage.get(Storage.KEYS.xtreamServer) && Storage.get(Storage.KEYS.xtreamUser) &&
+                Storage.get(Storage.KEYS.xtreamPass);
+            var active = hasAccount ? 'xtream' : Storage.get(Storage.KEYS.playlistUrl) ? 'm3u' : '';
+            if (App.$sourceStatus) {
+                App.$sourceStatus.textContent = active ? I18n.t('Source active : {source}', {
+                    source: I18n.t(active === 'xtream' ? 'Compte IPTV (Xtream)' : 'Playlist M3U')
+                }) : I18n.t('Aucune source enregistrée');
+                selectSource(active || 'xtream');
+                focusIndex = App.settingsFocus;
+            }
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Source IPTV'); }
+            if (App.$settingsHint) {
+                App.$settingsHint.textContent = I18n.t('OK saisir · BACK terminer la saisie · BACK hors saisie : quitter sans enregistrer');
+            }
+        } else if (id === 'language') {
+            App.settingsView = 'language';
+            focusIndex = App.renderSettingsLanguage() || 0;
+            showSettingsPane('language');
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langue'); }
+            if (App.$settingsHint) {
+                App.$settingsHint.textContent = I18n.t('▲▼◀▶ naviguer · OK valider · BACK retour');
+            }
+        } else if (id === 'profile') {
+            if (App.settingsView !== 'profile') { App._profileDraftAvatar = null; }
+            App.settingsView = 'profile';
+            focusIndex = App.renderSettingsProfile() || 0;
+            showSettingsPane('profile');
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Profils'); }
+            if (App.$settingsHint) {
+                App.$settingsHint.textContent = I18n.t('▲▼◀▶ naviguer · OK valider · BACK retour');
+            }
+        } else {
+            focusIndex = hubFocus;
+            App.settingsView = 'hub';
+            App.renderSettingsHub();
+            showSettingsPane('hub');
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Réglages'); }
+            if (App.$settingsHint) {
+                App.$settingsHint.textContent = I18n.t('▲▼ naviguer · OK ouvrir · BACK fermer');
+            }
+        }
+        if (typeof I18n !== 'undefined' && I18n.applyDom && App.$settings) {
+            I18n.applyDom(App.$settings);
+        }
+        App.refreshSettingsFocusables();
+        App.setSettingsFocus(focusIndex);
+    };
+
+    App.renderSettingsProfile = function () {
+        var host = App.$settingsProfileAvatars;
+        var viewer = typeof App.currentViewer === 'function' ? App.currentViewer() : null;
+        if (App._profileDraftAvatar == null) {
+            App._profileDraftAvatar = (viewer && viewer.avatar) || 'neutral';
+        }
+        var currentAvatar = App._profileDraftAvatar || 'neutral';
+        if (host && App.VIEWER_AVATARS) {
+            host.textContent = '';
+            for (var i = 0; i < App.VIEWER_AVATARS.length; i++) {
+                (function (avatar) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'profile-avatar-btn';
+                    if (avatar.id === currentAvatar) { btn.classList.add('is-current'); }
+                    btn.setAttribute('aria-pressed', String(avatar.id === currentAvatar));
+                    var label = typeof App.viewerAvatarLabel === 'function'
+                        ? App.viewerAvatarLabel(avatar.id) : avatar.id;
+                    btn.setAttribute('aria-label', label);
+                    var img = document.createElement('img');
+                    img.src = typeof App.viewerAvatarSrc === 'function'
+                        ? App.viewerAvatarSrc(avatar.id) : '';
+                    img.alt = '';
+                    img.width = 96;
+                    img.height = 96;
+                    btn.appendChild(img);
+                    btn.addEventListener('click', function () {
+                        App._profileDraftAvatar = avatar.id;
+                        var buttons = host.querySelectorAll('button');
+                        for (var j = 0; j < buttons.length; j++) {
+                            buttons[j].classList.toggle('is-current', buttons[j] === btn);
+                            buttons[j].setAttribute('aria-pressed', String(buttons[j] === btn));
+                        }
+                        App.setSettingsFocus(App.settingsFocusables.indexOf(btn));
+                    });
+                    host.appendChild(btn);
+                })(App.VIEWER_AVATARS[i]);
+            }
+        }
+        if (App.$settingsProfileName && viewer && !App.settingsEditing) {
+            App.$settingsProfileName.value = viewer.name || '';
+        }
+        if (App.$settingsProfileRename) {
+            App.$settingsProfileRename.textContent = I18n.t('Enregistrer');
+        }
+        if (App.$settingsProfileCreate) {
+            App.$settingsProfileCreate.textContent = I18n.t('Ajouter un profil');
+        }
+        return 0;
+    };
+
+    App.settingsGoBack = function () {
+        if (App.settingsEditing) {
+            App.blurSettingsInputs();
+            App.updateSettingsFocusClasses();
+            return;
+        }
+        if (App.settingsView === 'source' || App.settingsView === 'language' ||
+            App.settingsView === 'profile') {
+            App._profileDraftAvatar = null;
+            if (typeof App.updateRailBrand === 'function') { App.updateRailBrand(); }
+            App.openSettingsDestination('hub');
+            return;
+        }
+        App.hideSettings();
+    };
+
+    App.enterSettingsShell = function () {
         var shell = App.usesBrowseShell && App.usesBrowseShell();
         if (shell) {
             App.setExclusiveOverlays({ list: true, settings: true });
@@ -9331,12 +9730,32 @@ var App = App || {};
             });
             document.body.classList.remove('is-shell-settings');
         }
-
         if (App.$settings) { App.$settings.classList.remove('hidden'); }
-        if (App.settingsFocusables.length) { App.setSettingsFocus(keepDraft ? draftFocus : 0); }
+    };
+
+    App.showSettings = function (keepDraft) {
+        if (!keepDraft && App.uiState !== 'feature') { hubFocus = 0; }
+        var draftView = keepDraft ? App.settingsView : 'hub';
+        var draftFocus = App.settingsFocus;
+        if (App.uiState === 'browse' && typeof App.captureAuxReturnMenu === 'function') {
+            App.captureAuxReturnMenu();
+        }
+        App.settingsReturnState = (App.uiState === 'browse' || App.uiState === 'search') ? 'browse' : 'watch';
+        App.uiState = 'settings';
+        App.blurSettingsInputs();
+        App.fillSettingsSourceFields(!!keepDraft);
+        App.enterSettingsShell();
+        App.openSettingsDestination(
+            draftView === 'source' || draftView === 'language' || draftView === 'profile'
+                ? draftView : 'hub'
+        );
+        if (keepDraft && App.settingsFocusables.length) {
+            App.setSettingsFocus(draftFocus);
+        }
     };
 
     App.dismissSettingsShell = function () {
+        cancelSourceTest();
         App.blurSettingsInputs();
         if (App.$settings) { App.$settings.classList.add('hidden'); }
         if (App.$list) { App.$list.classList.remove('is-shell-settings'); }
@@ -9379,14 +9798,15 @@ var App = App || {};
     };
 
     App.refreshCatalogFromSettings = function () {
-        if (App.settingsRefreshBusy) { return; }
+        if (App.settingsRefreshBusy || testingSource) { return; }
         if (!App.catalogSourceFingerprint || !App.catalogSourceFingerprint()) {
             App.toast(I18n.t('Enregistrez d’abord un compte IPTV ou une playlist M3U'));
             return;
         }
         App.settingsRefreshBusy = true;
         if (App.$settingRefresh) {
-            App.$settingRefresh.disabled = true;
+            App.$settingRefresh.setAttribute('aria-disabled', 'true');
+            App.$settingRefresh.setAttribute('aria-busy', 'true');
             App.$settingRefresh.textContent = I18n.t('Actualisation…');
         }
         App.blurSettingsInputs();
@@ -9397,20 +9817,36 @@ var App = App || {};
             onSettled: function () {
                 App.settingsRefreshBusy = false;
                 if (App.$settingRefresh) {
-                    App.$settingRefresh.disabled = false;
-                    App.$settingRefresh.textContent = I18n.t('Actualiser le catalogue');
+                    App.$settingRefresh.setAttribute('aria-disabled', 'false');
+                    App.$settingRefresh.setAttribute('aria-busy', 'false');
+                    App.$settingRefresh.textContent = I18n.t('Actualiser la source enregistrée');
                 }
             }
         });
     };
 
-    App.saveSettings = function () {
-        var server = App.$settingXtreamServer.value.trim();
-        var user = App.$settingXtreamUser.value.trim();
-        var pass = App.$settingXtreamPass.value.trim();
-        var m3u = App.$settingUrl.value.trim();
-        var epg = App.$settingEpg.value.trim();
-        server = Xtream.normalizeBase(server);
+    /*
+     * Persist Xtream / M3U source fields.
+     * cfg.kind: 'xtream' | 'm3u' | omitted (Settings mixed form).
+     * Wizard paths clear the unused source so Xtream priority cannot shadow M3U.
+     * cfg.dryRun validates without writing.
+     */
+    function readSource(cfg, onInvalid) {
+        cfg = cfg || {};
+        var kind = cfg.kind || '';
+        var server = Xtream.normalizeBase(String(cfg.server || '').trim());
+        var user = String(cfg.user || '').trim();
+        var pass = String(cfg.pass || '').trim();
+        var m3u = String(cfg.m3u || '').trim();
+        var epg = String(cfg.epg || '').trim();
+
+        if (kind === 'xtream') {
+            m3u = '';
+        } else if (kind === 'm3u') {
+            server = '';
+            user = '';
+            pass = '';
+        }
 
         if (!server && !user && m3u) {
             /* A playlist supplies a complete account, never pieces of another one. */
@@ -9420,6 +9856,11 @@ var App = App || {};
                 server = parsed.base;
                 user = parsed.username;
                 pass = parsed.password;
+                if (kind === 'm3u') {
+                    /* get.php credentials are an Xtream account, not a plain playlist. */
+                    m3u = '';
+                    epg = String(cfg.epg || '').trim();
+                }
             }
         } else if (server && user && !pass &&
             server === Xtream.normalizeBase(Storage.get(Storage.KEYS.xtreamServer)) &&
@@ -9429,33 +9870,82 @@ var App = App || {};
         }
 
         if ((server || user) && (!server || !user || !pass)) {
+            if (onInvalid) { onInvalid(!server ? App.$settingXtreamServer : !user ? App.$settingXtreamUser : App.$settingXtreamPass); }
             App.toast(I18n.t('Renseignez le serveur, le compte et son mot de passe'));
-            return;
+            return false;
         }
         if (!server && !m3u) {
+            if (onInvalid) { onInvalid(kind === 'm3u' ? App.$settingUrl : App.$settingXtreamServer); }
             App.toast(I18n.t('Renseignez un compte Xtream ou une URL M3U'));
-            return;
+            return false;
         }
         var urls = [server, m3u, epg];
         for (var i = 0; i < urls.length; i++) {
             if (urls[i] && !/^https?:\/\/[^\s/?#]+(?:[^\s]*)$/i.test(urls[i])) {
+                if (onInvalid) { onInvalid([kind === 'm3u' ? App.$settingUrl : App.$settingXtreamServer, App.$settingUrl, App.$settingEpg][i]); }
                 App.toast(I18n.t('Utilisez une URL complète commençant par http:// ou https://'));
-                return;
+                return false;
             }
         }
         if (server && /[?#]/.test(server)) {
+            if (onInvalid) { onInvalid(kind === 'm3u' ? App.$settingUrl : App.$settingXtreamServer); }
             App.toast(I18n.t('Le serveur Xtream doit être une URL sans paramètres ni fragment'));
-            return;
+            return false;
         }
 
-        Storage.set(Storage.KEYS.xtreamServer, server);
-        Storage.set(Storage.KEYS.xtreamUser, user);
-        Storage.set(Storage.KEYS.xtreamPass, pass);
-        Storage.set(Storage.KEYS.playlistUrl, m3u);
-        Storage.set(Storage.KEYS.epgUrl, epg);
+        return { server: server, user: user, pass: pass, m3u: m3u, epg: epg };
+    }
+
+    function storeSource(source) {
+        Storage.set(Storage.KEYS.xtreamServer, source.server);
+        Storage.set(Storage.KEYS.xtreamUser, source.user);
+        Storage.set(Storage.KEYS.xtreamPass, source.pass);
+        Storage.set(Storage.KEYS.playlistUrl, source.m3u);
+        Storage.set(Storage.KEYS.epgUrl, source.epg);
         Storage.flush();
-        App.hideSettings(false);
-        App.loadPlaylist();
+    }
+
+    App.persistSourceConfig = function (cfg) {
+        var source = readSource(cfg);
+        if (!source) { return false; }
+        if (!cfg.dryRun) { storeSource(source); }
+        return true;
+    };
+
+    function focusSourceField(field) {
+        var index = App.settingsFocusables && App.settingsFocusables.indexOf(field);
+        if (index >= 0) { App.setSettingsFocus(index); }
+    }
+
+    App.saveSettings = function () {
+        if (testingSource) { return; }
+        var source = readSource({
+            kind: App.settingsSourceKind,
+            server: App.$settingXtreamServer.value,
+            user: App.$settingXtreamUser.value,
+            pass: App.$settingXtreamPass.value,
+            m3u: App.$settingUrl.value,
+            epg: App.$settingEpg.value
+        }, focusSourceField);
+        if (!source) { return; }
+        testingSource = true;
+        if (App.$settingSave) { App.$settingSave.textContent = I18n.t('Actualisation…'); }
+        App.refreshCatalogFromServer({
+            source: source,
+            onSettled: function () {
+                testingSource = false;
+                if (App.$settingSave) { App.$settingSave.textContent = I18n.t('Enregistrer et recharger'); }
+            },
+            onFailure: function () {
+                focusSourceField(App.settingsSourceKind === 'm3u' ? App.$settingUrl : App.$settingXtreamServer);
+                App.toast(I18n.t('Connexion impossible. Vérifiez la source puis réessayez.'));
+            },
+            onLoaded: function (catalog) {
+                storeSource(source);
+                App.hideSettings(false);
+                App.onCatalogRefreshDone(App.catalogSourceFingerprint(), catalog, {});
+            }
+        });
     };
 
     if (App.$settingSave && App.$settingSave.addEventListener) {
@@ -9464,8 +9954,34 @@ var App = App || {};
     if (App.$settingRefresh && App.$settingRefresh.addEventListener) {
         App.$settingRefresh.addEventListener('click', App.refreshCatalogFromSettings);
     }
+    if (App.$settingsProfileRename && App.$settingsProfileRename.addEventListener) {
+        App.$settingsProfileRename.addEventListener('click', function () {
+            var name = App.$settingsProfileName
+                ? String(App.$settingsProfileName.value || '').trim().slice(0, 24) : '';
+            if (!name) {
+                App.toast(I18n.t('Choisissez un nom pour ce profil'));
+                App.setSettingsFocus(App.settingsFocusables.indexOf(App.$settingsProfileName));
+                return;
+            }
+            if (typeof App.updateViewer !== 'function') { return; }
+            App.updateViewer({
+                name: name,
+                avatar: App._profileDraftAvatar || 'neutral'
+            });
+            if (typeof App.renderRail === 'function') { App.renderRail(); }
+            App.toast(I18n.t('Profil enregistré'));
+            App.openSettingsDestination('profile');
+        });
+    }
+    if (App.$settingsProfileCreate && App.$settingsProfileCreate.addEventListener) {
+        App.$settingsProfileCreate.addEventListener('click', function () {
+            if (typeof App.showAddProfileWizard === 'function') {
+                App.showAddProfileWizard();
+            }
+        });
+    }
     if (App.$settingCancel && App.$settingCancel.addEventListener) {
-        App.$settingCancel.addEventListener('click', function () { App.hideSettings(); });
+        App.$settingCancel.addEventListener('click', function () { App.settingsGoBack(); });
     }
     /* Interface language: cycle saves the choice and refreshes labels without a full reload. */
     App.showLanguageSetting = function () {
@@ -9477,11 +9993,12 @@ var App = App || {};
         if (typeof I18n !== 'undefined' && I18n.applyDom && typeof document !== 'undefined') {
             I18n.applyDom(document);
         }
+        if (typeof App.buildHomeRail === 'function') { App.buildHomeRail(); }
         if (typeof App.buildTypeRows === 'function') { App.buildTypeRows(); }
         if (typeof App.buildViewerPresets === 'function') { App.buildViewerPresets(); }
         App.showLanguageSetting();
         if (App.$settingRefresh && !App.settingsRefreshBusy) {
-            App.$settingRefresh.textContent = I18n.t('Actualiser le catalogue');
+            App.$settingRefresh.textContent = I18n.t('Actualiser la source enregistrée');
         }
         if (App.$settingXtreamPass) {
             var hasSaved = App.$settingXtreamPass.getAttribute('data-has-saved') === '1';
@@ -9491,6 +10008,9 @@ var App = App || {};
         }
         if (typeof App.updateAspectActionLabels === 'function') { App.updateAspectActionLabels(); }
         if (typeof App.updateInfoFocusUi === 'function') { App.updateInfoFocusUi(); }
+        if (typeof App.renderRail === 'function') {
+            try { App.renderRail(); } catch (eRail) { /* keep rail */ }
+        }
         if (App.uiState === 'epg' && typeof App.renderEpgPanel === 'function') {
             try { App.renderEpgPanel(); } catch (eEpg) { /* keep current panel */ }
         }
@@ -9508,8 +10028,19 @@ var App = App || {};
                 try { App.openTypes(); } catch (eTypes) { /* keep types */ }
             }
         }
-        if (App.uiState === 'settings' && typeof App.updateSettingsFocusClasses === 'function') {
-            App.updateSettingsFocusClasses();
+        if (App.uiState === 'settings' && typeof App.openSettingsDestination === 'function') {
+            try {
+                var stay = App.settingsView === 'source' || App.settingsView === 'language' ||
+                    App.settingsView === 'profile';
+                App.openSettingsDestination(stay ? App.settingsView : 'hub');
+            } catch (eSettings) {
+                if (typeof App.updateSettingsFocusClasses === 'function') {
+                    App.updateSettingsFocusClasses();
+                }
+            }
+        }
+        if (App.uiState === 'wizard' && typeof App.renderWizardStep === 'function') {
+            try { App.renderWizardStep(); } catch (eWizard) { /* keep wizard */ }
         }
     };
     App.cycleLanguage = function () {
@@ -9532,9 +10063,22 @@ var App = App || {};
     if (App.$settingPrivacy && App.$settingPrivacy.addEventListener) {
         App.$settingPrivacy.addEventListener('click', function () { App.showDataPrivacy(); });
     }
+    if (App.$settings && App.$settings.addEventListener) {
+        App.$settings.addEventListener('focusin', function (event) {
+            if (App.uiState !== 'settings') { return; }
+            var index = App.settingsFocusables.indexOf(event.target);
+            if (index < 0) { return; }
+            var railFocused = App.isShellRailFocused && App.isShellRailFocused();
+            if (index !== App.settingsFocus || railFocused) {
+                if (railFocused) { App.homeFocus.zone = 'content'; }
+                App.setSettingsFocus(index);
+            }
+        });
+    }
     (function bindSettingsInputClicks() {
         var inputs = [App.$settingXtreamServer, App.$settingXtreamUser,
-            App.$settingXtreamPass, App.$settingUrl, App.$settingEpg];
+            App.$settingXtreamPass, App.$settingUrl, App.$settingEpg,
+            App.$settingsProfileName];
         for (var i = 0; i < inputs.length; i++) {
             (function (input) {
                 if (!input || !input.addEventListener) { return; }
@@ -9550,6 +10094,664 @@ var App = App || {};
 })(App);
 
 
+/* ==== setup-wizard.js ==== */
+/* First-launch setup wizard: language → source kind → fields → profile. */
+var App = App || {};
+(function (App) {
+    'use strict';
+
+    var lastAvatarFocus = 0;
+    App.wizardEditing = false;
+    App.wizardFocusables = [];
+    App.wizardFocus = 0;
+    App.wizardMode = 'setup';
+    App.wizardStep = 'lang';
+    App.wizardKind = '';
+    App.wizardDraft = {
+        server: '',
+        user: '',
+        pass: '',
+        m3u: '',
+        epg: '',
+        profileName: '',
+        avatar: 'neutral'
+    };
+
+    App.suggestedViewerName = function () {
+        return I18n.t('Athéna');
+    };
+
+    App.isWizardInput = function (el) {
+        return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+    };
+
+    App.blurWizardInputs = function () {
+        App.wizardEditing = false;
+        for (var i = 0; i < App.wizardFocusables.length; i++) {
+            var el = App.wizardFocusables[i];
+            if (App.isWizardInput(el)) {
+                el.readOnly = true;
+                try { el.blur(); } catch (e) {}
+            }
+        }
+    };
+
+    App.beginWizardEdit = function () {
+        var el = App.wizardFocusables[App.wizardFocus];
+        if (!App.isWizardInput(el)) { return; }
+        App.wizardEditing = true;
+        el.readOnly = false;
+        el.focus();
+        try { el.select(); } catch (e) {}
+    };
+
+    App.updateWizardFocusClasses = function () {
+        for (var i = 0; i < App.wizardFocusables.length; i++) {
+            var el = App.wizardFocusables[i];
+            if (i === App.wizardFocus) { el.classList.add('focused'); }
+            else { el.classList.remove('focused'); }
+        }
+        var focused = App.wizardFocusables[App.wizardFocus];
+        if (focused && focused.scrollIntoView) {
+            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) {
+                focused.scrollIntoView(false);
+            }
+        }
+    };
+
+    App.setWizardFocus = function (i) {
+        App.blurWizardInputs();
+        if (!App.wizardFocusables.length) {
+            App.wizardFocus = 0;
+            return;
+        }
+        App.wizardFocus = Math.max(0, Math.min(App.wizardFocusables.length - 1, i));
+        App.updateWizardFocusClasses();
+    };
+
+    function node(tag, text, cls, parent) {
+        var el = document.createElement(tag);
+        if (text != null) { el.textContent = text; }
+        if (cls) { el.className = cls; }
+        if (parent) { parent.appendChild(el); }
+        return el;
+    }
+
+    function bindClick(el, action) {
+        if (!el || !el.addEventListener) { return el; }
+        el.addEventListener('click', action);
+        return el;
+    }
+
+    function rememberDraftFields() {
+        var body = App.$wizardBody;
+        if (!body) { return; }
+        var server = body.querySelector('#wizard-xtream-server');
+        var user = body.querySelector('#wizard-xtream-user');
+        var pass = body.querySelector('#wizard-xtream-pass');
+        var m3u = body.querySelector('#wizard-m3u');
+        var epg = body.querySelector('#wizard-epg');
+        var profile = body.querySelector('#wizard-profile-name');
+        if (server) { App.wizardDraft.server = server.value; }
+        if (user) { App.wizardDraft.user = user.value; }
+        if (pass) { App.wizardDraft.pass = pass.value; }
+        if (m3u) { App.wizardDraft.m3u = m3u.value; }
+        if (epg) { App.wizardDraft.epg = epg.value; }
+        if (profile) { App.wizardDraft.profileName = profile.value; }
+    }
+
+    function makeInput(id, value, placeholder, type) {
+        var input = document.createElement('input');
+        input.id = id;
+        input.type = type || 'text';
+        input.readOnly = true;
+        input.autocomplete = 'off';
+        input.value = value || '';
+        if (placeholder) { input.placeholder = placeholder; }
+        input.addEventListener('click', function () {
+            var index = App.wizardFocusables.indexOf(input);
+            if (index >= 0) { App.setWizardFocus(index); }
+            App.beginWizardEdit();
+        });
+        return input;
+    }
+
+    function renderLangStep(body) {
+        if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Bienvenue'); }
+        if (App.$wizardHint) {
+            App.$wizardHint.textContent = I18n.t('◀▶ naviguer · OK choisir · BACK quitter');
+        }
+        node('p', I18n.t('Choisissez la langue de l’interface.'), 'wizard-intro', body);
+        var langs = ['fr', 'en', 'nl'];
+        var row = node('div', null, 'wizard-actions wizard-actions-row', body);
+        for (var i = 0; i < langs.length; i++) {
+            (function (code) {
+                var btn = node('button', I18n.languageName(code), 'feature-button', row);
+                btn.type = 'button';
+                if (I18n.lang() === code) { btn.classList.add('is-current'); }
+                bindClick(btn, function () {
+                    App.wizardStep = 'kind';
+                    if (I18n.setLang(code)) {
+                        Storage.flush();
+                        if (typeof App.applyLanguage === 'function') { App.applyLanguage(); }
+                        else {
+                            I18n.applyDom(document);
+                            App.renderWizardStep();
+                        }
+                    } else {
+                        App.renderWizardStep();
+                    }
+                });
+                App.wizardFocusables.push(btn);
+            })(langs[i]);
+        }
+    }
+
+    function renderKindStep(body) {
+        if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Votre source'); }
+        if (App.$wizardHint) {
+            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK choisir · BACK retour');
+        }
+        node('p', I18n.t('Comment souhaitez-vous connecter vos chaînes ?'), 'wizard-intro', body);
+        var row = node('div', null, 'wizard-actions wizard-actions-stack', body);
+
+        var xtreamBtn = node('button', I18n.t('Compte IPTV (Xtream)'), 'feature-button', row);
+        xtreamBtn.type = 'button';
+        bindClick(xtreamBtn, function () {
+            App.wizardKind = 'xtream';
+            App.wizardStep = 'fields';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(xtreamBtn);
+
+        var m3uBtn = node('button', I18n.t('Playlist M3U'), 'feature-button', row);
+        m3uBtn.type = 'button';
+        bindClick(m3uBtn, function () {
+            App.wizardKind = 'm3u';
+            App.wizardStep = 'fields';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(m3uBtn);
+
+        node('p', I18n.t('Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.'),
+            'wizard-note', body);
+    }
+
+    function renderFieldsStep(body) {
+        var kind = App.wizardKind === 'm3u' ? 'm3u' : 'xtream';
+        if (App.$wizardTitle) {
+            App.$wizardTitle.textContent = kind === 'm3u'
+                ? I18n.t('Playlist M3U')
+                : I18n.t('Compte IPTV (Xtream)');
+        }
+        if (App.$wizardHint) {
+            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
+        }
+
+        if (kind === 'xtream') {
+            node('label', I18n.t('Adresse du serveur'), null, body)
+                .setAttribute('for', 'wizard-xtream-server');
+            var server = makeInput('wizard-xtream-server', App.wizardDraft.server,
+                'https://example.com:8080');
+            body.appendChild(server);
+            App.wizardFocusables.push(server);
+
+            var creds = node('div', null, 'settings-row', body);
+            var colUser = node('div', null, 'settings-col', creds);
+            node('label', I18n.t('Identifiant'), null, colUser)
+                .setAttribute('for', 'wizard-xtream-user');
+            var user = makeInput('wizard-xtream-user', App.wizardDraft.user,
+                I18n.t('Votre identifiant'));
+            colUser.appendChild(user);
+            App.wizardFocusables.push(user);
+
+            var colPass = node('div', null, 'settings-col', creds);
+            node('label', I18n.t('Mot de passe'), null, colPass)
+                .setAttribute('for', 'wizard-xtream-pass');
+            var pass = makeInput('wizard-xtream-pass', App.wizardDraft.pass,
+                I18n.t('Votre mot de passe'), 'password');
+            colPass.appendChild(pass);
+            App.wizardFocusables.push(pass);
+        } else {
+            node('label', I18n.t('Adresse de la playlist M3U'), null, body)
+                .setAttribute('for', 'wizard-m3u');
+            var m3u = makeInput('wizard-m3u', App.wizardDraft.m3u,
+                'https://example.invalid/playlist.m3u');
+            body.appendChild(m3u);
+            App.wizardFocusables.push(m3u);
+
+            node('label', I18n.t('Guide TV (facultatif)'), null, body)
+                .setAttribute('for', 'wizard-epg');
+            var epg = makeInput('wizard-epg', App.wizardDraft.epg,
+                'https://example.invalid/guide.xml');
+            body.appendChild(epg);
+            App.wizardFocusables.push(epg);
+            node('p', I18n.t('Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.'),
+                'wizard-note', body);
+        }
+
+        var actions = node('div', null, 'wizard-actions', body);
+        var next = node('button', I18n.t('Continuer'), 'feature-button', actions);
+        next.type = 'button';
+        bindClick(next, function () {
+            rememberDraftFields();
+            if (!App.validateWizardFields()) { return; }
+            App.wizardStep = 'profile';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(next);
+    }
+
+    function renderProfileStep(body) {
+        if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Votre profil'); }
+        if (App.$wizardHint) {
+            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
+        }
+        node('p', I18n.t('Choisissez le nom affiché pour ce profil sur l’appareil.'),
+            'wizard-intro', body);
+        if (!App.wizardDraft.profileName) {
+            App.wizardDraft.profileName = App.suggestedViewerName();
+        }
+        node('label', I18n.t('Nom du profil'), null, body)
+            .setAttribute('for', 'wizard-profile-name');
+        var nameInput = makeInput('wizard-profile-name', App.wizardDraft.profileName,
+            I18n.t('Athéna'));
+        body.appendChild(nameInput);
+        App.wizardFocusables.push(nameInput);
+
+        var actions = node('div', null, 'wizard-actions', body);
+        var next = node('button', I18n.t('Continuer'), 'feature-button', actions);
+        next.type = 'button';
+        bindClick(next, function () {
+            rememberDraftFields();
+            App.wizardStep = 'avatar';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(next);
+    }
+
+    function renderAddNameStep(body) {
+        if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Ajouter un profil'); }
+        if (App.$wizardHint) {
+            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
+        }
+        node('p', I18n.t('Choisissez le nom affiché pour ce profil sur l’appareil.'),
+            'wizard-intro', body);
+        if (!App.wizardDraft.profileName) {
+            App.wizardDraft.profileName = '';
+        }
+        node('label', I18n.t('Nom du profil'), null, body)
+            .setAttribute('for', 'wizard-profile-name');
+        var nameInput = makeInput('wizard-profile-name', App.wizardDraft.profileName,
+            I18n.t('Nom du profil'));
+        body.appendChild(nameInput);
+        App.wizardFocusables.push(nameInput);
+
+        var actions = node('div', null, 'wizard-actions', body);
+        var next = node('button', I18n.t('Continuer'), 'feature-button', actions);
+        next.type = 'button';
+        bindClick(next, function () {
+            rememberDraftFields();
+            var name = String(App.wizardDraft.profileName || '').trim();
+            if (!name) {
+                App.toast(I18n.t('Choisissez un nom pour ce profil'));
+                return;
+            }
+            App.wizardStep = 'avatar';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(next);
+    }
+
+    function renderAvatarStep(body) {
+        var adding = App.wizardMode === 'add-profile';
+        if (App.$wizardTitle) {
+            App.$wizardTitle.textContent = adding ? I18n.t('Ajouter un profil') : I18n.t('Votre profil');
+        }
+        if (App.$wizardHint) {
+            App.$wizardHint.textContent = I18n.t('◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour');
+        }
+        node('p', I18n.t('Choisissez un avatar pour ce profil.'), 'wizard-intro', body);
+        if (!App.wizardDraft.avatar) { App.wizardDraft.avatar = 'neutral'; }
+        var grid = node('div', null, 'profile-avatar-grid', body);
+        var list = App.VIEWER_AVATARS || [];
+        var current = App.wizardDraft.avatar;
+        for (var i = 0; i < list.length; i++) {
+            (function (avatar) {
+                var btn = node('button', null, 'profile-avatar-btn', grid);
+                btn.type = 'button';
+                if (avatar.id === current) { btn.classList.add('is-current'); }
+                var label = typeof App.viewerAvatarLabel === 'function'
+                    ? App.viewerAvatarLabel(avatar.id) : avatar.id;
+                btn.setAttribute('aria-label', label);
+                var img = node('img', null, null, btn);
+                img.src = typeof App.viewerAvatarSrc === 'function'
+                    ? App.viewerAvatarSrc(avatar.id) : '';
+                img.alt = '';
+                img.width = 96;
+                img.height = 96;
+                bindClick(btn, function () {
+                    App.wizardDraft.avatar = avatar.id;
+                    App.renderWizardStep();
+                });
+                App.wizardFocusables.push(btn);
+            })(list[i]);
+        }
+        var actions = node('div', null, 'wizard-actions', body);
+        var finish = node('button',
+            adding ? I18n.t('Ajouter') : I18n.t('Terminer'),
+            'feature-button', actions);
+        finish.type = 'button';
+        bindClick(finish, function () {
+            if (adding) { App.finishAddProfileWizard(); }
+            else {
+                rememberDraftFields();
+                App.finishSetupWizard();
+            }
+        });
+        App.wizardFocusables.push(finish);
+    }
+
+    App.validateWizardFields = function () {
+        var kind = App.wizardKind === 'm3u' ? 'm3u' : 'xtream';
+        var draft = App.wizardDraft;
+        if (kind === 'xtream') {
+            if (!draft.server || !draft.user || !draft.pass) {
+                App.toast(I18n.t('Renseignez le serveur, le compte et son mot de passe'));
+                return false;
+            }
+        } else if (!draft.m3u) {
+            App.toast(I18n.t('Renseignez un compte Xtream ou une URL M3U'));
+            return false;
+        }
+        return !!App.persistSourceConfig({
+            kind: kind,
+            server: draft.server,
+            user: draft.user,
+            pass: draft.pass,
+            m3u: draft.m3u,
+            epg: draft.epg,
+            dryRun: true
+        });
+    };
+
+    App.writeWizardProfile = function (name, avatar) {
+        name = String(name || '').trim().slice(0, 24) || I18n.t('Athéna');
+        var data = {
+            active: 'default',
+            list: [{
+                id: 'default',
+                name: name,
+                avatar: avatar || 'neutral',
+                audio: Storage.get(Storage.KEYS.prefAudioLang) || 'ui',
+                subtitles: Storage.get(Storage.KEYS.prefSubLang) || 'off',
+                autoplay: false
+            }]
+        };
+        Storage.set(Storage.KEYS.viewers, JSON.stringify(data));
+        if (typeof App.loadViewers === 'function') {
+            /* Bust the in-memory profile cache so Accueil sees Athéna immediately. */
+            try { App.loadViewers(); } catch (e) {}
+        }
+        return name;
+    };
+
+    App.finishSetupWizard = function () {
+        var kind = App.wizardKind === 'm3u' ? 'm3u' : 'xtream';
+        var draft = App.wizardDraft;
+        if (!App.validateWizardFields()) { return; }
+        var name = App.writeWizardProfile(draft.profileName, draft.avatar);
+        if (!App.persistSourceConfig({
+            kind: kind,
+            server: draft.server,
+            user: draft.user,
+            pass: draft.pass,
+            m3u: draft.m3u,
+            epg: draft.epg
+        })) { return; }
+        App.hideSetupWizard(false);
+        App.toast(I18n.t('Profil « {name} » prêt — chargement du catalogue…', { name: name }));
+        App.loadPlaylist();
+    };
+
+    App.finishAddProfileWizard = function () {
+        rememberDraftFields();
+        var name = String(App.wizardDraft.profileName || '').trim().slice(0, 24);
+        if (!name) {
+            App.toast(I18n.t('Choisissez un nom pour ce profil'));
+            App.wizardStep = 'add-name';
+            App.renderWizardStep();
+            return;
+        }
+        var id = typeof App.addViewer === 'function'
+            ? App.addViewer(name, App.wizardDraft.avatar || 'neutral') : null;
+        if (!id) { return; }
+        App.hideSetupWizard(false);
+        App.sessionProfilePicked = true;
+        App.switchViewer(id);
+    };
+
+    App.renderWizardStep = function () {
+        if (!App.$wizardBody) { return; }
+        App.blurWizardInputs();
+        App.$wizardBody.innerHTML = '';
+        App.wizardFocusables = [];
+        App.wizardFocus = 0;
+        var step = App.wizardStep || 'lang';
+        if (step === 'add-name') { renderAddNameStep(App.$wizardBody); }
+        else if (step === 'avatar') { renderAvatarStep(App.$wizardBody); }
+        else if (step === 'kind') { renderKindStep(App.$wizardBody); }
+        else if (step === 'fields') { renderFieldsStep(App.$wizardBody); }
+        else if (step === 'profile') { renderProfileStep(App.$wizardBody); }
+        else { renderLangStep(App.$wizardBody); }
+        if (typeof I18n !== 'undefined' && I18n.applyDom) { I18n.applyDom(App.$wizardBody); }
+        var focusAt = 0;
+        if (step === 'avatar' && App.VIEWER_AVATARS) {
+            for (var a = 0; a < App.VIEWER_AVATARS.length; a++) {
+                if (App.VIEWER_AVATARS[a].id === (App.wizardDraft.avatar || 'neutral')) {
+                    focusAt = a;
+                    break;
+                }
+            }
+        }
+        App.setWizardFocus(focusAt);
+    };
+
+    App.showSetupWizard = function (keepDraft) {
+        App.uiState = 'wizard';
+        App.wizardMode = 'setup';
+        if (!keepDraft) {
+            App.wizardStep = 'lang';
+            App.wizardKind = '';
+            App.wizardDraft = {
+                server: '',
+                user: '',
+                pass: '',
+                m3u: '',
+                epg: '',
+                profileName: '',
+                avatar: 'neutral'
+            };
+        }
+        App.setExclusiveOverlays({ wizard: true, dim: true });
+        if (App.$setupWizard) { App.$setupWizard.classList.remove('hidden'); }
+        App.renderWizardStep();
+    };
+
+    App.showAddProfileWizard = function () {
+        App.wizardMode = 'add-profile';
+        App.wizardStep = 'add-name';
+        App.wizardDraft = {
+            server: '',
+            user: '',
+            pass: '',
+            m3u: '',
+            epg: '',
+            profileName: '',
+            avatar: 'neutral'
+        };
+        App.uiState = 'wizard';
+        App.setExclusiveOverlays({ wizard: true, dim: true });
+        if (App.$setupWizard) { App.$setupWizard.classList.remove('hidden'); }
+        App.renderWizardStep();
+    };
+
+    App.hideSetupWizard = function (restore) {
+        if (restore !== false && restore !== 'settings' &&
+            (!App.hasCatalogContent || !App.hasCatalogContent()) &&
+            (!App.playingItem || !App.playingItem())) {
+            App.blurWizardInputs();
+            App.showExit();
+            return;
+        }
+        App.blurWizardInputs();
+        if (App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
+        App.wizardFocusables = [];
+        if (App.$wizardBody) { App.$wizardBody.innerHTML = ''; }
+        App.wizardMode = 'setup';
+        if (restore === 'settings') {
+            App.uiState = 'settings';
+            App.enterSettingsShell();
+            App.setSettingsFocus(App.settingsFocusables.indexOf(App.$settingsProfileCreate));
+            return;
+        }
+        if (restore === false) {
+            App.uiState = 'browse';
+            App.setExclusiveOverlays({ list: true, dim: true });
+        }
+    };
+
+    App.wizardGoBack = function () {
+        rememberDraftFields();
+        if (App.wizardEditing) {
+            App.blurWizardInputs();
+            App.updateWizardFocusClasses();
+            return;
+        }
+        if (App.wizardMode === 'add-profile') {
+            if (App.wizardStep === 'avatar') {
+                App.wizardStep = 'add-name';
+                App.renderWizardStep();
+                return;
+            }
+            App.hideSetupWizard('settings');
+            return;
+        }
+        if (App.wizardStep === 'avatar') {
+            App.wizardStep = 'profile';
+            App.renderWizardStep();
+            return;
+        }
+        if (App.wizardStep === 'profile') {
+            App.wizardStep = 'fields';
+            App.renderWizardStep();
+            return;
+        }
+        if (App.wizardStep === 'fields') {
+            App.wizardStep = 'kind';
+            App.renderWizardStep();
+            return;
+        }
+        if (App.wizardStep === 'kind') {
+            App.wizardStep = 'lang';
+            App.renderWizardStep();
+            return;
+        }
+        App.hideSetupWizard();
+    };
+
+    App.activateWizardFocus = function () {
+        var el = App.wizardFocusables[App.wizardFocus];
+        if (!el) { return; }
+        if (App.isWizardInput(el)) {
+            if (App.wizardEditing) {
+                App.blurWizardInputs();
+                App.updateWizardFocusClasses();
+                App.setWizardFocus(App.wizardFocus + 1);
+            } else {
+                App.beginWizardEdit();
+            }
+            return;
+        }
+        if (typeof el.click === 'function') { el.click(); }
+    };
+
+    App.onWizardKeys = function (e) {
+        if (App.wizardStep === 'avatar') {
+            var finish = App.wizardFocusables.length - 1;
+            var index = App.wizardFocus;
+            switch (e.keyCode) {
+                case App.KEY.LEFT:
+                    if (index < finish) { App.setWizardFocus(index - 1); }
+                    break;
+                case App.KEY.RIGHT:
+                    if (index < finish - 1) { App.setWizardFocus(index + 1); }
+                    break;
+                case App.KEY.DOWN:
+                    if (index < finish) {
+                        lastAvatarFocus = index;
+                        App.setWizardFocus(finish);
+                    }
+                    break;
+                case App.KEY.UP:
+                    if (index === finish && finish > 0) { App.setWizardFocus(lastAvatarFocus); }
+                    break;
+                default:
+                    break;
+            }
+            if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||
+                e.keyCode === App.KEY.UP || e.keyCode === App.KEY.DOWN) {
+                e.preventDefault();
+                return;
+            }
+        }
+        switch (e.keyCode) {
+            case App.KEY.UP:
+                if (App.wizardStep === 'lang') { e.preventDefault(); break; }
+                if (App.wizardEditing) {
+                    App.blurWizardInputs();
+                    App.updateWizardFocusClasses();
+                }
+                App.setWizardFocus(App.wizardFocus - 1);
+                e.preventDefault();
+                break;
+            case App.KEY.DOWN:
+                if (App.wizardStep === 'lang') { e.preventDefault(); break; }
+                if (App.wizardEditing) {
+                    App.blurWizardInputs();
+                    App.updateWizardFocusClasses();
+                }
+                App.setWizardFocus(App.wizardFocus + 1);
+                e.preventDefault();
+                break;
+            case App.KEY.LEFT:
+                if (App.wizardEditing) { break; }
+                if (App.wizardStep === 'lang') {
+                    App.setWizardFocus(App.wizardFocus - 1);
+                }
+                e.preventDefault();
+                break;
+            case App.KEY.RIGHT:
+                if (App.wizardEditing) { break; }
+                if (App.wizardStep === 'lang') {
+                    App.setWizardFocus(App.wizardFocus + 1);
+                }
+                e.preventDefault();
+                break;
+            case App.KEY.ENTER:
+                App.activateWizardFocus();
+                e.preventDefault();
+                break;
+            case App.KEY.RETURN:
+            case App.KEY.ESC:
+                App.wizardGoBack();
+                e.preventDefault();
+                break;
+        }
+    };
+})(App);
+
+
 /* ==== exit-ui.js ==== */
 /* Exit confirm */
 var App = App || {};
@@ -9558,20 +10760,33 @@ var App = App || {};
 
     /* ---------- exit ---------- */
 
-    App.showExit = function () {
+    var restoreOnCancel;
+    App.showExit = function (onCancel) {
+        restoreOnCancel = onCancel;
         App.persistResumePosition(true);
         App.exitReturnState = App.uiState;
         App.exitSettingsReturnState = App.settingsReturnState;
         var keepBrowse = (App.uiState === 'browse' || App.uiState === 'search');
         App.settingsReturnState = keepBrowse ? 'browse' : 'watch';
         App.uiState = 'exit';
-        App.exitChoiceYes = true;
+        App.exitChoiceYes = typeof onCancel !== 'function';
         App.updateExitChoice();
         App.setExclusiveOverlays({ exit: true, dim: true });
     }
 
     App.hideExit = function () {
         if (App.$exit) { App.$exit.classList.add('hidden'); }
+        if (typeof restoreOnCancel === 'function') {
+            var restore = restoreOnCancel;
+            restoreOnCancel = null;
+            App.settingsReturnState = App.exitSettingsReturnState;
+            restore();
+            return;
+        }
+        if (App.exitReturnState === 'wizard' && typeof App.showSetupWizard === 'function') {
+            App.showSetupWizard(true);
+            return;
+        }
         if (App.exitReturnState === 'settings') {
             App.showSettings(true);
             App.settingsReturnState = App.exitSettingsReturnState;
@@ -12326,6 +13541,32 @@ var App = App || {};
         App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true });
     }
 
+    App.enterBrowseFromCatalog = function () {
+        App.uiState = 'browse';
+        App.setExclusiveOverlays({ list: true, dim: true });
+        if (App.useTypeMenu()) {
+            App.openTypes();
+        } else if (App.categories.length) {
+            App.openCategories();
+        } else {
+            App.openContentList(null);
+        }
+        App.rememberMenu();
+        if (App.$list) { App.$list.classList.remove('hidden'); }
+        setTimeout(function () {
+            if (typeof App.scheduleFollowedSeriesRefresh === 'function') {
+                App.scheduleFollowedSeriesRefresh({ notifyNew: true, rebuildHome: true });
+            }
+        }, 500);
+        clearTimeout(App.epgLoadTimer);
+        App.epgLoadTimer = setTimeout(function () {
+            if (typeof App.loadEpg === 'function') {
+                App.loadEpg();
+            }
+        }, 1500);
+        return true;
+    };
+
     App.startFromCatalog = function (cat) {
         App.previousLive = null;
         try {
@@ -12350,34 +13591,19 @@ var App = App || {};
             App.rebuildZapList('live');
             App.playingIndex = -1;
 
-            /* Boot: catalogue plein écran, sans auto-play — l'utilisateur choisit d'abord. */
+            /* Boot: catalogue prêt — profil puis Accueil, sans auto-play. */
             App.menuMemory = null;
             App.stopResumeSaveLoop();
             try { Player.stop(); } catch (eStop) {}
-            App.uiState = 'browse';
-            App.setExclusiveOverlays({ list: true, dim: true });
-            if (App.useTypeMenu()) {
-                App.openTypes();
-            } else if (App.categories.length) {
-                App.openCategories();
-            } else {
-                App.openContentList(null);
+            if (!App.sessionProfilePicked && typeof App.showProfilePicker === 'function' &&
+                App.loadViewers) {
+                if (App.loadViewers().list.length > 1) {
+                    App.showProfilePicker({ boot: true });
+                    return true;
+                }
+                App.sessionProfilePicked = true;
             }
-            App.rememberMenu();
-            if (App.$list) { App.$list.classList.remove('hidden'); }
-            /* Defer heavy post-paint work so browse is interactive first. */
-            setTimeout(function () {
-                if (typeof App.scheduleFollowedSeriesRefresh === 'function') {
-                    App.scheduleFollowedSeriesRefresh({ notifyNew: true, rebuildHome: true });
-                }
-            }, 500);
-            clearTimeout(App.epgLoadTimer);
-            App.epgLoadTimer = setTimeout(function () {
-                if (typeof App.loadEpg === 'function') {
-                    App.loadEpg();
-                }
-            }, 1500);
-            return true;
+            return App.enterBrowseFromCatalog();
         } catch (err) {
             try {
                 App.toast(I18n.t('Erreur de démarrage : {error}', { error: err && err.message ? err.message : err }), true);
@@ -12567,6 +13793,9 @@ var App = App || {};
         var fy = from.top + from.height / 2;
         var best = -1;
         var bestScore = Infinity;
+        var nearestRow = Infinity;
+        var profiles = surfaceType === 'profiles-boot' || surfaceType === 'profiles';
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
         for (var i = 0; i < controls.length; i++) {
             if (i === focus || !controls[i] || !controls[i].getBoundingClientRect || controls[i].disabled) { continue; }
             var rect = controls[i].getBoundingClientRect();
@@ -12582,6 +13811,17 @@ var App = App || {};
             else if (key === App.KEY.DOWN && dy > 1) { primary = dy; cross = Math.abs(dx); }
             else { continue; }
             var score = primary * 4 + cross;
+            if (profiles) {
+                var sameRow = rect.top < from.bottom && rect.bottom > from.top;
+                if (horizontal !== sameRow) { continue; }
+                if (!horizontal) {
+                    var rowDistance = Math.abs(rect.top - from.top);
+                    if (rowDistance > nearestRow) { continue; }
+                    if (rowDistance < nearestRow) { bestScore = Infinity; }
+                    nearestRow = rowDistance;
+                }
+                score = horizontal ? primary : cross;
+            }
             if (score < bestScore) { bestScore = score; best = i; }
         }
         if (best >= 0) { focusAt(best); }
@@ -12629,12 +13869,18 @@ var App = App || {};
         App.$featurePanel.textContent = '';
         App.$featurePanel.scrollTop = 0;
         App.$featurePanel.setAttribute('aria-label', title);
-        button(I18n.t('← Retour'), function () { App.closeFeature(); });
+        if (type !== 'privacy' && type !== 'reset' && type !== 'profiles-boot') {
+            button(I18n.t('← Retour'), function () { App.closeFeature(); });
+        }
         node('h1', title, 'feature-title', App.$featurePanel);
         return App.$featurePanel;
     }
     App.closeFeature = function (restore) {
         if (App.dataResetBusy) { return; }
+        if (surfaceType === 'reset' && !App.dataResetStarted && restore !== false) {
+            App.showDataPrivacy();
+            return;
+        }
         if (App.dataResetStarted) { window.location.reload(); return; }
         if (cancelDetails) { cancelDetails(); cancelDetails = null; }
         if (App.releaseHomeArtwork) { App.releaseHomeArtwork(App.$featurePanel); }
@@ -12666,7 +13912,14 @@ var App = App || {};
         var key = e.keyCode;
         var current = controls[focus];
         if (key === App.KEY.RETURN || key === App.KEY.ESC) {
-            App.closeFeature();
+            if (surfaceType === 'profiles-boot') {
+                App.showExit(function () {
+                    App.uiState = 'feature';
+                    App.setExclusiveOverlays({ feature: true });
+                    App.$featurePanel.classList.remove('hidden');
+                    focusAt(focus);
+                });
+            } else { App.closeFeature(); }
         } else if (current && current.tagName === 'INPUT' &&
             key !== App.KEY.UP && key !== App.KEY.DOWN && key !== App.KEY.ENTER && key !== 9) {
             return; /* Native text entry and caret movement. */
@@ -12702,7 +13955,7 @@ var App = App || {};
     App.showDataResetConfirmation = function () {
         var host = surface(I18n.t('Effacer toutes les données ?'), 'reset');
         node('p', I18n.t('Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.'), 'feature-muted', host);
-        button(I18n.t('Annuler'), App.showDataPrivacy, host);
+        button(I18n.t('Annuler'), function () { App.showDataPrivacy(); }, host);
         var erase = button(I18n.t('Confirmer l’effacement'), function () {
             if (App.dataResetBusy) { return; }
             App.dataResetBusy = true; App.dataResetStarted = true;
@@ -12720,54 +13973,75 @@ var App = App || {};
                 focusAt(controls.indexOf(erase));
             });
         }, host);
-        focusAt(1);
+        focusAt(0);
     };
-    App.showProfiles = function () {
-        var keepFocus = App.uiState === 'feature' && surfaceType === 'profiles' ? focus : 1;
-        var host = surface(I18n.t('Qui regarde ?'), 'profiles');
+    App.showProfilePicker = function (opts) {
+        opts = opts || {};
+        var boot = !!opts.boot;
+        var host = surface(I18n.t('Qui regarde ?'), boot ? 'profiles-boot' : 'profiles');
+        node('p', I18n.t('Sélectionnez un profil pour continuer.'), 'feature-muted', host);
+        var people = node('div', null, 'profile-picker-grid', host);
         var viewer = App.currentViewer();
-        var people = node('div', null, 'feature-actions', host);
+        var currentIndex = 0;
+        var personIndex = 0;
         App.loadViewers().list.forEach(function (person) {
-            button((person.id === viewer.id ? '✓ ' : '') + person.name, function () {
+            var card = node('button', null, 'profile-picker-card', people);
+            card.type = 'button';
+            if (person.id === viewer.id) {
+                card.classList.add('is-current');
+                currentIndex = personIndex;
+            }
+            var img = node('img', null, 'profile-picker-avatar', card);
+            img.src = typeof App.viewerAvatarSrc === 'function'
+                ? App.viewerAvatarSrc(person.avatar) : '';
+            img.alt = '';
+            img.width = 112;
+            img.height = 112;
+            node('span', person.name, 'profile-picker-name', card);
+            control(card, function () {
+                App.sessionProfilePicked = true;
+                if (boot) {
+                    App.closeFeature(false);
+                    if (person.id !== viewer.id) {
+                        App.switchViewer(person.id);
+                    } else if (typeof App.enterBrowseFromCatalog === 'function') {
+                        App.enterBrowseFromCatalog();
+                    }
+                    return;
+                }
                 if (person.id === viewer.id) {
                     App.closeFeature();
                     return;
                 }
                 App.closeFeature(false);
                 App.switchViewer(person.id);
-            }, people);
+            });
+            personIndex += 1;
         });
-        node('h2', I18n.t('Préférences de {name}', { name: viewer.name }), '', host);
-        node('p', I18n.t('Audio et sous-titres : {preset}', { preset: App.viewerPresetLabel() }), 'feature-muted', host);
-        var presets = node('div', null, 'feature-actions', host);
-        App.viewerPresets.forEach(function (preset) {
-            button((App.viewerMatchesPreset(viewer, preset) ? '✓ ' : '') + preset.name,
-                function () {
-                    App.updateViewer({ audio: preset.audio, subtitles: preset.subtitles });
-                    if (App.playingItem()) { App.applyStoredTrackPrefs(); }
-                    App.showProfiles();
-                }, presets);
-        });
-        node('p', I18n.t('La VO utilise la langue originale renseignée ou une piste identifiée « original ». Sinon, la piste actuelle est conservée.'), 'feature-muted', host);
-        button(I18n.t('Épisode suivant automatique : {state}', { state: viewer.autoplay ? I18n.t('oui') : I18n.t('non') }), function () {
-            App.updateViewer({ autoplay: !viewer.autoplay }); App.showProfiles();
-        });
-        var form = node('div', null, 'feature-actions', host);
-        var label = node('label', I18n.t('Nom du profil'), '', form);
-        var input = node('input', null, 'feature-input', label);
-        input.type = 'text'; input.maxLength = 24; input.value = viewer.name;
-        input.setAttribute('aria-label', I18n.t('Nom du profil'));
-        control(input);
-        button(I18n.t('Renommer'), function () {
-            var name = input.value.trim().slice(0, 24);
-            if (name) { App.updateViewer({ name: name }); App.showProfiles(); }
-        }, form);
-        button(I18n.t('Créer un profil avec ce nom'), function () {
-            var id = App.addViewer(input.value);
-            if (id) { App.closeFeature(false); App.switchViewer(id); }
-        }, form);
-        node('p', I18n.t('Chaque profil conserve ses reprises, favoris, recherches et séries suivies. Les profils sont enregistrés sur cet appareil.'), 'feature-muted', host);
-        focusAt(keepFocus);
+        if (!boot) {
+            button(I18n.t('Profils'), function () {
+                App.closeFeature(false);
+                if (typeof App.showSettings === 'function') {
+                    App.showSettings();
+                    App.openSettingsDestination('profile');
+                }
+            });
+        }
+        /* Boot: no ← Retour. Non-boot: ← Retour is controls[0], people follow. */
+        focusAt(boot ? currentIndex : currentIndex + 1);
+    };
+
+    App.showProfileManage = function () {
+        if (typeof App.showSettings === 'function') {
+            App.showSettings();
+            App.openSettingsDestination('profile');
+            return;
+        }
+        App.showProfilePicker({ boot: false });
+    };
+
+    App.showProfiles = function () {
+        App.showProfilePicker({ boot: false });
     };
 
     /* Visible actions replace the former long-press shortcuts. */
@@ -13042,6 +14316,7 @@ var App = App || {};
 
     App.onKeyDown = function (e) {
         if (App.uiState === 'feature') { App.onFeatureKeys(e); return; }
+        if (App.uiState === 'wizard') { App.onWizardKeys(e); return; }
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
         if (App.uiState === 'resume') { App.onResumeKeys(e); return; }
         if (App.uiState === 'nextEpisode') { App.onNextEpisodeKeys(e); return; }
@@ -13443,39 +14718,49 @@ var App = App || {};
         }
     }
 
+    function moveSettingsFocus(key) {
+        var items = App.settingsFocusables;
+        var from = items[App.settingsFocus].getBoundingClientRect();
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
+        var forward = key === App.KEY.RIGHT || key === App.KEY.DOWN;
+        var best = -1, nearest = Infinity, alignment = Infinity;
+        items.forEach(function (item, index) {
+            if (item.disabled || index === App.settingsFocus) { return; }
+            var rect = item.getBoundingClientRect();
+            if (!rect.width || !rect.height) { return; }
+            var sameRow = rect.top < from.bottom && rect.bottom > from.top;
+            if (sameRow !== horizontal) { return; }
+            var distance = horizontal ? rect.left - from.left : rect.top - from.top;
+            if (!forward) { distance = -distance; }
+            var offset = Math.abs(rect.left - from.left);
+            if (distance > 0 && (distance < nearest || (distance === nearest && offset < alignment))) {
+                best = index;
+                nearest = distance;
+                alignment = offset;
+            }
+        });
+        if (best >= 0) { App.setSettingsFocus(best); }
+        else if (key === App.KEY.LEFT && App.settingsView === 'hub' && App.usesBrowseShell()) {
+            App.focusShellRail(App.currentShellRailIndex());
+            App.updateSettingsFocusClasses();
+        }
+    }
+
     App.onSettingsKeys = function (e) {
         switch (e.keyCode) {
             case App.KEY.UP:
-                if (App.settingsEditing) { App.blurSettingsInputs(); App.updateSettingsFocusClasses(); }
-                App.setSettingsFocus(App.settingsFocus - 1);
-                e.preventDefault();
-                break;
             case App.KEY.DOWN:
-                if (App.settingsEditing) { App.blurSettingsInputs(); App.updateSettingsFocusClasses(); }
-                App.setSettingsFocus(App.settingsFocus + 1);
-                e.preventDefault();
-                break;
             case App.KEY.LEFT:
-                if (App.settingsEditing) {
-                    /* Native caret movement inside an input, including TV keyboards. */
-                    break;
-                }
-                if (App.usesBrowseShell && App.usesBrowseShell() &&
-                    typeof App.focusShellRail === 'function') {
-                    App.focusShellRail(typeof App.currentShellRailIndex === 'function'
-                        ? App.currentShellRailIndex() : 0);
-                    App.updateSettingsFocusClasses();
-                }
-                e.preventDefault();
-                break;
             case App.KEY.RIGHT:
-                if (!App.settingsEditing) { e.preventDefault(); }
+                if (App.settingsEditing) { break; }
+                moveSettingsFocus(e.keyCode);
+                e.preventDefault();
                 break;
             case App.KEY.ENTER:
                 var el = App.settingsFocusables[App.settingsFocus];
                 if (el === App.$settingSave) { App.saveSettings(); }
                 else if (el === App.$settingRefresh) { App.refreshCatalogFromSettings(); }
-                else if (el === App.$settingCancel) { App.hideSettings(); }
+                else if (el === App.$settingCancel) { App.settingsGoBack(); }
                 else if (el && el === App.$settingLang && App.cycleLanguage) { App.cycleLanguage(); }
                 else if (el === App.$settingPrivacy) { App.showDataPrivacy(); }
                 else if (App.isSettingsInput(el)) {
@@ -13486,17 +14771,14 @@ var App = App || {};
                     } else {
                         App.beginSettingsEdit();
                     }
+                } else if (el && typeof el.click === 'function') {
+                    el.click();
                 }
                 e.preventDefault();
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (App.settingsEditing) {
-                    App.blurSettingsInputs();
-                    App.updateSettingsFocusClasses();
-                } else {
-                    App.hideSettings();
-                }
+                App.settingsGoBack();
                 e.preventDefault();
                 break;
         }
@@ -13700,15 +14982,15 @@ var App = App || {};
         var gen = ++App.catalogLoadGen;
         if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
         var fingerprint = App.catalogSourceFingerprint();
-        var creds = App.xtreamFromStorage();
+        var creds = opts.source || App.xtreamFromStorage();
         var server = creds.server;
         var user = creds.user;
         var pass = creds.pass;
-        var url = Storage.get(Storage.KEYS.playlistUrl);
+        var url = opts.source ? opts.source.m3u : Storage.get(Storage.KEYS.playlistUrl);
         var displayedProgress = false;
         App.catalogRequestActive = true;
         var loadOptions = { format: 'ts', incremental: true, onProgress: function (catalog) {
-            if (!stillCurrent() || soft) { return; }
+            if (!stillCurrent() || soft || opts.source) { return; }
             if (displayedProgress) { App.applyCatalogSoft(catalog); }
             else if (!App.hasCatalogContent()) {
                 App.startFromCatalog(catalog);
@@ -13736,21 +15018,23 @@ var App = App || {};
             };
         }
 
-        function xtreamDone(catalog) {
+        function loaded(catalog) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
             finishRefreshUi();
-            App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft || displayedProgress });
+            if (opts.onLoaded) { opts.onLoaded(catalog); }
+            else { App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft || displayedProgress }); }
         }
 
-        function xtreamFail(err) {
+        function failed(err) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
             finishRefreshUi();
-            App.onCatalogRefreshError(err, { soft: soft });
+            if (opts.onFailure) { opts.onFailure(err); }
+            else { App.onCatalogRefreshError(err, { soft: soft }); }
         }
 
         if (server && user && pass) {
-            if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
-            trackCancellation(Xtream.load(server, user, pass, loadOptions, xtreamDone, xtreamFail));
+            if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+            trackCancellation(Xtream.load(server, user, pass, loadOptions, loaded, failed));
             return;
         }
 
@@ -13761,9 +15045,9 @@ var App = App || {};
             Storage.set(Storage.KEYS.xtreamPass, parsed.password);
             Storage.flush();
             fingerprint = App.catalogSourceFingerprint();
-            if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+            if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
             trackCancellation(Xtream.load(parsed.base, parsed.username, parsed.password, loadOptions,
-                xtreamDone, xtreamFail));
+                loaded, failed));
             return;
         }
 
@@ -13771,15 +15055,15 @@ var App = App || {};
             finishRefreshUi();
             if (!App.hasCatalogContent()) {
                 App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-                App.showSettings();
+                if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+                else { App.showSettings(); }
             }
             return;
         }
 
-        if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+        if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
         trackCancellation(Playlist.load(url, function (list, epgUrl, cats) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
-            finishRefreshUi();
             var liveItems = [];
             for (var i = 0; i < list.length; i++) {
                 var ch = list[i] || {};
@@ -13800,12 +15084,8 @@ var App = App || {};
                 series: App.emptyBucket(),
                 epgUrl: epgUrl || ''
             });
-            App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft });
-        }, function (err) {
-            if (!stillCurrent()) { finishRefreshUi(); return; }
-            finishRefreshUi();
-            App.onCatalogRefreshError(err, { soft: soft });
-        }));
+            loaded(catalog);
+        }, failed));
     }
 
     /* Actualisation manuelle du catalogue (anti double-trigger). */
@@ -13813,7 +15093,8 @@ var App = App || {};
         if (App.catalogRefreshing) { return; }
         if (!App.catalogSourceFingerprint()) {
             App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-            App.showSettings();
+            if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+            else { App.showSettings(); }
             return;
         }
         App.catalogRefreshing = true;
@@ -13863,8 +15144,11 @@ var App = App || {};
         var fingerprint = App.catalogSourceFingerprint();
 
         if (!fingerprint) {
-            App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-            App.showSettings();
+            if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+            else {
+                App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
+                App.showSettings();
+            }
             return;
         }
 

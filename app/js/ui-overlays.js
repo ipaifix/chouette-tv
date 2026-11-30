@@ -174,12 +174,13 @@ var App = App || {};
 
     /*
      * Exclusive overlay layers — only one primary UI surface at a time.
-     * keep: { list, search, settings, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
+     * keep: { list, search, settings, wizard, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
      * Toast + subtitles stay independent (transient / stream-synced).
      */
     App.setExclusiveOverlays = function (keep) {
         keep = keep || {};
         if (!keep.feature && App.$featurePanel) { App.$featurePanel.classList.add('hidden'); }
+        if (!keep.wizard && App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
         if (!keep.liveFavorite && App.$liveFavoritePopup) {
             App.$liveFavoritePopup.classList.add('hidden');
         }
@@ -212,6 +213,7 @@ var App = App || {};
         showEl(App.$list, !!keep.list);
         showEl(App.$search, !!keep.search);
         showEl(App.$settings, !!keep.settings);
+        showEl(App.$setupWizard, !!keep.wizard);
         showEl(App.$exit, !!keep.exit);
         showEl(App.$epgPanel, !!keep.epg);
         showEl(App.$tracksPanel, !!keep.tracks);

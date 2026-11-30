@@ -16,7 +16,9 @@ function settings(saved = {}) {
         $settingXtreamUser: input(values.xtreamUser),
         $settingXtreamPass: input(''), $settingUrl: input(''), $settingEpg: input(''),
         toast: message => calls.push(['toast', message]),
-        loadPlaylist: () => calls.push(['load'])
+        refreshCatalogFromServer: opts => { calls.push(['load']); opts.onSettled(); opts.onLoaded({}); },
+        catalogSourceFingerprint: () => 'source',
+        onCatalogRefreshDone: () => {}
     };
     const Storage = {
         KEYS: new Proxy({}, { get: (_, key) => key }),
@@ -60,11 +62,12 @@ test('importing get.php credentials uses one complete account', () => {
 
 test('switching to a plain M3U clears the previous account password', () => {
     const { App, values } = settings({ xtreamServer: 'https://old.example', xtreamUser: 'old', xtreamPass: 'old-secret' });
-    App.$settingXtreamServer.value = '';
-    App.$settingXtreamUser.value = '';
+    App.settingsSourceKind = 'm3u';
     App.$settingUrl.value = 'https://new.example/list.m3u';
     App.saveSettings();
     assert.equal(values.xtreamPass, '');
+    assert.equal(values.xtreamServer, '');
+    assert.equal(values.playlistUrl, 'https://new.example/list.m3u');
 });
 
 test('a partial account is not mixed with credentials from another playlist', () => {

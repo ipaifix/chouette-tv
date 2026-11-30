@@ -181,6 +181,32 @@ var App = App || {};
         App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true });
     }
 
+    App.enterBrowseFromCatalog = function () {
+        App.uiState = 'browse';
+        App.setExclusiveOverlays({ list: true, dim: true });
+        if (App.useTypeMenu()) {
+            App.openTypes();
+        } else if (App.categories.length) {
+            App.openCategories();
+        } else {
+            App.openContentList(null);
+        }
+        App.rememberMenu();
+        if (App.$list) { App.$list.classList.remove('hidden'); }
+        setTimeout(function () {
+            if (typeof App.scheduleFollowedSeriesRefresh === 'function') {
+                App.scheduleFollowedSeriesRefresh({ notifyNew: true, rebuildHome: true });
+            }
+        }, 500);
+        clearTimeout(App.epgLoadTimer);
+        App.epgLoadTimer = setTimeout(function () {
+            if (typeof App.loadEpg === 'function') {
+                App.loadEpg();
+            }
+        }, 1500);
+        return true;
+    };
+
     App.startFromCatalog = function (cat) {
         App.previousLive = null;
         try {
@@ -205,34 +231,19 @@ var App = App || {};
             App.rebuildZapList('live');
             App.playingIndex = -1;
 
-            /* Boot: catalogue plein écran, sans auto-play — l'utilisateur choisit d'abord. */
+            /* Boot: catalogue prêt — profil puis Accueil, sans auto-play. */
             App.menuMemory = null;
             App.stopResumeSaveLoop();
             try { Player.stop(); } catch (eStop) {}
-            App.uiState = 'browse';
-            App.setExclusiveOverlays({ list: true, dim: true });
-            if (App.useTypeMenu()) {
-                App.openTypes();
-            } else if (App.categories.length) {
-                App.openCategories();
-            } else {
-                App.openContentList(null);
+            if (!App.sessionProfilePicked && typeof App.showProfilePicker === 'function' &&
+                App.loadViewers) {
+                if (App.loadViewers().list.length > 1) {
+                    App.showProfilePicker({ boot: true });
+                    return true;
+                }
+                App.sessionProfilePicked = true;
             }
-            App.rememberMenu();
-            if (App.$list) { App.$list.classList.remove('hidden'); }
-            /* Defer heavy post-paint work so browse is interactive first. */
-            setTimeout(function () {
-                if (typeof App.scheduleFollowedSeriesRefresh === 'function') {
-                    App.scheduleFollowedSeriesRefresh({ notifyNew: true, rebuildHome: true });
-                }
-            }, 500);
-            clearTimeout(App.epgLoadTimer);
-            App.epgLoadTimer = setTimeout(function () {
-                if (typeof App.loadEpg === 'function') {
-                    App.loadEpg();
-                }
-            }, 1500);
-            return true;
+            return App.enterBrowseFromCatalog();
         } catch (err) {
             try {
                 App.toast(I18n.t('Erreur de démarrage : {error}', { error: err && err.message ? err.message : err }), true);

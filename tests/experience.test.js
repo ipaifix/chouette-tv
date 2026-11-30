@@ -199,7 +199,7 @@ test('series details prioritize a real resume episode and mount only twenty epis
         displayCatalogTitle: s => s, profileScope: () => 'one',
         getResumeEntry: item => item.id === '151' ? { pos: 80, dur: 600, at: 3 } : null,
         shouldOfferResume: entry => !!(entry && entry.pos >= 30),
-        isFollowedSeries: () => false, currentViewer: () => ({ name: 'Maison' }), viewerPresetLabel: () => 'VF',
+        isFollowedSeries: () => false, currentViewer: () => ({ name: 'Athéna' }), viewerPresetLabel: () => 'VF',
         xtreamCreds: { base: 'local' }, setExclusiveOverlays() {},
         playItem(...args) { played = args; } });
     a.showDetails({ kind: 'series', seriesId: '1', name: 'Long series' });

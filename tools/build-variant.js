@@ -90,6 +90,17 @@ function buildVariant(configFile, outDir) {
         fs.mkdirSync(path.join(temp, 'tools'));
         for (const file of ['config.xml', 'index.html', 'tizen_web_project.yaml']) fs.copyFileSync(path.join(ROOT, 'app', file), path.join(temp, 'app', file));
         fs.copyFileSync(path.join(ROOT, 'app/css/style.css'), path.join(temp, 'app/css/style.css'));
+        const avatarsSrc = fs.existsSync(path.join(ROOT, 'app/avatars'))
+            ? path.join(ROOT, 'app/avatars')
+            : path.join(ROOT, 'branding/chouette/avatars');
+        if (fs.existsSync(avatarsSrc)) {
+            const avatarsDest = path.join(temp, 'app/avatars');
+            fs.mkdirSync(avatarsDest, { recursive: true });
+            for (const name of fs.readdirSync(avatarsSrc)) {
+                if (!/\.svg$/i.test(name)) continue;
+                fs.copyFileSync(path.join(avatarsSrc, name), path.join(avatarsDest, name));
+            }
+        }
         // Same explicit module list as the source bundle; no drafts or device files.
         const script = fs.readFileSync(path.join(ROOT, 'tools/build-bundle.sh'), 'utf8');
         const modules = script.match(/FILES=\(([\s\S]*?)\)/)[1].trim().split(/\s+/);

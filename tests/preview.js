@@ -92,7 +92,8 @@ const server = http.createServer((req, res) => {
     if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
         res.writeHead(404); res.end(); return;
     }
-    const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png' };
+    const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css',
+        '.png': 'image/png', '.svg': 'image/svg+xml' };
     res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
 });

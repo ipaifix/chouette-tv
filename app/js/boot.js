@@ -155,15 +155,15 @@ var App = App || {};
         var gen = ++App.catalogLoadGen;
         if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
         var fingerprint = App.catalogSourceFingerprint();
-        var creds = App.xtreamFromStorage();
+        var creds = opts.source || App.xtreamFromStorage();
         var server = creds.server;
         var user = creds.user;
         var pass = creds.pass;
-        var url = Storage.get(Storage.KEYS.playlistUrl);
+        var url = opts.source ? opts.source.m3u : Storage.get(Storage.KEYS.playlistUrl);
         var displayedProgress = false;
         App.catalogRequestActive = true;
         var loadOptions = { format: 'ts', incremental: true, onProgress: function (catalog) {
-            if (!stillCurrent() || soft) { return; }
+            if (!stillCurrent() || soft || opts.source) { return; }
             if (displayedProgress) { App.applyCatalogSoft(catalog); }
             else if (!App.hasCatalogContent()) {
                 App.startFromCatalog(catalog);
@@ -191,21 +191,23 @@ var App = App || {};
             };
         }
 
-        function xtreamDone(catalog) {
+        function loaded(catalog) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
             finishRefreshUi();
-            App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft || displayedProgress });
+            if (opts.onLoaded) { opts.onLoaded(catalog); }
+            else { App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft || displayedProgress }); }
         }
 
-        function xtreamFail(err) {
+        function failed(err) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
             finishRefreshUi();
-            App.onCatalogRefreshError(err, { soft: soft });
+            if (opts.onFailure) { opts.onFailure(err); }
+            else { App.onCatalogRefreshError(err, { soft: soft }); }
         }
 
         if (server && user && pass) {
-            if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
-            trackCancellation(Xtream.load(server, user, pass, loadOptions, xtreamDone, xtreamFail));
+            if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+            trackCancellation(Xtream.load(server, user, pass, loadOptions, loaded, failed));
             return;
         }
 
@@ -216,9 +218,9 @@ var App = App || {};
             Storage.set(Storage.KEYS.xtreamPass, parsed.password);
             Storage.flush();
             fingerprint = App.catalogSourceFingerprint();
-            if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+            if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
             trackCancellation(Xtream.load(parsed.base, parsed.username, parsed.password, loadOptions,
-                xtreamDone, xtreamFail));
+                loaded, failed));
             return;
         }
 
@@ -226,15 +228,15 @@ var App = App || {};
             finishRefreshUi();
             if (!App.hasCatalogContent()) {
                 App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-                App.showSettings();
+                if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+                else { App.showSettings(); }
             }
             return;
         }
 
-        if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+        if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
         trackCancellation(Playlist.load(url, function (list, epgUrl, cats) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
-            finishRefreshUi();
             var liveItems = [];
             for (var i = 0; i < list.length; i++) {
                 var ch = list[i] || {};
@@ -255,12 +257,8 @@ var App = App || {};
                 series: App.emptyBucket(),
                 epgUrl: epgUrl || ''
             });
-            App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft });
-        }, function (err) {
-            if (!stillCurrent()) { finishRefreshUi(); return; }
-            finishRefreshUi();
-            App.onCatalogRefreshError(err, { soft: soft });
-        }));
+            loaded(catalog);
+        }, failed));
     }
 
     /* Actualisation manuelle du catalogue (anti double-trigger). */
@@ -268,7 +266,8 @@ var App = App || {};
         if (App.catalogRefreshing) { return; }
         if (!App.catalogSourceFingerprint()) {
             App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-            App.showSettings();
+            if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+            else { App.showSettings(); }
             return;
         }
         App.catalogRefreshing = true;
@@ -318,8 +317,11 @@ var App = App || {};
         var fingerprint = App.catalogSourceFingerprint();
 
         if (!fingerprint) {
-            App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-            App.showSettings();
+            if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+            else {
+                App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
+                App.showSettings();
+            }
             return;
         }
 

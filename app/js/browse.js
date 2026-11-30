@@ -1246,20 +1246,7 @@ var App = App || {};
             App.$listMode.textContent = App.typeLabel(App.contentType);
         }
 
-        if (App.isShellRailFocused && App.isShellRailFocused()) {
-            var rail = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
-            if (rail && App.$listTitle) {
-                if (rail.action === 'type') {
-                    App.$listTitle.textContent = rail.label;
-                } else if (rail.action === 'home') {
-                    App.$listTitle.textContent = I18n.t('Accueil');
-                } else {
-                    App.$listTitle.textContent = rail.label;
-                }
-            }
-            return;
-        }
-
+        /* The title describes the pane until a rail destination is activated. */
         var row = App.browseRowAt ? App.browseRowAt(App.focusedIndex) : null;
         if (!row) { return; }
 

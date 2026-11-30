@@ -19,7 +19,7 @@ body {
 }
 #html5-player { display: none; object-fit: contain; }
 
-#channel-list, #settings, #exit-confirm {
+#channel-list, #settings, #setup-wizard, #exit-confirm {
     position: absolute;
     bottom: 0; top: 0; left: 0; right: 0;
     overflow: hidden;
@@ -62,13 +62,14 @@ body {
 }
 .focused .epg-badge { color: #ffffff; }
 
-#settings, #exit-confirm {
+#settings, #setup-wizard, #exit-confirm {
     display: flex;
     justify-content: center;
     align-items: center;
     background-color: rgba(0, 0, 0, 0.6);
 }
 #settings { z-index: 15; }
+#setup-wizard { z-index: 16; }
 #settings-title, #epg-panel-title { color: #8ab4ff; font-weight: 700; }
 #settings-title { font-size: 36px; }
 #settings label { margin: 14px 0 8px; color: #9aa3b5; font-size: 18px; display: block; }
@@ -155,6 +156,9 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     --c-panel-border: #2a3348;
     --c-focus-text: #fff;
     --c-meta: #9eb6e8;
+    --c-nav-text: #a8b0c0;
+    --c-nav-current-text: #e8eefc;
+    --c-nav-current-bg: rgba(255, 255, 255, 0.06);
     --radius: 8px;
 }
 
@@ -519,6 +523,7 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     font-size: 24px;
     font-weight: 600;
     color: #a8b0c0;
+    color: var(--c-nav-text);
     background: transparent;
     border: 2px solid transparent;
     border-radius: 12px;
@@ -535,11 +540,14 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
 
 .home-rail-btn.is-active {
     color: #e8eefc;
+    color: var(--c-nav-current-text);
     background: rgba(255, 255, 255, 0.06);
+    background: var(--c-nav-current-bg);
 }
 
-.home-rail-btn.focused {
+.home-rail-btn.focused, .home-rail-btn:focus {
     color: #fff;
+    color: var(--c-focus-text);
     background: #2b5cd9;
     background: var(--c-accent);
     border-color: #8ab4ff;
@@ -1521,6 +1529,204 @@ body.is-shell-settings #settings-hint {
     color: var(--c-muted);
 }
 
+#wizard-panel {
+    width: 860px;
+    max-height: 90%;
+    overflow-y: auto;
+    background: rgba(14, 17, 28, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 34px 40px 28px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    box-sizing: border-box;
+}
+
+#wizard-title {
+    color: #8ab4ff;
+    font-weight: 700;
+    font-size: 36px;
+}
+
+#wizard-hint {
+    margin: 8px 0 10px;
+    font-size: 18px;
+    color: #7a8499;
+    color: var(--c-muted);
+}
+
+#wizard-body label {
+    margin: 14px 0 8px;
+    color: #9aa3b5;
+    font-size: 18px;
+    display: block;
+}
+
+#wizard-body input {
+    width: 100%;
+    box-sizing: border-box;
+    background: #202a3a;
+    color: #f7f8fa;
+    border: 2px solid #3c4c64;
+    border-radius: 10px;
+    padding: 14px 20px;
+    font: inherit;
+    font-size: 22px;
+}
+
+#wizard-body input.focused {
+    border-color: #a8d4ff;
+    background: #304d72;
+    outline: 3px solid #a8d4ff;
+    outline-offset: 2px;
+}
+
+.wizard-intro {
+    margin: 12px 0 20px;
+    font-size: 22px;
+    line-height: 1.4;
+    color: #d7dde8;
+}
+
+.wizard-note {
+    margin-top: 18px;
+    font-size: 16px;
+    line-height: 1.4;
+    color: #6f788c;
+}
+
+.wizard-actions {
+    margin-top: 28px;
+}
+
+.wizard-actions .feature-button {
+    min-width: 180px;
+}
+
+.wizard-actions-row {
+    display: -webkit-box;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+}
+
+.wizard-actions-row .feature-button {
+    margin: 0 12px 12px 0;
+}
+
+.wizard-actions-stack .feature-button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    margin: 0 0 12px;
+    box-sizing: border-box;
+}
+
+.wizard-actions .feature-button.is-current {
+    border-color: #8ab4ff;
+}
+
+.settings-hub-actions {
+    margin-top: 20px;
+}
+
+.settings-hub-actions .settings-hub-button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    margin: 0 0 12px;
+    box-sizing: border-box;
+}
+
+.profile-avatar-grid {
+    display: -webkit-box;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    margin: 16px 0 8px;
+}
+
+.profile-avatar-btn {
+    display: -webkit-box;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-box-orient: vertical;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-box-align: center;
+    -webkit-align-items: center;
+    align-items: center;
+    width: 120px;
+    margin: 0 14px 14px 0;
+    padding: 10px 8px;
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    background: rgba(19, 31, 43, 0.72);
+    color: #e8eefc;
+    cursor: pointer;
+}
+
+.profile-avatar-btn img {
+    display: block;
+    width: 88px;
+    height: 88px;
+    border-radius: 20px;
+}
+
+.profile-avatar-btn.is-current,
+.profile-avatar-btn.focused {
+    border-color: #8ab4ff;
+    box-shadow: 0 0 0 2px rgba(138, 180, 255, 0.35);
+}
+
+.profile-picker-grid {
+    display: -webkit-box;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    margin: 20px 0 12px;
+}
+
+.profile-picker-card {
+    display: -webkit-box;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-box-orient: vertical;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-box-align: center;
+    -webkit-align-items: center;
+    align-items: center;
+    min-width: 140px;
+    margin: 0 18px 18px 0;
+    padding: 14px 12px;
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-radius: 18px;
+    background: rgba(19, 31, 43, 0.8);
+    color: #e8eefc;
+    cursor: pointer;
+}
+
+.profile-picker-avatar {
+    display: block;
+    width: 112px;
+    height: 112px;
+    border-radius: 28px;
+}
+
+.profile-picker-name {
+    margin-top: 12px;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.profile-picker-card.is-current,
+.profile-picker-card.focused {
+    border-color: #8ab4ff;
+    box-shadow: 0 0 0 2px rgba(138, 180, 255, 0.35);
+}
 
 .settings-section {
     margin-top: 22px;
@@ -1546,7 +1752,7 @@ body.is-shell-settings #settings-hint {
     margin-right: 0;
 }
 
-#setting-url,#setting-epg,
+#setting-profile-name,#setting-url,#setting-epg,
 #setting-xtream-server,#setting-xtream-user,#setting-xtream-pass {
     width: 100%;
     font-size: 22px;
@@ -1557,6 +1763,7 @@ body.is-shell-settings #settings-hint {
     border-radius: 8px;
 }
 
+#setting-profile-name.focused,#setting-profile-name:focus,
 #setting-url.focused,#setting-epg.focused,
 #setting-xtream-server.focused,#setting-xtream-user.focused,#setting-xtream-pass.focused,
 #setting-url:focus,#setting-epg:focus,
@@ -1571,7 +1778,7 @@ body.is-shell-settings #settings-hint {
 
 
 
-button:disabled {
+button:disabled, #setting-refresh[aria-disabled="true"] {
     opacity: 0.55;
     cursor: default;
 }
@@ -2354,6 +2561,18 @@ button:disabled {
 
 /* Full-screen TV surfaces: generous focus rings and readable guide rows. */
 .feature-panel { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 29; background: #0d111a; color: #f7f8fa; padding: 36px 64px; overflow-y: auto; font-size: 22px; box-sizing: border-box; }
+.feature-profiles-boot {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+.feature-panel.feature-profiles-boot > h1 { margin-top: auto; }
+.feature-profiles-boot .profile-picker-grid {
+    flex-shrink: 0;
+    justify-content: center;
+    margin-bottom: auto;
+}
+.feature-profiles-boot .profile-picker-card { margin: 9px; }
 .feature-panel > .feature-button { display: inline-block; position: static; }
 .feature-panel h1 { display: block; font-size: 44px; margin: 20px 0; }
 .feature-panel h2 { font-size: 28px; margin: 24px 0 14px; }
@@ -2390,3 +2609,5 @@ button:disabled {
 .feature-panel.hidden { display: none; }
 #next-episode-cancel { font: inherit; padding: 12px 24px; margin: 12px; border: 2px solid #607087; border-radius: 8px; background: #202a3a; color: white; }
 #next-episode-cancel.focused { outline: 3px solid #a8d4ff; }
+
+#settings-source button[aria-pressed="true"] { border-bottom: 4px solid #8ab4ff; }

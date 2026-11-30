@@ -351,6 +351,9 @@ var App = App || {};
         if (App.$searchQuery) {
             if (!railFocused && f.zone === 'query') {
                 App.$searchQuery.classList.add('focused');
+                if (App.uiState === 'search' && document.activeElement !== App.$searchQuery) {
+                    App.$searchQuery.focus();
+                }
             } else {
                 App.$searchQuery.classList.remove('focused');
             }

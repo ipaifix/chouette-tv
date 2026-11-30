@@ -67,7 +67,7 @@ The author certificate identifies the signer; the distributor certificate covers
 
 Save the generated project configuration. With the TV and signing profile selected, choose **Run Project** under Tizen **Actions** to run the working application on the TV. Use **Debug Project** when you need the inspector. The extension's build/package actions can also produce a signed `.wgt`; keep packages local. See [Samsung's launch instructions](https://developer.samsung.com/smarttv/develop/tools/additional-tools/vscode/connecting-to-tv-device.html#launching-applications-on-the-tv).
 
-On first launch, open **Réglages** (Settings). Enter your own Xtream server/account or M3U URL. An EPG URL is optional when the source supplies a guide. No account or playlist is bundled.
+On first launch, a setup wizard asks for the interface language, then whether you use an Xtream account or an M3U playlist. Enter your own credentials (and an optional EPG URL for M3U when the source does not supply a guide). Finish by naming a local profile. No account or playlist is bundled. Change the source later in **Réglages** (Settings).
 
 Test navigation, playback, audio/subtitle selection and standby/resume on your TV. Browser screenshots do not verify AVPlay or stream compatibility.
 
@@ -90,6 +90,6 @@ Open that generated project, select the same signing profile and TV, then run it
 - **Install error 1010:** verify the Samsung signing profile and TV DUID, then rebuild.
 - **Run error 1013:** retry launching, then reboot if needed. See [Samsung's troubleshooting guide](https://developer.samsung.com/smarttv/develop/tools/additional-tools/vscode/connecting-to-tv-device.html#troubleshooting).
 - **Output already exists:** select a fresh output path as shown above; the build tool refuses to overwrite an existing project.
-- **No content:** configure your own source in Settings and check connectivity/credentials. Demo channels are not included in the TV build.
+- **No content:** complete the first-launch wizard (or open Settings later) with your own source and check connectivity/credentials. Demo channels are not included in the TV build.
 
 Keep credentials, certificates, DUIDs and raw provider logs out of public issues. Report the TV model, firmware, SDK/extension versions and error message instead.

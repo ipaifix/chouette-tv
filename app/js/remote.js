@@ -19,6 +19,7 @@ var App = App || {};
 
     App.onKeyDown = function (e) {
         if (App.uiState === 'feature') { App.onFeatureKeys(e); return; }
+        if (App.uiState === 'wizard') { App.onWizardKeys(e); return; }
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
         if (App.uiState === 'resume') { App.onResumeKeys(e); return; }
         if (App.uiState === 'nextEpisode') { App.onNextEpisodeKeys(e); return; }
@@ -420,39 +421,49 @@ var App = App || {};
         }
     }
 
+    function moveSettingsFocus(key) {
+        var items = App.settingsFocusables;
+        var from = items[App.settingsFocus].getBoundingClientRect();
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
+        var forward = key === App.KEY.RIGHT || key === App.KEY.DOWN;
+        var best = -1, nearest = Infinity, alignment = Infinity;
+        items.forEach(function (item, index) {
+            if (item.disabled || index === App.settingsFocus) { return; }
+            var rect = item.getBoundingClientRect();
+            if (!rect.width || !rect.height) { return; }
+            var sameRow = rect.top < from.bottom && rect.bottom > from.top;
+            if (sameRow !== horizontal) { return; }
+            var distance = horizontal ? rect.left - from.left : rect.top - from.top;
+            if (!forward) { distance = -distance; }
+            var offset = Math.abs(rect.left - from.left);
+            if (distance > 0 && (distance < nearest || (distance === nearest && offset < alignment))) {
+                best = index;
+                nearest = distance;
+                alignment = offset;
+            }
+        });
+        if (best >= 0) { App.setSettingsFocus(best); }
+        else if (key === App.KEY.LEFT && App.settingsView === 'hub' && App.usesBrowseShell()) {
+            App.focusShellRail(App.currentShellRailIndex());
+            App.updateSettingsFocusClasses();
+        }
+    }
+
     App.onSettingsKeys = function (e) {
         switch (e.keyCode) {
             case App.KEY.UP:
-                if (App.settingsEditing) { App.blurSettingsInputs(); App.updateSettingsFocusClasses(); }
-                App.setSettingsFocus(App.settingsFocus - 1);
-                e.preventDefault();
-                break;
             case App.KEY.DOWN:
-                if (App.settingsEditing) { App.blurSettingsInputs(); App.updateSettingsFocusClasses(); }
-                App.setSettingsFocus(App.settingsFocus + 1);
-                e.preventDefault();
-                break;
             case App.KEY.LEFT:
-                if (App.settingsEditing) {
-                    /* Native caret movement inside an input, including TV keyboards. */
-                    break;
-                }
-                if (App.usesBrowseShell && App.usesBrowseShell() &&
-                    typeof App.focusShellRail === 'function') {
-                    App.focusShellRail(typeof App.currentShellRailIndex === 'function'
-                        ? App.currentShellRailIndex() : 0);
-                    App.updateSettingsFocusClasses();
-                }
-                e.preventDefault();
-                break;
             case App.KEY.RIGHT:
-                if (!App.settingsEditing) { e.preventDefault(); }
+                if (App.settingsEditing) { break; }
+                moveSettingsFocus(e.keyCode);
+                e.preventDefault();
                 break;
             case App.KEY.ENTER:
                 var el = App.settingsFocusables[App.settingsFocus];
                 if (el === App.$settingSave) { App.saveSettings(); }
                 else if (el === App.$settingRefresh) { App.refreshCatalogFromSettings(); }
-                else if (el === App.$settingCancel) { App.hideSettings(); }
+                else if (el === App.$settingCancel) { App.settingsGoBack(); }
                 else if (el && el === App.$settingLang && App.cycleLanguage) { App.cycleLanguage(); }
                 else if (el === App.$settingPrivacy) { App.showDataPrivacy(); }
                 else if (App.isSettingsInput(el)) {
@@ -463,17 +474,14 @@ var App = App || {};
                     } else {
                         App.beginSettingsEdit();
                     }
+                } else if (el && typeof el.click === 'function') {
+                    el.click();
                 }
                 e.preventDefault();
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (App.settingsEditing) {
-                    App.blurSettingsInputs();
-                    App.updateSettingsFocusClasses();
-                } else {
-                    App.hideSettings();
-                }
+                App.settingsGoBack();
                 e.preventDefault();
                 break;
         }

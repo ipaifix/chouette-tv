@@ -36,6 +36,9 @@ var App = App || {};
         var fy = from.top + from.height / 2;
         var best = -1;
         var bestScore = Infinity;
+        var nearestRow = Infinity;
+        var profiles = surfaceType === 'profiles-boot' || surfaceType === 'profiles';
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
         for (var i = 0; i < controls.length; i++) {
             if (i === focus || !controls[i] || !controls[i].getBoundingClientRect || controls[i].disabled) { continue; }
             var rect = controls[i].getBoundingClientRect();
@@ -51,6 +54,17 @@ var App = App || {};
             else if (key === App.KEY.DOWN && dy > 1) { primary = dy; cross = Math.abs(dx); }
             else { continue; }
             var score = primary * 4 + cross;
+            if (profiles) {
+                var sameRow = rect.top < from.bottom && rect.bottom > from.top;
+                if (horizontal !== sameRow) { continue; }
+                if (!horizontal) {
+                    var rowDistance = Math.abs(rect.top - from.top);
+                    if (rowDistance > nearestRow) { continue; }
+                    if (rowDistance < nearestRow) { bestScore = Infinity; }
+                    nearestRow = rowDistance;
+                }
+                score = horizontal ? primary : cross;
+            }
             if (score < bestScore) { bestScore = score; best = i; }
         }
         if (best >= 0) { focusAt(best); }
@@ -98,12 +112,18 @@ var App = App || {};
         App.$featurePanel.textContent = '';
         App.$featurePanel.scrollTop = 0;
         App.$featurePanel.setAttribute('aria-label', title);
-        button(I18n.t('← Retour'), function () { App.closeFeature(); });
+        if (type !== 'privacy' && type !== 'reset' && type !== 'profiles-boot') {
+            button(I18n.t('← Retour'), function () { App.closeFeature(); });
+        }
         node('h1', title, 'feature-title', App.$featurePanel);
         return App.$featurePanel;
     }
     App.closeFeature = function (restore) {
         if (App.dataResetBusy) { return; }
+        if (surfaceType === 'reset' && !App.dataResetStarted && restore !== false) {
+            App.showDataPrivacy();
+            return;
+        }
         if (App.dataResetStarted) { window.location.reload(); return; }
         if (cancelDetails) { cancelDetails(); cancelDetails = null; }
         if (App.releaseHomeArtwork) { App.releaseHomeArtwork(App.$featurePanel); }
@@ -135,7 +155,14 @@ var App = App || {};
         var key = e.keyCode;
         var current = controls[focus];
         if (key === App.KEY.RETURN || key === App.KEY.ESC) {
-            App.closeFeature();
+            if (surfaceType === 'profiles-boot') {
+                App.showExit(function () {
+                    App.uiState = 'feature';
+                    App.setExclusiveOverlays({ feature: true });
+                    App.$featurePanel.classList.remove('hidden');
+                    focusAt(focus);
+                });
+            } else { App.closeFeature(); }
         } else if (current && current.tagName === 'INPUT' &&
             key !== App.KEY.UP && key !== App.KEY.DOWN && key !== App.KEY.ENTER && key !== 9) {
             return; /* Native text entry and caret movement. */
@@ -171,7 +198,7 @@ var App = App || {};
     App.showDataResetConfirmation = function () {
         var host = surface(I18n.t('Effacer toutes les données ?'), 'reset');
         node('p', I18n.t('Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.'), 'feature-muted', host);
-        button(I18n.t('Annuler'), App.showDataPrivacy, host);
+        button(I18n.t('Annuler'), function () { App.showDataPrivacy(); }, host);
         var erase = button(I18n.t('Confirmer l’effacement'), function () {
             if (App.dataResetBusy) { return; }
             App.dataResetBusy = true; App.dataResetStarted = true;
@@ -189,54 +216,75 @@ var App = App || {};
                 focusAt(controls.indexOf(erase));
             });
         }, host);
-        focusAt(1);
+        focusAt(0);
     };
-    App.showProfiles = function () {
-        var keepFocus = App.uiState === 'feature' && surfaceType === 'profiles' ? focus : 1;
-        var host = surface(I18n.t('Qui regarde ?'), 'profiles');
+    App.showProfilePicker = function (opts) {
+        opts = opts || {};
+        var boot = !!opts.boot;
+        var host = surface(I18n.t('Qui regarde ?'), boot ? 'profiles-boot' : 'profiles');
+        node('p', I18n.t('Sélectionnez un profil pour continuer.'), 'feature-muted', host);
+        var people = node('div', null, 'profile-picker-grid', host);
         var viewer = App.currentViewer();
-        var people = node('div', null, 'feature-actions', host);
+        var currentIndex = 0;
+        var personIndex = 0;
         App.loadViewers().list.forEach(function (person) {
-            button((person.id === viewer.id ? '✓ ' : '') + person.name, function () {
+            var card = node('button', null, 'profile-picker-card', people);
+            card.type = 'button';
+            if (person.id === viewer.id) {
+                card.classList.add('is-current');
+                currentIndex = personIndex;
+            }
+            var img = node('img', null, 'profile-picker-avatar', card);
+            img.src = typeof App.viewerAvatarSrc === 'function'
+                ? App.viewerAvatarSrc(person.avatar) : '';
+            img.alt = '';
+            img.width = 112;
+            img.height = 112;
+            node('span', person.name, 'profile-picker-name', card);
+            control(card, function () {
+                App.sessionProfilePicked = true;
+                if (boot) {
+                    App.closeFeature(false);
+                    if (person.id !== viewer.id) {
+                        App.switchViewer(person.id);
+                    } else if (typeof App.enterBrowseFromCatalog === 'function') {
+                        App.enterBrowseFromCatalog();
+                    }
+                    return;
+                }
                 if (person.id === viewer.id) {
                     App.closeFeature();
                     return;
                 }
                 App.closeFeature(false);
                 App.switchViewer(person.id);
-            }, people);
+            });
+            personIndex += 1;
         });
-        node('h2', I18n.t('Préférences de {name}', { name: viewer.name }), '', host);
-        node('p', I18n.t('Audio et sous-titres : {preset}', { preset: App.viewerPresetLabel() }), 'feature-muted', host);
-        var presets = node('div', null, 'feature-actions', host);
-        App.viewerPresets.forEach(function (preset) {
-            button((App.viewerMatchesPreset(viewer, preset) ? '✓ ' : '') + preset.name,
-                function () {
-                    App.updateViewer({ audio: preset.audio, subtitles: preset.subtitles });
-                    if (App.playingItem()) { App.applyStoredTrackPrefs(); }
-                    App.showProfiles();
-                }, presets);
-        });
-        node('p', I18n.t('La VO utilise la langue originale renseignée ou une piste identifiée « original ». Sinon, la piste actuelle est conservée.'), 'feature-muted', host);
-        button(I18n.t('Épisode suivant automatique : {state}', { state: viewer.autoplay ? I18n.t('oui') : I18n.t('non') }), function () {
-            App.updateViewer({ autoplay: !viewer.autoplay }); App.showProfiles();
-        });
-        var form = node('div', null, 'feature-actions', host);
-        var label = node('label', I18n.t('Nom du profil'), '', form);
-        var input = node('input', null, 'feature-input', label);
-        input.type = 'text'; input.maxLength = 24; input.value = viewer.name;
-        input.setAttribute('aria-label', I18n.t('Nom du profil'));
-        control(input);
-        button(I18n.t('Renommer'), function () {
-            var name = input.value.trim().slice(0, 24);
-            if (name) { App.updateViewer({ name: name }); App.showProfiles(); }
-        }, form);
-        button(I18n.t('Créer un profil avec ce nom'), function () {
-            var id = App.addViewer(input.value);
-            if (id) { App.closeFeature(false); App.switchViewer(id); }
-        }, form);
-        node('p', I18n.t('Chaque profil conserve ses reprises, favoris, recherches et séries suivies. Les profils sont enregistrés sur cet appareil.'), 'feature-muted', host);
-        focusAt(keepFocus);
+        if (!boot) {
+            button(I18n.t('Profils'), function () {
+                App.closeFeature(false);
+                if (typeof App.showSettings === 'function') {
+                    App.showSettings();
+                    App.openSettingsDestination('profile');
+                }
+            });
+        }
+        /* Boot: no ← Retour. Non-boot: ← Retour is controls[0], people follow. */
+        focusAt(boot ? currentIndex : currentIndex + 1);
+    };
+
+    App.showProfileManage = function () {
+        if (typeof App.showSettings === 'function') {
+            App.showSettings();
+            App.openSettingsDestination('profile');
+            return;
+        }
+        App.showProfilePicker({ boot: false });
+    };
+
+    App.showProfiles = function () {
+        App.showProfilePicker({ boot: false });
     };
 
     /* Visible actions replace the former long-press shortcuts. */
