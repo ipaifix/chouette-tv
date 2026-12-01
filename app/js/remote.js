@@ -56,6 +56,23 @@ var App = App || {};
     };
 
     App.onBrowseKeys = function (e) {
+        if (App.liveGuideEntryFocused && App.isLivePosterBrowse && App.isLivePosterBrowse()) {
+            if (e.keyCode === App.KEY.UP) {
+                App.liveGuideEntryFocused = false;
+                App.focusShellRail();
+            } else if (e.keyCode === App.KEY.DOWN) {
+                App.liveGuideEntryFocused = false;
+                App.updateListClasses();
+            } else if (e.keyCode === App.KEY.ENTER) {
+                App.liveGuideEntryFocused = false;
+                App.showLiveGuide();
+            } else if (e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
+                App.liveGuideEntryFocused = false;
+                App.focusShellRail();
+            }
+            e.preventDefault();
+            return;
+        }
         if (App.usesBrowseShell && App.usesBrowseShell() &&
             App.isShellRailFocused && App.isShellRailFocused() &&
             typeof App.onShellRailKeys === 'function') {
@@ -71,26 +88,24 @@ var App = App || {};
         if (App.isPosterBrowse()) {
             switch (e.keyCode) {
                 case App.KEY.UP:
-                    App.movePosterFocus(-1, 0);
+                    if (App.usesBrowseShell && App.usesBrowseShell() &&
+                        App.focusedIndex < App.posterCols()) {
+                        if (App.isLivePosterBrowse && App.isLivePosterBrowse() &&
+                            App.focusLiveGuideEntry) { App.focusLiveGuideEntry(); }
+                        else { App.focusShellRail(); }
+                    } else {
+                        App.movePosterFocus(-1, 0);
+                    }
                     e.preventDefault();
                     break;
                 case App.KEY.DOWN:
                     App.movePosterFocus(1, 0);
                     e.preventDefault();
                     break;
-                case App.KEY.LEFT: {
-                    var cols = App.POSTER_COLS || 7;
-                    if (App.usesBrowseShell && App.usesBrowseShell() &&
-                        (App.focusedIndex % cols) === 0 &&
-                        typeof App.focusShellRail === 'function') {
-                        App.focusShellRail();
-                        e.preventDefault();
-                        break;
-                    }
+                case App.KEY.LEFT:
                     App.movePosterFocus(0, -1);
                     e.preventDefault();
                     break;
-                }
                 case App.KEY.RIGHT:
                     App.movePosterFocus(0, 1);
                     e.preventDefault();
@@ -126,6 +141,11 @@ var App = App || {};
                     e.preventDefault();
                     break;
                 }
+                if (App.focusedIndex === 0 && App.usesBrowseShell && App.usesBrowseShell()) {
+                    App.focusShellRail();
+                    e.preventDefault();
+                    break;
+                }
                 App.focusedIndex = Math.max(0, App.focusedIndex - 1);
                 if (typeof App.scheduleUi === 'function') {
                     App.scheduleUi(function () { App.updateListClasses(); });
@@ -154,10 +174,9 @@ var App = App || {};
                     e.preventDefault();
                     break;
                 }
-                /* Shell: LEFT → rail (BACK remonte d’un niveau). */
+                /* In the top-tab shell, LEFT stays in the list. */
                 if (App.usesBrowseShell && App.usesBrowseShell() &&
                     typeof App.focusShellRail === 'function') {
-                    App.focusShellRail();
                     e.preventDefault();
                     break;
                 }
@@ -443,7 +462,7 @@ var App = App || {};
             }
         });
         if (best >= 0) { App.setSettingsFocus(best); }
-        else if (key === App.KEY.LEFT && App.settingsView === 'hub' && App.usesBrowseShell()) {
+        else if (key === App.KEY.UP && App.settingsView === 'hub' && App.usesBrowseShell()) {
             App.focusShellRail(App.currentShellRailIndex());
             App.updateSettingsFocusClasses();
         }

@@ -15,11 +15,13 @@
 
   <main id="channel-list" class="hidden">
     <aside id="home-rail" class="hidden" aria-label="Menu principal" data-i18n-attr="aria-label">
-      <div id="home-rail-brand"><img id="home-rail-logo" src="icon-117.png" width="160" height="160" alt="Chouette TV"></div>
       <nav id="home-rail-nav" aria-label="Rubriques" data-i18n-attr="aria-label"></nav>
     </aside>
     <div id="browse-pane">
-      <section id="home-main" class="hidden" aria-label="Accueil" data-i18n-attr="aria-label"><div id="home-rows"></div></section>
+      <section id="home-main" class="hidden" aria-label="Accueil" data-i18n-attr="aria-label">
+        <button id="section-guide-entry" class="hidden" type="button" tabindex="-1" data-i18n>Guide TV</button>
+        <div id="home-rows"></div>
+      </section>
       <section id="search-main" class="hidden" aria-label="Recherche" data-i18n-attr="aria-label">
         <div id="search-shell-head">
           <label for="search-query-shell" data-i18n>Recherche</label>
@@ -31,10 +33,15 @@
         <header id="channel-list-head">
           <div id="channel-list-mode" data-i18n>Accueil</div>
           <div id="channel-list-title">Chouette TV</div>
+          <button id="live-guide-entry" type="button" tabindex="-1" data-i18n>Guide TV</button>
           <div id="channel-list-sub" data-i18n>Choisissez TV, Films ou Séries</div>
           <div class="hidden" aria-hidden="true" id="channel-list-keys"></div>
         </header>
         <ul id="channel-items" aria-label="Contenus" data-i18n-attr="aria-label"></ul>
+        <div id="poster-focus-meta" class="hidden" aria-live="polite">
+          <div id="poster-focus-title"></div>
+          <div id="poster-focus-sub"></div>
+        </div>
       </section>
       <aside id="live-preview" class="hidden" aria-hidden="true">
         <div id="live-preview-frame">
@@ -65,7 +72,6 @@
       <div id="settings-title">Réglages</div>
       <div id="settings-hint">▲▼ naviguer · OK ouvrir · BACK fermer</div>
       <div id="settings-hub">
-        <p class="settings-intro" data-i18n>Choisissez une rubrique. Les réglages et profils restent sur cet appareil.</p>
         <div class="settings-hub-actions" id="settings-hub-actions">
           <button id="setting-refresh" type="button" data-i18n>Actualiser la source enregistrée</button>
         </div>
@@ -102,11 +108,10 @@
         </div>
       </div>
       <div id="settings-language" class="hidden">
-        <p class="settings-intro" data-i18n>Choisissez la langue de l’interface.</p>
         <div class="wizard-actions wizard-actions-row" id="settings-lang-actions"></div>
       </div>
       <div id="settings-profile" class="hidden">
-        <p class="settings-intro" data-i18n>Modifiez le nom et l’avatar du profil actif. Pour changer de profil, revenez à l’accueil puis appuyez sur Retour.</p>
+        <p class="settings-intro" data-i18n>Pour changer de profil, sélectionnez le logo dans le menu.</p>
         <label for="setting-profile-name" data-i18n>Nom du profil</label>
         <input readonly id="setting-profile-name" maxlength="24" type="text" data-i18n-attr="placeholder" placeholder="Nom du profil">
         <div class="settings-section" data-i18n>Avatar</div>

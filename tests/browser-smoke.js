@@ -67,7 +67,11 @@ async function main() {
 
         await page.evaluate(base => {
             const cat = {
-                live: { categories: [{ id: 'tv', name: 'TV' }], items: [{ kind: 'live', name: 'Demo Live', id: 'live-1', categoryId: 'tv', url: base + '/fixture.ts', logo: base + '/icon-117.png' }] },
+                live: { categories: [{ id: 'france', name: 'France FHD' }, { id: 'tv', name: 'TV' }], items: Array.from({ length: 12 }, (_, i) => ({
+                    kind: 'live', name: i === 0 ? 'Demo Live' : 'Channel ' + (i + 1),
+                    id: 'live-' + (i + 1), categoryId: i < 6 ? 'france' : 'tv', url: base + '/fixture-' + (i + 1) + '.ts',
+                    logo: base + '/icon-117.png'
+                })) },
                 vod: { categories: [{ id: 'films', name: 'Films' }], items: [{ kind: 'vod', name: 'Demo Film', id: 'film-1', categoryId: 'films', url: base + '/fixture.mp4', logo: base + '/icon-117.png' }] },
                 series: { categories: [{ id: 'series', name: 'Séries' }], items: [{ kind: 'series', name: 'Demo Series', id: 'series-1', seriesId: 'series-1', categoryId: 'series', logo: base + '/icon-117.png' }] }
             };
@@ -128,12 +132,98 @@ async function main() {
         assert.ok((await page.locator('#home-rows').innerText()).includes('Demo Film'));
         console.log('PASS cached live/films/series catalog restores and renders');
 
-        await page.locator('[data-rail-id="vod"]').click();
-        const filmTitle = await page.locator('#channel-list-title').innerText();
+        const profileLogo = page.locator('[data-rail-id="profile"]');
+        assert.equal(await profileLogo.locator('img').getAttribute('src'), 'icon-117.png');
+        await page.locator('[data-rail-id="home"]').focus();
         await page.keyboard.press('ArrowLeft');
+        await page.waitForFunction(() => document.activeElement.getAttribute('data-rail-id') === 'profile');
+        await page.keyboard.press('Enter');
+        await page.locator('.feature-profiles .profile-picker-card.is-current').waitFor();
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => document.activeElement.getAttribute('data-rail-id') === 'profile');
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction(() => document.activeElement.getAttribute('data-rail-id') === 'home');
+        await profileLogo.locator('img').click();
+        await page.locator('.feature-profiles .profile-picker-card.is-current').waitFor();
+        await page.keyboard.press('Escape');
+        console.log('PASS profile picker opens from the brand logo by remote or click');
+
+        await page.locator('[data-rail-id="live"]').click();
+        const liveFocus = (row, item) => page.waitForFunction(
+            ([row, item]) => document.activeElement.getAttribute('data-row') === String(row) &&
+                document.activeElement.getAttribute('data-item') === String(item), [row, item]
+        );
+        await liveFocus(0, 0);
+        assert.deepEqual(await page.locator('#home-rows .home-row-title').allInnerTexts(), ['France FHD', 'TV']);
+        const oldCard = await page.locator('#home-rows .home-card[data-row="1"][data-item="0"]').elementHandle();
+        await page.keyboard.press('ArrowDown');
+        await liveFocus(1, 0);
+        assert.equal(await oldCard.evaluate(card => document.activeElement === card), true);
         await page.keyboard.press('ArrowUp');
-        await page.waitForFunction(() => document.activeElement.getAttribute('data-rail-id') === 'guide');
-        assert.equal(await page.locator('#channel-list-title').innerText(), filmTitle);
+        await liveFocus(0, 0);
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.activeElement.id === 'section-guide-entry');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => App.uiState === 'feature' &&
+            document.querySelector('#feature-panel').classList.contains('feature-guide'));
+        assert.equal(await page.locator('#section-guide-entry').isVisible(), true);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => App.uiState === 'browse');
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.activeElement.id === 'section-guide-entry');
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.activeElement.dataset.railId === 'live');
+        await page.keyboard.press('ArrowDown');
+        await liveFocus(0, 0);
+        await page.setViewportSize({ width: 960, height: 540 });
+        await page.waitForFunction(() => matchMedia('(max-width: 1150px)').matches);
+        const clippedTabs = await page.locator('#home-rail-nav').evaluate(nav => {
+            const right = nav.getBoundingClientRect().right;
+            return Array.from(nav.children).filter(el => el.offsetWidth && el.getBoundingClientRect().right - right > 1)
+                .map(el => el.dataset.railId);
+        });
+        assert.deepEqual(clippedTabs, []);
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        console.log('PASS live category rows, guide focus and compact menu');
+
+        await page.evaluate(() => {
+            App.toggleFavoriteChannel(App.catalogItems('live')[1]);
+            App.enterType('live');
+        });
+        assert.deepEqual(await page.locator('#home-rows .home-row-title').allInnerTexts(),
+            ['Favoris', 'France FHD', 'TV']);
+        assert.equal(await page.locator('#home-rows .home-card[data-row="0"][data-item="0"] .home-card-title').innerText(),
+            'Channel 2');
+        await page.evaluate(() => {
+            const film = App.catalogItems('vod')[0];
+            App.saveResumeMap({ ['vod:' + film.id]: App.buildResumePayload(film, 90, 1800, false) });
+        });
+        await page.locator('[data-rail-id="vod"]').click();
+        assert.deepEqual(await page.locator('#home-rows .home-row-title').allInnerTexts(),
+            ['Continuer à regarder', 'Films']);
+        assert.equal(await page.locator('#home-rows .home-card[data-row="0"][data-item="0"] .home-card-title').innerText(),
+            'Demo Film');
+        await page.evaluate(() => {
+            App.toggleFavoriteSeries(App.catalogItems('series')[0]);
+            const episode = { kind: 'episode', id: 'episode-1', seriesId: 'series-1',
+                seriesTitle: 'Demo Series', title: 'Episode 1',
+                url: location.origin + '/episode-1.mp4' };
+            const resume = App.loadResumeMap();
+            resume['episode:episode-1'] = App.buildResumePayload(episode, 90, 1800, false);
+            App.saveResumeMap(resume);
+            App.enterType('series');
+        });
+        assert.deepEqual(await page.locator('#home-rows .home-row-title').allInnerTexts(),
+            ['Favoris', 'Continuer à regarder', 'Séries']);
+        console.log('PASS favorites and resume rows lead their catalogue sections');
+
+
+        await page.locator('[data-rail-id="vod"]').click();
+        const filmTitle = await page.locator('#home-rows .home-row-title').first().innerText();
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForFunction(() => document.activeElement.getAttribute('data-rail-id') === 'live');
+        assert.equal(await page.locator('#home-rows .home-row-title').first().innerText(), filmTitle);
         assert.equal(await page.locator('.home-rail-btn[aria-current="page"]').getAttribute('data-rail-id'), 'vod');
         assert.equal(await page.locator('.home-rail-btn[tabindex="0"]').count(), 1);
         await page.keyboard.press('Tab');
@@ -143,32 +233,33 @@ async function main() {
         assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-rail-id')), 'vod');
         assert.equal(await page.evaluate(() => App.homeFocus.zone), 'rail');
         await page.locator('[data-rail-id="home"]').focus();
-        assert.equal(await page.evaluate(() => App.homeFocus.railIndex), 0);
+        assert.equal(await page.evaluate(() => App.homeFocus.railIndex),
+            await page.evaluate(() => App.homeRailIndexForHome()));
         await page.keyboard.press('Enter');
         assert.equal(await page.locator('#home-main').isVisible(), true);
         await page.locator('[data-rail-id="search"]').click();
         await page.keyboard.press('Enter');
-        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('ArrowUp');
         assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-rail-id')), 'search');
-        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowDown');
         assert.equal(await page.evaluate(() => document.activeElement.id), 'search-query-shell');
         await page.keyboard.press('Shift+Tab');
         assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-rail-id')), 'search');
         await page.locator('[data-rail-id="settings"]').click();
         assert.equal(await page.locator('.home-rail-btn[aria-current="page"]').getAttribute('data-rail-id'), 'settings');
-        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('ArrowUp');
         assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-rail-id')), 'settings');
-        await page.keyboard.press('ArrowRight');
         await page.keyboard.press('Escape');
+        assert.equal(await page.evaluate(() => App.uiState), 'browse');
         await page.locator('[data-rail-id="home"]').click();
         console.log('PASS native and remote rail focus agree, Tab round-trip, current section and stable pane title');
 
         await page.evaluate(() => App.showSettings());
         const activeSetting = () => page.locator('#settings .focused:visible');
         const key = name => page.keyboard.press(name);
-        await key('ArrowLeft');
+        await key('ArrowUp');
         assert.equal(await page.evaluate(() => document.activeElement.classList.contains('home-rail-btn')), true);
-        await key('Escape');
+        await key('ArrowDown');
         assert.equal(await page.evaluate(() => App.uiState), 'settings');
         assert.equal(await page.evaluate(() => document.activeElement === App.settingsFocusables[App.settingsFocus]), true);
         await key('Enter');

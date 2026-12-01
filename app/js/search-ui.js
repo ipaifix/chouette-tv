@@ -626,7 +626,7 @@ var App = App || {};
         var rows = App.searchRows || [];
 
         if (f.zone === 'query') {
-            if (dCol < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
+            if (dRow < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
                 App.blurSearchInput();
                 App.focusShellRail(App.homeFocus.railIndex);
                 return;
@@ -644,10 +644,7 @@ var App = App || {};
         }
 
         if (dCol < 0 && f.itemIndex <= 0) {
-            if (App.usesBrowseShell && App.usesBrowseShell()) {
-                App.focusShellRail(App.homeFocus.railIndex);
-                return;
-            }
+            if (App.usesBrowseShell && App.usesBrowseShell()) { return; }
             f.zone = 'query';
             App.searchShellFocus = f;
             App.updateSearchFocusUi();

@@ -215,17 +215,18 @@ test('series details prioritize a real resume episode and mount only twenty epis
     assert.equal(played[2].skipResumePrompt, true); assert.equal(a.$featurePanel.children.length, 0);
 });
 
-test('Continue watching resumes directly and exposes Options through DOWN then OK', () => {
+test('Continue watching resumes directly and DOWN moves to the next row', () => {
     const h = harness(['home-ui.js']), a = h.App; let played = 0, options = 0, startAt;
     const entry = { kind: 'vod', id: '1', pos: 75 }, item = { kind: 'vod', id: '1', url: 'movie' };
     Object.assign(a, { homeFocus: { zone: 'content', rowIndex: 0, itemIndex: 0 },
-        homeRows: [{ items: [{ kind: 'continue', entry }] }], itemFromResumeEntry: () => item,
+        homeRows: [{ items: [{ kind: 'continue', entry }] }, { items: [{ kind: 'continue', entry }] }], itemFromResumeEntry: () => item,
         shouldOfferResume: () => true, updateHomeFocusUi() {},
         playItem(target, kind, opts) { played++; startAt = opts.startAt; assert.equal(opts.skipResumePrompt, true); },
         showItemActions(target, opts) { options++; assert.equal(opts.entry, entry); } });
     a.activateHomeCard(); assert.equal(played, 1); assert.equal(startAt, 75);
-    a.moveHomeFocus(1, 0); a.activateHomeCard(); assert.equal(options, 1);
-    a.moveHomeFocus(-1, 0); a.activateHomeCard(); assert.equal(played, 2);
+    a.moveHomeFocus(1, 0); assert.equal(a.homeFocus.rowIndex, 1);
+    assert.equal(options, 0);
+    a.activateHomeCard(); assert.equal(played, 2);
 });
 
 test('an open guide is repainted after import without changing its channel page or timeline', () => {

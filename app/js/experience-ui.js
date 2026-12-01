@@ -107,7 +107,9 @@ var App = App || {};
         focus = 0;
         guide = null;
         App.uiState = 'feature';
-        App.setExclusiveOverlays({ feature: true });
+        App.setExclusiveOverlays(type === 'guide' && returnState === 'browse' &&
+            App.usesBrowseShell && App.usesBrowseShell()
+            ? { feature: true, list: true } : { feature: true });
         App.$featurePanel.className = 'feature-panel feature-' + type;
         App.$featurePanel.textContent = '';
         App.$featurePanel.scrollTop = 0;
@@ -176,8 +178,8 @@ var App = App || {};
             focusAt(focus + 1);
         } else if (key === App.KEY.UP || key === App.KEY.LEFT ||
             key === App.KEY.DOWN || key === App.KEY.RIGHT) {
-            if (key === App.KEY.DOWN && guide && focus === controls.length - 1 && guide.start + 8 < guide.count) {
-                guide.start += 8; App.showLiveGuide(guide);
+            if (key === App.KEY.DOWN && guide && focus === controls.length - 1 && guide.start + guide.pageSize < guide.count) {
+                guide.start += guide.pageSize; App.showLiveGuide(guide);
             } else { moveFocusSpatial(key); }
         } else if (key === App.KEY.ENTER && current) {
             if (current.tagName === 'INPUT') { focusAt(focus + 1); }
@@ -222,7 +224,6 @@ var App = App || {};
         opts = opts || {};
         var boot = !!opts.boot;
         var host = surface(I18n.t('Qui regarde ?'), boot ? 'profiles-boot' : 'profiles');
-        node('p', I18n.t('Sélectionnez un profil pour continuer.'), 'feature-muted', host);
         var people = node('div', null, 'profile-picker-grid', host);
         var viewer = App.currentViewer();
         var currentIndex = 0;
@@ -505,11 +506,16 @@ var App = App || {};
         button(I18n.t('+ 2 h →'), function () { state.offset = Math.min(12, state.offset + 2); App.showLiveGuide(state); }, toolbar);
         var channels = App.guideChannels(state.favorites, state.now);
         state.count = channels.length;
-        var from = Date.now() + state.offset * 3600000;
+        var viewportHeight = window.innerHeight || 1080;
+        var pageSize = viewportHeight <= 580 ? 2 : (viewportHeight <= 800 ? 4 : 8);
+        state.pageSize = pageSize;
+        state.start = Math.floor(Math.min(state.start, Math.max(0, channels.length - 1)) / pageSize) * pageSize;
+        var now = Date.now();
+        var from = now + state.offset * 3600000;
         var until = from + 7200000;
         node('p', I18n.t('{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes', { from: EPG.fmtTime(from), to: EPG.fmtTime(until) }), 'feature-muted', host);
         if (!channels.length) { node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host); }
-        channels.slice(state.start, state.start + 8).forEach(function (ch) {
+        channels.slice(state.start, state.start + pageSize).forEach(function (ch) {
             var row = button('', function () { App.closeFeature(false); App.playItem(ch, 'live'); }, host);
             row.classList.add('guide-row');
             row.setAttribute('data-guide-channel', '1');
@@ -519,13 +525,14 @@ var App = App || {};
             if (!programs.length) { node('span', I18n.t('Programme non renseigné'), 'guide-empty', timeline); }
             programs.forEach(function (p) {
                 var cell = node('span', EPG.fmtTime(p.start) + ' ' + p.title, 'guide-program', timeline);
+                if (p.start <= now && p.stop > now) { cell.classList.add('is-current'); }
                 cell.style.left = (Math.max(0, p.start - from) / 7200000 * 100) + '%';
                 cell.style.width = ((Math.min(until, p.stop) - Math.max(from, p.start)) / 7200000 * 100) + '%';
                 cell.title = p.title;
             });
         });
-        if (state.start > 0) { button(I18n.t('↑ Chaînes précédentes'), function () { state.start = Math.max(0, state.start - 8); App.showLiveGuide(state); }); }
-        if (state.start + 8 < channels.length) { button(I18n.t('↓ Chaînes suivantes'), function () { state.start += 8; App.showLiveGuide(state); }); }
+        if (state.start > 0) { button(I18n.t('↑ Chaînes précédentes'), function () { state.start = Math.max(0, state.start - pageSize); App.showLiveGuide(state); }); }
+        if (state.start + pageSize < channels.length) { button(I18n.t('↓ Chaînes suivantes'), function () { state.start += pageSize; App.showLiveGuide(state); }); }
         focusAt(channels.length ? 7 : 1);
     };
     App.refreshVisibleGuide = function () {

@@ -78,6 +78,32 @@ var App = App || {};
         return App.isPosterBrowse() && App.contentType === 'live';
     }
 
+    App.focusLiveGuideEntry = function () {
+        var entry = document.getElementById('live-guide-entry');
+        if (!entry || !App.isLivePosterBrowse()) { return; }
+        App.liveGuideEntryFocused = true;
+        entry.classList.add('focused');
+        entry.focus();
+    };
+    App.bindLiveGuideEntry = function () {
+        var liveGuideEntry = document.getElementById('live-guide-entry');
+        if (!liveGuideEntry || liveGuideEntry.getAttribute('data-bound') === '1') { return; }
+        liveGuideEntry.setAttribute('data-bound', '1');
+        liveGuideEntry.addEventListener('focus', function () {
+            if (App.isLivePosterBrowse()) {
+                App.liveGuideEntryFocused = true;
+                liveGuideEntry.classList.add('focused');
+            }
+        });
+        liveGuideEntry.addEventListener('blur', function () {
+            App.liveGuideEntryFocused = false;
+            liveGuideEntry.classList.remove('focused');
+        });
+        liveGuideEntry.addEventListener('click', function () {
+            if (App.isLivePosterBrowse()) { App.showLiveGuide(); }
+        });
+    };
+
     /* Flat list of cards for the poster grid (skips M3U group headers). */
     App.rebuildPosterSource = function () {
         if (!App._posterSourceDirty && App.posterSource && App.posterSource.length >= 0 &&
@@ -484,6 +510,10 @@ var App = App || {};
             ? App.displayCatalogTitle(item.name)
             : ((item && item.name) || '');
 
+        if (isLive && title.textContent) {
+            placeholder.textContent = title.textContent;
+            li.setAttribute('aria-label', title.textContent);
+        }
         li.appendChild(art);
         li.appendChild(title);
 
@@ -547,16 +577,22 @@ var App = App || {};
     }
 
     /* How many full poster rows fit in #channel-items at 1080p. */
+    App.posterCols = function () {
+        return App.isLivePosterBrowse() ? 5 : (App.POSTER_COLS || 7);
+    };
+
     App.estimatePosterRowHeight = function () {
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var w = App.$items && App.$items.clientWidth ? App.$items.clientWidth : 1824;
         var cellW = w / cols;
-        var artRatio = App.isLivePosterBrowse() ? 1 : 1.5;
+        var artRatio = 1.5;
         /* art + title (~22) + optional meta (~18) + padding */
         return Math.ceil(cellW * artRatio + (App.isLivePosterBrowse() ? 48 : 34));
     }
 
     App.getPosterWindowRows = function () {
+        /* Live floating-rail: always keep a peek above + focus + peek below. */
+        if (App.isLivePosterBrowse && App.isLivePosterBrowse()) { return 3; }
         var fallback = App.POSTER_WINDOW_ROWS || 2;
         var h = App.$items && App.$items.clientHeight ? App.$items.clientHeight : 0;
         var rowH = App.estimatePosterRowHeight();
@@ -576,7 +612,7 @@ var App = App || {};
 
     /* Keep focused poster inside the scrollable grid viewport. */
     App.ensurePosterInView = function () {
-        if (!App.$items) { return; }
+        if (!App.$items || App.isLivePosterBrowse()) { return; }
         var focused = App.$items.querySelector('li.is-poster.focused');
         if (!focused) { return; }
         var viewH = App.$items.clientHeight;
@@ -592,28 +628,98 @@ var App = App || {};
         }
     }
 
+    App.syncPosterPeekRows = function () {
+        if (!App.$items) { return; }
+        var cols = App.posterCols();
+        var focusRow = Math.floor((App.focusedIndex || 0) / cols);
+        var cards = App.$items.querySelectorAll('li.is-poster');
+        for (var i = 0; i < cards.length; i++) {
+            var idx = parseInt(cards[i].getAttribute('data-index'), 10);
+            if (isNaN(idx)) { continue; }
+            var row = Math.floor(idx / cols);
+            cards[i].classList.remove('is-peek-row', 'is-peek-bottom');
+            if (row === focusRow) { continue; }
+            cards[i].classList.add('is-peek-row');
+            if (row > focusRow) { cards[i].classList.add('is-peek-bottom'); }
+        }
+    };
+
+    App.syncPosterFocusMeta = function () {
+        var meta = App.$posterFocusMeta;
+        var titleEl = App.$posterFocusTitle;
+        var subEl = App.$posterFocusSub;
+        if (!meta || !titleEl || !subEl) { return; }
+        if (!App.isPosterBrowse || !App.isPosterBrowse()) {
+            meta.classList.add('hidden');
+            return;
+        }
+        var entry = App.posterSource && App.posterSource[App.focusedIndex];
+        var item = entry && entry.item;
+        if (!item || (App.isShellRailFocused && App.isShellRailFocused())) {
+            meta.classList.add('hidden');
+            return;
+        }
+        var num = '';
+        if (App.contentType === 'live') {
+            num = String(App.focusedIndex + 1).padStart
+                ? String(App.focusedIndex + 1).padStart(2, '0')
+                : ((App.focusedIndex + 1) < 10 ? '0' : '') + (App.focusedIndex + 1);
+            num += ' · ';
+        }
+        var name = (typeof App.displayCatalogTitle === 'function')
+            ? App.displayCatalogTitle(item.name)
+            : (item.name || '');
+        titleEl.textContent = num + name;
+        var sub = '';
+        if (App.contentType === 'live' && typeof App.homeMetaForLive === 'function') {
+            sub = App.homeMetaForLive(item) || '';
+        } else if (typeof App.homeMetaForCatalogItem === 'function') {
+            sub = App.homeMetaForCatalogItem(item) || '';
+        }
+        if (!sub) {
+            sub = App.contentType === 'live'
+                ? I18n.t('OK pour regarder')
+                : I18n.t('OK pour lire');
+        } else if (App.contentType === 'live') {
+            sub = sub + ' · ' + I18n.t('OK pour regarder');
+        }
+        subEl.textContent = sub;
+        meta.classList.remove('hidden');
+    };
+
     App.renderPosterWindow = function (force) {
         if (!App.$items) { return; }
+        var previousSource = App.posterSource;
         App.rebuildPosterSource();
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var winRows = App.getPosterWindowRows();
         var n = App.posterSource.length;
         var focusRow = n ? Math.floor(App.focusedIndex / cols) : 0;
         var totalRows = n ? Math.ceil(n / cols) : 0;
+        var live = App.isLivePosterBrowse();
         var maxStart = Math.max(0, totalRows - winRows);
         var startRow = App.posterWindowStart || 0;
 
-        if (focusRow < startRow) { startRow = focusRow; }
-        if (focusRow >= startRow + winRows) {
-            startRow = focusRow - winRows + 1;
-        }
-        startRow = Math.max(0, Math.min(maxStart, startRow));
+        if (live) {
+            /* Keep at most one neighboring row on each side. */
+            startRow = Math.max(0, focusRow - 1);
 
-        var needRebuild = !!force || startRow !== App.posterWindowStart ||
+        } else {
+            if (focusRow < startRow) { startRow = focusRow; }
+            if (focusRow >= startRow + winRows) {
+                startRow = focusRow - winRows + 1;
+            }
+            startRow = Math.max(0, Math.min(maxStart, startRow));
+        }
+
+        var needRebuild = !!force || previousSource !== App.posterSource ||
+            startRow !== App.posterWindowStart ||
+            (live && focusRow !== App._posterFocusRowApplied) ||
             winRows !== (App._posterWinRowsApplied || 0) ||
             !App.$items.querySelector('.is-poster');
         App.posterWindowStart = startRow;
         App._posterWinRowsApplied = winRows;
+        App._posterFocusRowApplied = live ? focusRow : null;
 
         if (!needRebuild) {
             App.updatePosterFocus();
@@ -621,7 +727,14 @@ var App = App || {};
         }
 
         var frag = document.createDocumentFragment();
-        App.$items.innerHTML = '';
+        var reusable = {};
+        if (live && !force && previousSource === App.posterSource) {
+            var mounted = App.$items.querySelectorAll('li.is-poster[data-index]');
+            for (var m = 0; m < mounted.length; m++) {
+                reusable[mounted[m].getAttribute('data-index')] = mounted[m];
+            }
+        }
+        App.$items.textContent = '';
         App.$items.scrollTop = 0;
         App._posterFocusedEl = null;
         if (!n) {
@@ -631,26 +744,31 @@ var App = App || {};
                 ? I18n.t('Aucune chaîne')
                 : I18n.t('Aucun titre');
             App.$items.appendChild(empty);
+            if (App.$posterFocusMeta) { App.$posterFocusMeta.classList.add('hidden'); }
             return;
         }
 
         var startIdx = startRow * cols;
-        var endIdx = Math.min(n, startIdx + winRows * cols);
+        var endRow = live ? focusRow + 2 : startRow + winRows;
+        var endIdx = Math.min(n, endRow * cols);
         for (var i = startIdx; i < endIdx; i++) {
             var entry = App.posterSource[i];
             var item = entry && entry.item;
             if (!item) { continue; }
-            var card = App.createPosterCard(item, i);
-            if (i === App.focusedIndex &&
-                !(App.isShellRailFocused && App.isShellRailFocused())) {
-                card.classList.add('focused');
-                App._posterFocusedEl = card;
-            }
+            var card = reusable[i] || App.createPosterCard(item, i);
+            var row = Math.floor(i / cols);
+            var col = i % cols;
+            /* Focus row always maps to band 1 (middle). */
+            var band = (row - focusRow) + 1;
+            card.setAttribute('data-row', String(row));
+            card.setAttribute('data-col', String(col));
+            card.setAttribute('data-band', String(band));
+            card.classList.remove('focused');
             frag.appendChild(card);
         }
         App.$items.appendChild(frag);
         App.loadVisiblePosterImages();
-        App.ensurePosterInView();
+        App.updatePosterFocus();
     }
 
     App.updatePosterFocus = function () {
@@ -671,11 +789,13 @@ var App = App || {};
             try { next.focus(); } catch (e) {}
         }
         App._posterFocusedEl = next;
+        App.syncPosterPeekRows();
+        App.syncPosterFocusMeta();
         App.ensurePosterInView();
     }
 
     App.movePosterFocus = function (dRow, dCol) {
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var n = (App.posterSource && App.posterSource.length) || 0;
         if (!n) {
             App.rebuildPosterSource();
@@ -838,7 +958,7 @@ var App = App || {};
                 }
                 if (App.$listKeys) {
                     App.$listKeys.textContent =
-                        I18n.t('▲▼◀▶ naviguer · OK ouvrir · ◀ menu · BACK retour');
+                        I18n.t('▲▼◀▶ naviguer · OK ouvrir · BACK retour');
                 }
                 App.posterWindowStart = 0;
                 App.renderPosterWindow(true);
@@ -916,17 +1036,17 @@ var App = App || {};
                 if (App.$listKeys) {
                     if (App.listLevel === 'content' && App.contentType === 'live') {
                         App.$listKeys.textContent =
-                            I18n.t('▲▼ aperçu · OK options · ◀ menu · BACK remonter');
+                            I18n.t('▲▼ aperçu · OK options · BACK remonter');
                     } else if (App.listLevel === 'favorites') {
                         App.$listKeys.textContent = App.contentType === 'series'
-                            ? I18n.t('▲▼ naviguer · OK ouvrir la fiche · ◀ menu · BACK remonter')
-                            : I18n.t('▲▼ aperçu · OK options · ◀ menu · BACK remonter');
+                            ? I18n.t('▲▼ naviguer · OK ouvrir la fiche · BACK remonter')
+                            : I18n.t('▲▼ aperçu · OK options · BACK remonter');
                     } else if (App.listLevel === 'continue') {
                         App.$listKeys.textContent =
                             I18n.t('▲▼ naviguer · OK options · BACK remonter');
                     } else {
                         App.$listKeys.textContent =
-                            I18n.t('▲▼ naviguer · OK ouvrir · ◀ menu · BACK remonter');
+                            I18n.t('▲▼ naviguer · OK ouvrir · BACK remonter');
                     }
                 }
             }
@@ -1158,7 +1278,7 @@ var App = App || {};
             frag.appendChild(li);
         }
         App.$items.appendChild(frag);
-        App.ensureListFocusInView();
+        App.updateListFocusOnly();
     };
 
     App.ensureListFocusInView = function () {

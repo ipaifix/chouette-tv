@@ -4,7 +4,7 @@ var App = App || {};
     'use strict';
 
     App.isHomeDash = function () {
-        return App.listLevel === 'types';
+        return App.listLevel === 'types' || App.listLevel === 'categories';
     };
 
     /* Rail visible dès qu’on a Live / Films / Séries. */
@@ -141,6 +141,10 @@ var App = App || {};
     };
 
     App.buildHomeRows = function () {
+        if (App.listLevel === 'categories') {
+            App.buildSectionRows();
+            return;
+        }
         var max = App.HOME_ROW_MAX || 14;
         var rows = [];
         var i;
@@ -253,12 +257,79 @@ var App = App || {};
         App.homeRows = rows;
     };
 
+    App.buildSectionRows = function () {
+        var type = App.contentType;
+        var rows = [];
+        var i;
+        function card(item) {
+            return App.sectionCardForItem(item);
+        }
+        if (type === 'live' || type === 'series') {
+            var favorites = type === 'live'
+                ? (App.listFavoriteChannels ? App.listFavoriteChannels() : [])
+                : (App.listFavoriteSeries ? App.listFavoriteSeries() : []);
+            if (favorites.length) {
+                rows.push({ id: 'favorites', title: I18n.t('Favoris'),
+                    items: favorites.map(card) });
+            }
+        }
+        if (type === 'vod' || type === 'series') {
+            var resumes = App.listContinueEntries ? App.listContinueEntries(type) : [];
+            if (resumes.length) {
+                rows.push({ id: 'continue', title: I18n.t('Continuer à regarder'),
+                    items: resumes.map(function (entry) {
+                        return { kind: 'continue', entry: entry,
+                            title: App.continueItemLabel(entry),
+                            meta: App.homeMetaForContinue(entry),
+                            logo: App.homeLogoForContinue(entry) };
+                    }) });
+            }
+        }
+        var groups = Object.create(null);
+        var categories = App.categories || [];
+        for (i = 0; i < categories.length; i++) {
+            if (categories[i]) { groups[String(categories[i].id)] = []; }
+        }
+        var uncategorized = [];
+        var items = App.channels || [];
+        for (i = 0; i < items.length; i++) {
+            var item = items[i];
+            if (!item || (App.isGroupHeader && App.isGroupHeader(item)) ||
+                (type === 'live' && !item.url)) { continue; }
+            var key = item.categoryId != null ? String(item.categoryId) : '';
+            if (categories.length && groups[key]) { groups[key].push(item); }
+            else { uncategorized.push(item); }
+        }
+        for (i = 0; i < categories.length; i++) {
+            var category = categories[i];
+            if (!category) { continue; }
+            var contents = groups[String(category.id)] || [];
+            if (contents.length) {
+                rows.push({ id: 'category:' + String(category.id), title: category.name,
+                    items: contents });
+            }
+        }
+        if (uncategorized.length) {
+            rows.push({ id: 'other', title: categories.length
+                ? I18n.t('Sans catégorie') : App.categoryName(null),
+                items: uncategorized });
+        }
+        App.homeRows = rows;
+    };
+
+    App.sectionCardForItem = function (item) {
+        return { kind: App.contentType, item: item,
+            title: App.displayCatalogTitle(item.name || ''),
+            meta: App.homeMetaForCatalogItem(item),
+            logo: item.logo || '' };
+    };
+
     App.clampHomeFocus = function () {
         var rail = App.HOME_RAIL || [];
         var f = App.homeFocus || { zone: 'rail', railIndex: 0, rowIndex: 0, itemIndex: 0 };
         f.railIndex = Math.max(0, Math.min(Math.max(0, rail.length - 1), f.railIndex || 0));
         if (rail.length && App.shellRailAvailable && !App.shellRailAvailable(f.railIndex)) {
-            f.railIndex = App.homeRailIndexForHome();
+                f.railIndex = App.currentShellRailIndex();
         }
         if (App.isHomeDash() && App.uiState !== 'settings') {
             var rows = App.homeRows || [];
@@ -342,23 +413,8 @@ var App = App || {};
         App.showHomePane();
     };
 
-    App.updateRailBrand = function () {
-        var logo = App.$homeRailLogo || document.getElementById('home-rail-logo');
-        if (!logo) { return; }
-        var viewer = typeof App.currentViewer === 'function' ? App.currentViewer() : null;
-        var src = typeof App.viewerAvatarSrc === 'function'
-            ? App.viewerAvatarSrc(viewer && viewer.avatar) : '';
-        if (src) { logo.src = src; }
-        logo.alt = (viewer && viewer.name) || (typeof Branding !== 'undefined' && Branding.name) || '';
-        if (App.$homeRail) {
-            App.$homeRail.setAttribute('aria-label', I18n.t('Menu principal'));
-        }
-        if (App.$homeRailNav) {
-            App.$homeRailNav.setAttribute('aria-label', I18n.t('Rubriques'));
-        }
-    };
-
     App.renderRail = function () {
+        if (typeof App.bindLiveGuideEntry === 'function') { App.bindLiveGuideEntry(); }
         var host = App.$homeRailNav || App.$homeRail;
         if (!host) { return; }
         var rail = App.HOME_RAIL || [];
@@ -368,19 +424,29 @@ var App = App || {};
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'home-rail-btn';
-            if (rail[r].section === 'secondary') {
+            if (rail[r].section === 'secondary' && (r === 0 || rail[r - 1].section !== 'secondary')) {
                 btn.className += ' is-secondary-start';
             }
             btn.setAttribute('data-rail', String(r));
             btn.setAttribute('data-rail-id', rail[r].id || '');
-            btn.textContent = rail[r].label;
+            if (rail[r].action === 'profile') {
+                btn.setAttribute('aria-label', rail[r].label);
+                btn.setAttribute('aria-haspopup', 'dialog');
+                var logo = document.createElement('img');
+                logo.src = 'icon-117.png';
+                logo.alt = '';
+                logo.width = 52;
+                logo.height = 52;
+                btn.appendChild(logo);
+            } else {
+                btn.textContent = rail[r].label;
+            }
             host.appendChild(btn);
         }
         for (var visible = 0; visible < host.children.length; visible++) {
             if (App.shellRailAvailable(visible)) { host.children[visible].classList.remove('hidden'); }
             else { host.children[visible].classList.add('hidden'); }
         }
-        App.updateRailBrand();
         App.updateRailFocusUi();
     };
     App.shellRailAvailable = function (index) {
@@ -388,7 +454,6 @@ var App = App || {};
         if (!item) { return false; }
         if (!App.hasCatalogContent || !App.hasCatalogContent() || !App.catalogItems) { return true; }
         if (item.action === 'type') { return App.catalogItems(item.type).length > 0; }
-        if (item.action === 'guide') { return App.catalogItems('live').length > 0; }
         return true;
     };
 
@@ -424,6 +489,11 @@ var App = App || {};
 
     App.focusShellRail = function (preferIndex) {
         if (!App.usesBrowseShell()) { return; }
+        App.sectionGuideEntryFocused = false;
+        if (App.$sectionGuideEntry) { App.$sectionGuideEntry.classList.remove('focused'); }
+        App.liveGuideEntryFocused = false;
+        var guideEntry = document.getElementById('live-guide-entry');
+        if (guideEntry) { guideEntry.classList.remove('focused'); }
         var idx = preferIndex != null ? preferIndex : App.currentShellRailIndex();
         App.homeFocus = App.homeFocus || {};
         App.homeFocus.zone = 'rail';
@@ -443,6 +513,8 @@ var App = App || {};
 
     App.focusShellContent = function () {
         if (!App.usesBrowseShell()) { return; }
+        App.sectionGuideEntryFocused = false;
+        if (App.$sectionGuideEntry) { App.$sectionGuideEntry.classList.remove('focused'); }
         App.homeFocus = App.homeFocus || {};
         App.homeFocus.zone = 'content';
         App.homeFocus.railIndex = App.currentShellRailIndex();
@@ -545,16 +617,6 @@ var App = App || {};
             meta.className = 'home-card-meta';
             meta.textContent = item.meta;
             card.appendChild(meta);
-        }
-        if (item.kind === 'continue') {
-            var options = document.createElement('button');
-            options.className = 'continue-options';
-            options.textContent = I18n.t('Options'); options.tabIndex = -1;
-            options.addEventListener('click', function (e) {
-                if (e && e.stopPropagation) { e.stopPropagation(); }
-                App.showItemActions(App.itemFromResumeEntry(item.entry), { entry: item.entry });
-            });
-            card.appendChild(options);
         }
         return card;
     };
@@ -701,6 +763,19 @@ var App = App || {};
                 for (var off = 0; off < cards.length; off++) { unloadImage(cards[off]); }
                 continue;
             }
+            if (App.listLevel === 'categories') {
+                var left = track.scrollLeft || 0;
+                var right = left + (track.clientWidth || rowsHost.clientWidth || 1200);
+                for (var vc = 0; vc < cards.length; vc++) {
+                    var visibleCard = cards[vc];
+                    if (!visibleCard.classList || !visibleCard.classList.contains('home-card')) { continue; }
+                    if (visibleCard.offsetLeft + visibleCard.offsetWidth >= left - 230 &&
+                        visibleCard.offsetLeft <= right + 230) {
+                        App.loadHomeCardImage(visibleCard);
+                    } else { unloadImage(visibleCard); }
+                }
+                continue;
+            }
             var sample = cards[0];
             var cardW = sample && sample.offsetWidth ? sample.offsetWidth :
                 (sample && sample.classList && sample.classList.contains('is-live')
@@ -729,6 +804,7 @@ var App = App || {};
 
     App.renderHomeDash = function () {
         if (!App.$homeRows) { return; }
+        var sectionRows = App.listLevel === 'categories';
         App.releaseHomeArtwork(App.$homeRows);
         App.beginResumeSnap();
         try {
@@ -742,6 +818,14 @@ var App = App || {};
             }
             App.clampHomeFocus();
             App.showHomePane();
+            if (App.$homeMain) {
+                App.$homeMain.setAttribute('aria-label', sectionRows
+                    ? App.typeLabel(App.contentType) : I18n.t('Accueil'));
+            }
+            App.$list.classList.toggle('is-section-rows', sectionRows);
+            if (App.$sectionGuideEntry) {
+                App.$sectionGuideEntry.classList.toggle('hidden', !sectionRows || App.contentType !== 'live');
+            }
             App.renderRail();
 
             App.$homeRows.innerHTML = '';
@@ -764,8 +848,10 @@ var App = App || {};
                     var track = document.createElement('div');
                     track.className = 'home-row-track';
 
-                    for (var j = 0; j < row.items.length; j++) {
-                        track.appendChild(App.createHomeCard(row.items[j], i, j));
+                    if (!sectionRows) {
+                        for (var j = 0; j < row.items.length; j++) {
+                            track.appendChild(App.createHomeCard(row.items[j], i, j));
+                        }
                     }
 
                     section.appendChild(head);
@@ -777,6 +863,7 @@ var App = App || {};
             App._homeScrollRow = -1;
             App._homeFocusedCard = null;
             App._homeActiveRow = null;
+            if (sectionRows) { App.mountSectionRowWindows(); }
             App.updateHomeFocusUi();
             App.loadVisibleHomeImages();
         } catch (err) {
@@ -785,6 +872,53 @@ var App = App || {};
             } catch (e2) {}
         }
         App.endResumeSnap();
+    };
+
+    App.mountSectionRowWindows = function () {
+        if (App.listLevel !== 'categories' || !App.$homeRows) { return; }
+        var cardStep = (window.innerHeight || 1080) <= 800 ? 180 : 230;
+        var focus = App.homeFocus || {};
+        var active = focus.rowIndex || 0;
+        var sections = App.$homeRows.querySelectorAll('.home-row');
+        for (var i = 0; i < sections.length; i++) {
+            var track = sections[i].querySelector('.home-row-track');
+            var row = App.homeRows[i];
+            if (!track || !row) { continue; }
+            if (Math.abs(i - active) > 1) {
+                if (track.childNodes.length) {
+                    App.releaseHomeArtwork(track);
+                    track.textContent = '';
+                }
+                track.removeAttribute('data-window');
+                continue;
+            }
+            var n = row.items.length;
+            var selected = i === active ? (focus.itemIndex || 0) : 0;
+            var start = Math.max(0, selected - 3);
+            var end = Math.min(n, selected + 10);
+            var key = start + ':' + end + ':' + cardStep;
+            if (track.getAttribute('data-window') === key) { continue; }
+            App.releaseHomeArtwork(track);
+            track.textContent = '';
+            if (start) {
+                var before = document.createElement('span');
+                before.className = 'home-row-spacer';
+                before.style.width = (start * cardStep) + 'px';
+                track.appendChild(before);
+            }
+            for (var j = start; j < end; j++) {
+                var rowItem = row.id.indexOf('category:') === 0 || row.id === 'other'
+                    ? App.sectionCardForItem(row.items[j]) : row.items[j];
+                track.appendChild(App.createHomeCard(rowItem, i, j));
+            }
+            if (end < n) {
+                var after = document.createElement('span');
+                after.className = 'home-row-spacer';
+                after.style.width = ((n - end) * cardStep) + 'px';
+                track.appendChild(after);
+            }
+            track.setAttribute('data-window', key);
+        }
     };
 
     App.updateShellKeysHint = function () {
@@ -849,13 +983,14 @@ var App = App || {};
     };
 
     App.updateHomeContentFocusUi = function () {
+        if (App.listLevel === 'categories') { App.mountSectionRowWindows(); }
         var f = App.homeFocus || {};
         var prevCard = App._homeFocusedCard;
         var prevRow = App._homeActiveRow;
         var nextCard = null;
         var nextRow = null;
 
-        if (f.zone === 'content' && App.$homeRows) {
+        if (f.zone === 'content' && !App.sectionGuideEntryFocused && App.$homeRows) {
             nextRow = App.$homeRows.querySelector(
                 '.home-row[data-row="' + f.rowIndex + '"]'
             );
@@ -868,16 +1003,13 @@ var App = App || {};
 
         if (prevCard && prevCard !== nextCard) {
             prevCard.classList.remove('focused');
-            prevCard.classList.remove('is-options-focused');
         }
         if (prevRow && prevRow !== nextRow) {
             prevRow.classList.remove('is-active');
         }
         if (nextCard) {
             nextCard.classList.add('focused');
-            nextCard.classList.toggle('is-options-focused', f.cardAction === 'options');
-            var options = f.cardAction === 'options' ? nextCard.querySelector('.continue-options') : null;
-            try { (options || nextCard).focus(); } catch (e) {}
+            try { nextCard.focus(); } catch (e) {}
         }
         if (nextRow) { nextRow.classList.add('is-active'); }
 
@@ -892,6 +1024,14 @@ var App = App || {};
         App.updateRailFocusUi();
         App.updateHomeContentFocusUi();
         App.updateShellKeysHint();
+    };
+
+    App.focusSectionGuideEntry = function () {
+        if (!App.$sectionGuideEntry) { return; }
+        App.sectionGuideEntryFocused = true;
+        App.updateHomeContentFocusUi();
+        App.$sectionGuideEntry.classList.add('focused');
+        App.$sectionGuideEntry.focus();
     };
 
     App.moveShellRailFocus = function (dRow) {
@@ -928,25 +1068,19 @@ var App = App || {};
         var rows = App.homeRows || [];
 
         if (f.zone === 'rail') {
-            if (dCol > 0) {
-                App.focusShellContent();
-                return;
-            }
-            if (dRow) {
-                App.moveShellRailFocus(dRow);
-            }
+            if (dCol) { App.moveShellRailFocus(dCol); }
+            else if (dRow > 0) { App.focusShellContent(); }
             return;
         }
 
         /* content (accueil rangées) */
-        var currentCard = rows[f.rowIndex] && rows[f.rowIndex].items[f.itemIndex];
-        if (currentCard && currentCard.kind === 'continue' &&
-            ((dRow > 0 && f.cardAction !== 'options') || (dRow < 0 && f.cardAction === 'options'))) {
-            f.cardAction = dRow > 0 ? 'options' : '';
-            App.homeFocus = f; App.updateHomeFocusUi(); return;
-        }
-        if (dCol < 0 && f.itemIndex <= 0) {
-            App.focusShellRail(App.homeRailIndexForHome());
+        if (dRow < 0 && f.rowIndex === 0) {
+            if (App.listLevel === 'categories' && App.contentType === 'live' &&
+                App.$sectionGuideEntry && !App.$sectionGuideEntry.classList.contains('hidden')) {
+                App.focusSectionGuideEntry();
+            } else {
+                App.focusShellRail(App.currentShellRailIndex());
+            }
             return;
         }
         if (dCol) {
@@ -955,7 +1089,6 @@ var App = App || {};
             var nextItem = f.itemIndex + dCol;
             if (nextItem < 0 || nextItem >= n) { return; }
             f.itemIndex = nextItem;
-            f.cardAction = '';
             App.homeFocus = f;
             if (typeof App.scheduleUi === 'function') {
                 App.scheduleUi(function () { App.updateHomeFocusUi(); });
@@ -969,7 +1102,6 @@ var App = App || {};
             if (nextRow < 0 || nextRow >= rows.length) { return; }
             var prevItem = f.itemIndex;
             f.rowIndex = nextRow;
-            f.cardAction = '';
             var nn = rows[f.rowIndex].items.length;
             f.itemIndex = Math.max(0, Math.min(nn - 1, prevItem));
             App.homeFocus = f;
@@ -985,6 +1117,11 @@ var App = App || {};
         var rail = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
         if (!rail) { return; }
         if (!App.shellRailAvailable(App.homeFocus.railIndex)) { return; }
+
+        if (rail.action === 'profile') {
+            App.showProfilePicker({ boot: false });
+            return;
+        }
 
         if (App.uiState === 'settings' && rail.action === 'settings') {
             App.focusShellContent();
@@ -1009,12 +1146,6 @@ var App = App || {};
             }
             App.uiState = 'browse';
             App.setExclusiveOverlays({ list: true, dim: true });
-        }
-
-        if (rail.action === 'guide') {
-            App.restoreAuxReturnMenu(true);
-            App.showLiveGuide();
-            return;
         }
 
         if (rail.action === 'home') {
@@ -1058,10 +1189,14 @@ var App = App || {};
         var row = App.homeRows[f.rowIndex];
         if (!row || !row.items || !row.items[f.itemIndex]) { return; }
         var card = row.items[f.itemIndex];
+        if (App.listLevel === 'categories' &&
+            (row.id.indexOf('category:') === 0 || row.id === 'other')) {
+            card = App.sectionCardForItem(card);
+        }
 
         if (card.kind === 'continue') {
             var resumeItem = App.itemFromResumeEntry(card.entry);
-            if (f.cardAction === 'options' || !resumeItem || !resumeItem.url) {
+            if (!resumeItem || !resumeItem.url) {
                 App.showItemActions(resumeItem, { entry: card.entry });
             } else {
                 App.playItem(resumeItem, resumeItem.kind, { skipResumePrompt: true,
@@ -1132,19 +1267,19 @@ var App = App || {};
                     e.preventDefault();
                 }
                 break;
-            case App.KEY.UP:
+            case App.KEY.LEFT:
                 App.moveShellRailFocus(-1);
                 e.preventDefault();
                 break;
-            case App.KEY.DOWN:
+            case App.KEY.RIGHT:
                 App.moveShellRailFocus(1);
                 e.preventDefault();
                 break;
-            case App.KEY.RIGHT:
+            case App.KEY.DOWN:
                 App.focusShellContent();
                 e.preventDefault();
                 break;
-            case App.KEY.LEFT:
+            case App.KEY.UP:
                 e.preventDefault();
                 break;
             case App.KEY.ENTER:
@@ -1154,7 +1289,9 @@ var App = App || {};
             case App.KEY.RETURN:
             case App.KEY.ESC:
                 if (App.uiState === 'settings') {
-                    App.focusShellContent();
+                    App.settingsGoBack();
+                } else if (App.uiState === 'search') {
+                    App.hideSearch();
                 } else if (App.listLevel === 'types') {
                     if (typeof App.showProfilePicker === 'function') {
                         App.showProfilePicker({ boot: false });
@@ -1174,6 +1311,25 @@ var App = App || {};
     App.onHomeKeys = function (e) {
         if (App.homeFocus && App.homeFocus.zone === 'rail') {
             App.onShellRailKeys(e);
+            return;
+        }
+        if (e.keyCode === 9 && e.shiftKey) {
+            App.focusShellRail(App.currentShellRailIndex());
+            e.preventDefault();
+            return;
+        }
+        if (App.sectionGuideEntryFocused) {
+            if (e.keyCode === App.KEY.UP || e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
+                App.focusShellRail(App.currentShellRailIndex());
+            } else if (e.keyCode === App.KEY.DOWN) {
+                App.sectionGuideEntryFocused = false;
+                App.$sectionGuideEntry.classList.remove('focused');
+                App.updateHomeFocusUi();
+            } else if (e.keyCode === App.KEY.ENTER) {
+                App.sectionGuideEntryFocused = false;
+                App.showLiveGuide();
+            }
+            e.preventDefault();
             return;
         }
         switch (e.keyCode) {
@@ -1199,7 +1355,9 @@ var App = App || {};
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (typeof App.showProfilePicker === 'function') {
+                if (App.listLevel === 'categories') {
+                    App.onListBack();
+                } else if (typeof App.showProfilePicker === 'function') {
                     App.showProfilePicker({ boot: false });
                 } else {
                     App.showExit();
@@ -1223,6 +1381,23 @@ var App = App || {};
         var host = App.$homeRailNav || App.$homeRail;
         if (!host || host.getAttribute('data-bound') === '1') { return; }
         host.setAttribute('data-bound', '1');
+        if (App.$sectionGuideEntry) {
+            App.$sectionGuideEntry.addEventListener('focus', function () {
+                if (App.listLevel === 'categories' && App.contentType === 'live') {
+                    App.sectionGuideEntryFocused = true;
+                    App.$sectionGuideEntry.classList.add('focused');
+                }
+            });
+            App.$sectionGuideEntry.addEventListener('blur', function () {
+                App.sectionGuideEntryFocused = false;
+                App.$sectionGuideEntry.classList.remove('focused');
+            });
+            App.$sectionGuideEntry.addEventListener('click', function () {
+                if (App.listLevel === 'categories' && App.contentType === 'live') {
+                    App.showLiveGuide();
+                }
+            });
+        }
         host.addEventListener('focusin', function (e) {
             var target = e.target;
             if (!target || !target.classList ||

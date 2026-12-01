@@ -938,6 +938,8 @@ var I18n = (function () {
         en: {
             "Accueil": "Home",
             "En direct": "Live TV",
+            "OK pour regarder": "OK to watch",
+            "OK pour lire": "OK to play",
             "Guide TV": "TV guide",
             "Films": "Movies",
             "Séries": "Series",
@@ -975,13 +977,13 @@ var I18n = (function () {
             "Tous les films": "All movies",
             "Toutes les séries": "All series",
             "Toutes les chaînes": "All channels",
+            "Sans catégorie": "Uncategorized",
             "Quitter": "Exit",
             "Quitter {app} ?": "Exit {app}?",
             "Oui": "Yes",
             "Non": "No",
             "oui": "yes",
             "non": "no",
-            "Options": "Options",
             "Menu principal": "Main menu",
             "Rubriques": "Sections",
             "Inconnu": "Unknown",
@@ -1008,12 +1010,10 @@ var I18n = (function () {
             "Aucune source enregistrée": "No saved source",
             "▲▼ naviguer · OK ouvrir · BACK fermer": "▲▼ navigate · OK open · BACK close",
             "◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour": "◀▶ avatar · ↓ button · ↑ avatars · OK select · BACK back",
-            "Choisissez une rubrique. Les réglages et profils restent sur cet appareil.": "Choose a section. Settings and profiles stay on this device.",
             "Modifiez votre source IPTV, puis enregistrez pour recharger le catalogue.": "Edit your IPTV source, then save to reload the catalog.",
             "Source IPTV": "IPTV source",
             "Langue": "Language",
             "Profils": "Profiles",
-            "Sélectionnez un profil pour continuer.": "Select a profile to continue.",
             "Stéréo": "Stereo",
             "Aspect": "Aspect",
             "Aspect · {mode}": "Aspect · {mode}",
@@ -1064,12 +1064,12 @@ var I18n = (function () {
             "OK pour lire · plein écran": "OK to play · full screen",
             "OK pour regarder ou gérer le favori": "OK to watch or manage the favorite",
             "OK pour ouvrir la série": "OK to open the series",
-            "▲▼◀▶ naviguer · OK ouvrir · ◀ menu · BACK retour": "▲▼◀▶ navigate · OK open · ◀ menu · BACK back",
+            "▲▼◀▶ naviguer · OK ouvrir · BACK retour": "▲▼◀▶ navigate · OK open · BACK back",
             "▲▼ naviguer · OK ouvrir · BACK quitter": "▲▼ navigate · OK open · BACK exit",
-            "▲▼ aperçu · OK options · ◀ menu · BACK remonter": "▲▼ preview · OK options · ◀ menu · BACK up",
-            "▲▼ naviguer · OK ouvrir la fiche · ◀ menu · BACK remonter": "▲▼ navigate · OK open details · ◀ menu · BACK up",
+            "▲▼ aperçu · OK options · BACK remonter": "▲▼ preview · OK options · BACK up",
+            "▲▼ naviguer · OK ouvrir la fiche · BACK remonter": "▲▼ navigate · OK open details · BACK up",
             "▲▼ naviguer · OK options · BACK remonter": "▲▼ navigate · OK options · BACK up",
-            "▲▼ naviguer · OK ouvrir · ◀ menu · BACK remonter": "▲▼ navigate · OK open · ◀ menu · BACK up",
+            "▲▼ naviguer · OK ouvrir · BACK remonter": "▲▼ navigate · OK open · BACK up",
             "Guide TV chargé ({n} chaînes)": "TV guide loaded ({n} channels)",
             "Catalogue partiel — rubriques indisponibles conservées": "Partial catalog — unavailable sections kept",
             "Catalogue à jour": "Catalog up to date",
@@ -1207,7 +1207,7 @@ var I18n = (function () {
             "Profil enregistré": "Profile saved",
             "Choisissez un nom pour ce profil": "Choose a name for this profile",
             "Choisissez un avatar pour ce profil.": "Choose an avatar for this profile.",
-            "Modifiez le nom et l’avatar du profil actif. Pour changer de profil, revenez à l’accueil puis appuyez sur Retour.": "Edit the active profile’s name and avatar. To switch profiles, go back to Home then press Back.",
+            "Pour changer de profil, sélectionnez le logo dans le menu.": "Select the logo in the menu to switch profiles.",
             "8 profils maximum": "8 profiles maximum",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "This item is no longer available, but it can be removed from the list.",
             "Chargement des informations…": "Loading information…",
@@ -1280,6 +1280,8 @@ var I18n = (function () {
         nl: {
             "Accueil": "Start",
             "En direct": "Live tv",
+            "OK pour regarder": "OK om te kijken",
+            "OK pour lire": "OK om af te spelen",
             "Guide TV": "Tv-gids",
             "Films": "Films",
             "Séries": "Series",
@@ -1317,13 +1319,13 @@ var I18n = (function () {
             "Tous les films": "Alle films",
             "Toutes les séries": "Alle series",
             "Toutes les chaînes": "Alle zenders",
+            "Sans catégorie": "Zonder categorie",
             "Quitter": "Afsluiten",
             "Quitter {app} ?": "{app} afsluiten?",
             "Oui": "Ja",
             "Non": "Nee",
             "oui": "ja",
             "non": "nee",
-            "Options": "Opties",
             "Menu principal": "Hoofdmenu",
             "Rubriques": "Rubrieken",
             "Inconnu": "Onbekend",
@@ -1350,12 +1352,10 @@ var I18n = (function () {
             "Aucune source enregistrée": "Geen bron opgeslagen",
             "▲▼ naviguer · OK ouvrir · BACK fermer": "▲▼ navigeren · OK openen · BACK sluiten",
             "◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour": "◀▶ avatar · ↓ knop · ↑ avatars · OK kiezen · BACK terug",
-            "Choisissez une rubrique. Les réglages et profils restent sur cet appareil.": "Kies een rubriek. Instellingen en profielen blijven op dit apparaat.",
             "Modifiez votre source IPTV, puis enregistrez pour recharger le catalogue.": "Pas je IPTV-bron aan en sla op om de catalogus te herladen.",
             "Source IPTV": "IPTV-bron",
             "Langue": "Taal",
             "Profils": "Profielen",
-            "Sélectionnez un profil pour continuer.": "Selecteer een profiel om verder te gaan.",
             "Stéréo": "Stereo",
             "Aspect": "Beeldverhouding",
             "Aspect · {mode}": "Beeldverhouding · {mode}",
@@ -1406,12 +1406,12 @@ var I18n = (function () {
             "OK pour lire · plein écran": "OK om af te spelen · volledig scherm",
             "OK pour regarder ou gérer le favori": "OK om te kijken of de favoriet te beheren",
             "OK pour ouvrir la série": "OK om de serie te openen",
-            "▲▼◀▶ naviguer · OK ouvrir · ◀ menu · BACK retour": "▲▼◀▶ navigeren · OK openen · ◀ menu · BACK terug",
+            "▲▼◀▶ naviguer · OK ouvrir · BACK retour": "▲▼◀▶ navigeren · OK openen · BACK terug",
             "▲▼ naviguer · OK ouvrir · BACK quitter": "▲▼ navigeren · OK openen · BACK afsluiten",
-            "▲▼ aperçu · OK options · ◀ menu · BACK remonter": "▲▼ voorbeeld · OK opties · ◀ menu · BACK omhoog",
-            "▲▼ naviguer · OK ouvrir la fiche · ◀ menu · BACK remonter": "▲▼ navigeren · OK details openen · ◀ menu · BACK omhoog",
+            "▲▼ aperçu · OK options · BACK remonter": "▲▼ voorbeeld · OK opties · BACK omhoog",
+            "▲▼ naviguer · OK ouvrir la fiche · BACK remonter": "▲▼ navigeren · OK details openen · BACK omhoog",
             "▲▼ naviguer · OK options · BACK remonter": "▲▼ navigeren · OK opties · BACK omhoog",
-            "▲▼ naviguer · OK ouvrir · ◀ menu · BACK remonter": "▲▼ navigeren · OK openen · ◀ menu · BACK omhoog",
+            "▲▼ naviguer · OK ouvrir · BACK remonter": "▲▼ navigeren · OK openen · BACK omhoog",
             "Guide TV chargé ({n} chaînes)": "Tv-gids geladen ({n} zenders)",
             "Catalogue partiel — rubriques indisponibles conservées": "Gedeeltelijke catalogus — niet-beschikbare rubrieken behouden",
             "Catalogue à jour": "Catalogus is bijgewerkt",
@@ -1549,7 +1549,7 @@ var I18n = (function () {
             "Profil enregistré": "Profiel opgeslagen",
             "Choisissez un nom pour ce profil": "Kies een naam voor dit profiel",
             "Choisissez un avatar pour ce profil.": "Kies een avatar voor dit profiel.",
-            "Modifiez le nom et l’avatar du profil actif. Pour changer de profil, revenez à l’accueil puis appuyez sur Retour.": "Pas de naam en avatar van het actieve profiel aan. Om van profiel te wisselen, ga terug naar Home en druk op Terug.",
+            "Pour changer de profil, sélectionnez le logo dans le menu.": "Selecteer het logo in het menu om van profiel te wisselen.",
             "8 profils maximum": "Maximaal 8 profielen",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "Dit item is niet meer beschikbaar, maar kan uit de lijst worden verwijderd.",
             "Chargement des informations…": "Informatie laden…",
@@ -3719,13 +3719,13 @@ var App = App || {};
     App.HOME_ROW_MAX = 14;
     App.buildHomeRail = function () {
         App.HOME_RAIL = [
+            { id: 'profile', label: I18n.t('Qui regarde ?'), action: 'profile' },
             { id: 'home', label: I18n.t('Accueil'), action: 'home' },
             { id: 'live', label: I18n.t('En direct'), action: 'type', type: 'live' },
-            { id: 'guide', label: I18n.t('Guide TV'), action: 'guide' },
             { id: 'vod', label: I18n.t('Films'), action: 'type', type: 'vod' },
             { id: 'series', label: I18n.t('Séries'), action: 'type', type: 'series' },
-            { id: 'search', label: I18n.t('Recherche'), action: 'search' },
-            { id: 'settings', label: I18n.t('Réglages'), action: 'settings' }
+            { id: 'search', label: I18n.t('Recherche'), action: 'search', section: 'secondary' },
+            { id: 'settings', label: I18n.t('Réglages'), action: 'settings', section: 'secondary' }
         ];
         return App.HOME_RAIL;
     };
@@ -3772,15 +3772,18 @@ var App = App || {};
         '$listLogo': 'channel-list-logo',
         '$homeRail': 'home-rail',
         '$homeRailBrand': 'home-rail-brand',
-        '$homeRailLogo': 'home-rail-logo',
         '$homeRailNav': 'home-rail-nav',
         '$browsePane': 'browse-pane',
         '$homeMain': 'home-main',
+        '$sectionGuideEntry': 'section-guide-entry',
         '$homeRows': 'home-rows',
         '$homeDash': 'home-main',
         '$homeRefreshOverlay': 'home-refresh-overlay',
         '$listTitle': 'channel-list-title',
         '$listSub': 'channel-list-sub',
+        '$posterFocusMeta': 'poster-focus-meta',
+        '$posterFocusTitle': 'poster-focus-title',
+        '$posterFocusSub': 'poster-focus-sub',
         '$listMode': 'channel-list-mode',
         '$listKeys': 'channel-list-keys',
         '$items': 'channel-items',
@@ -5067,6 +5070,32 @@ var App = App || {};
         return App.isPosterBrowse() && App.contentType === 'live';
     }
 
+    App.focusLiveGuideEntry = function () {
+        var entry = document.getElementById('live-guide-entry');
+        if (!entry || !App.isLivePosterBrowse()) { return; }
+        App.liveGuideEntryFocused = true;
+        entry.classList.add('focused');
+        entry.focus();
+    };
+    App.bindLiveGuideEntry = function () {
+        var liveGuideEntry = document.getElementById('live-guide-entry');
+        if (!liveGuideEntry || liveGuideEntry.getAttribute('data-bound') === '1') { return; }
+        liveGuideEntry.setAttribute('data-bound', '1');
+        liveGuideEntry.addEventListener('focus', function () {
+            if (App.isLivePosterBrowse()) {
+                App.liveGuideEntryFocused = true;
+                liveGuideEntry.classList.add('focused');
+            }
+        });
+        liveGuideEntry.addEventListener('blur', function () {
+            App.liveGuideEntryFocused = false;
+            liveGuideEntry.classList.remove('focused');
+        });
+        liveGuideEntry.addEventListener('click', function () {
+            if (App.isLivePosterBrowse()) { App.showLiveGuide(); }
+        });
+    };
+
     /* Flat list of cards for the poster grid (skips M3U group headers). */
     App.rebuildPosterSource = function () {
         if (!App._posterSourceDirty && App.posterSource && App.posterSource.length >= 0 &&
@@ -5473,6 +5502,10 @@ var App = App || {};
             ? App.displayCatalogTitle(item.name)
             : ((item && item.name) || '');
 
+        if (isLive && title.textContent) {
+            placeholder.textContent = title.textContent;
+            li.setAttribute('aria-label', title.textContent);
+        }
         li.appendChild(art);
         li.appendChild(title);
 
@@ -5536,16 +5569,22 @@ var App = App || {};
     }
 
     /* How many full poster rows fit in #channel-items at 1080p. */
+    App.posterCols = function () {
+        return App.isLivePosterBrowse() ? 5 : (App.POSTER_COLS || 7);
+    };
+
     App.estimatePosterRowHeight = function () {
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var w = App.$items && App.$items.clientWidth ? App.$items.clientWidth : 1824;
         var cellW = w / cols;
-        var artRatio = App.isLivePosterBrowse() ? 1 : 1.5;
+        var artRatio = 1.5;
         /* art + title (~22) + optional meta (~18) + padding */
         return Math.ceil(cellW * artRatio + (App.isLivePosterBrowse() ? 48 : 34));
     }
 
     App.getPosterWindowRows = function () {
+        /* Live floating-rail: always keep a peek above + focus + peek below. */
+        if (App.isLivePosterBrowse && App.isLivePosterBrowse()) { return 3; }
         var fallback = App.POSTER_WINDOW_ROWS || 2;
         var h = App.$items && App.$items.clientHeight ? App.$items.clientHeight : 0;
         var rowH = App.estimatePosterRowHeight();
@@ -5565,7 +5604,7 @@ var App = App || {};
 
     /* Keep focused poster inside the scrollable grid viewport. */
     App.ensurePosterInView = function () {
-        if (!App.$items) { return; }
+        if (!App.$items || App.isLivePosterBrowse()) { return; }
         var focused = App.$items.querySelector('li.is-poster.focused');
         if (!focused) { return; }
         var viewH = App.$items.clientHeight;
@@ -5581,28 +5620,98 @@ var App = App || {};
         }
     }
 
+    App.syncPosterPeekRows = function () {
+        if (!App.$items) { return; }
+        var cols = App.posterCols();
+        var focusRow = Math.floor((App.focusedIndex || 0) / cols);
+        var cards = App.$items.querySelectorAll('li.is-poster');
+        for (var i = 0; i < cards.length; i++) {
+            var idx = parseInt(cards[i].getAttribute('data-index'), 10);
+            if (isNaN(idx)) { continue; }
+            var row = Math.floor(idx / cols);
+            cards[i].classList.remove('is-peek-row', 'is-peek-bottom');
+            if (row === focusRow) { continue; }
+            cards[i].classList.add('is-peek-row');
+            if (row > focusRow) { cards[i].classList.add('is-peek-bottom'); }
+        }
+    };
+
+    App.syncPosterFocusMeta = function () {
+        var meta = App.$posterFocusMeta;
+        var titleEl = App.$posterFocusTitle;
+        var subEl = App.$posterFocusSub;
+        if (!meta || !titleEl || !subEl) { return; }
+        if (!App.isPosterBrowse || !App.isPosterBrowse()) {
+            meta.classList.add('hidden');
+            return;
+        }
+        var entry = App.posterSource && App.posterSource[App.focusedIndex];
+        var item = entry && entry.item;
+        if (!item || (App.isShellRailFocused && App.isShellRailFocused())) {
+            meta.classList.add('hidden');
+            return;
+        }
+        var num = '';
+        if (App.contentType === 'live') {
+            num = String(App.focusedIndex + 1).padStart
+                ? String(App.focusedIndex + 1).padStart(2, '0')
+                : ((App.focusedIndex + 1) < 10 ? '0' : '') + (App.focusedIndex + 1);
+            num += ' · ';
+        }
+        var name = (typeof App.displayCatalogTitle === 'function')
+            ? App.displayCatalogTitle(item.name)
+            : (item.name || '');
+        titleEl.textContent = num + name;
+        var sub = '';
+        if (App.contentType === 'live' && typeof App.homeMetaForLive === 'function') {
+            sub = App.homeMetaForLive(item) || '';
+        } else if (typeof App.homeMetaForCatalogItem === 'function') {
+            sub = App.homeMetaForCatalogItem(item) || '';
+        }
+        if (!sub) {
+            sub = App.contentType === 'live'
+                ? I18n.t('OK pour regarder')
+                : I18n.t('OK pour lire');
+        } else if (App.contentType === 'live') {
+            sub = sub + ' · ' + I18n.t('OK pour regarder');
+        }
+        subEl.textContent = sub;
+        meta.classList.remove('hidden');
+    };
+
     App.renderPosterWindow = function (force) {
         if (!App.$items) { return; }
+        var previousSource = App.posterSource;
         App.rebuildPosterSource();
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var winRows = App.getPosterWindowRows();
         var n = App.posterSource.length;
         var focusRow = n ? Math.floor(App.focusedIndex / cols) : 0;
         var totalRows = n ? Math.ceil(n / cols) : 0;
+        var live = App.isLivePosterBrowse();
         var maxStart = Math.max(0, totalRows - winRows);
         var startRow = App.posterWindowStart || 0;
 
-        if (focusRow < startRow) { startRow = focusRow; }
-        if (focusRow >= startRow + winRows) {
-            startRow = focusRow - winRows + 1;
-        }
-        startRow = Math.max(0, Math.min(maxStart, startRow));
+        if (live) {
+            /* Keep at most one neighboring row on each side. */
+            startRow = Math.max(0, focusRow - 1);
 
-        var needRebuild = !!force || startRow !== App.posterWindowStart ||
+        } else {
+            if (focusRow < startRow) { startRow = focusRow; }
+            if (focusRow >= startRow + winRows) {
+                startRow = focusRow - winRows + 1;
+            }
+            startRow = Math.max(0, Math.min(maxStart, startRow));
+        }
+
+        var needRebuild = !!force || previousSource !== App.posterSource ||
+            startRow !== App.posterWindowStart ||
+            (live && focusRow !== App._posterFocusRowApplied) ||
             winRows !== (App._posterWinRowsApplied || 0) ||
             !App.$items.querySelector('.is-poster');
         App.posterWindowStart = startRow;
         App._posterWinRowsApplied = winRows;
+        App._posterFocusRowApplied = live ? focusRow : null;
 
         if (!needRebuild) {
             App.updatePosterFocus();
@@ -5610,7 +5719,14 @@ var App = App || {};
         }
 
         var frag = document.createDocumentFragment();
-        App.$items.innerHTML = '';
+        var reusable = {};
+        if (live && !force && previousSource === App.posterSource) {
+            var mounted = App.$items.querySelectorAll('li.is-poster[data-index]');
+            for (var m = 0; m < mounted.length; m++) {
+                reusable[mounted[m].getAttribute('data-index')] = mounted[m];
+            }
+        }
+        App.$items.textContent = '';
         App.$items.scrollTop = 0;
         App._posterFocusedEl = null;
         if (!n) {
@@ -5620,26 +5736,31 @@ var App = App || {};
                 ? I18n.t('Aucune chaîne')
                 : I18n.t('Aucun titre');
             App.$items.appendChild(empty);
+            if (App.$posterFocusMeta) { App.$posterFocusMeta.classList.add('hidden'); }
             return;
         }
 
         var startIdx = startRow * cols;
-        var endIdx = Math.min(n, startIdx + winRows * cols);
+        var endRow = live ? focusRow + 2 : startRow + winRows;
+        var endIdx = Math.min(n, endRow * cols);
         for (var i = startIdx; i < endIdx; i++) {
             var entry = App.posterSource[i];
             var item = entry && entry.item;
             if (!item) { continue; }
-            var card = App.createPosterCard(item, i);
-            if (i === App.focusedIndex &&
-                !(App.isShellRailFocused && App.isShellRailFocused())) {
-                card.classList.add('focused');
-                App._posterFocusedEl = card;
-            }
+            var card = reusable[i] || App.createPosterCard(item, i);
+            var row = Math.floor(i / cols);
+            var col = i % cols;
+            /* Focus row always maps to band 1 (middle). */
+            var band = (row - focusRow) + 1;
+            card.setAttribute('data-row', String(row));
+            card.setAttribute('data-col', String(col));
+            card.setAttribute('data-band', String(band));
+            card.classList.remove('focused');
             frag.appendChild(card);
         }
         App.$items.appendChild(frag);
         App.loadVisiblePosterImages();
-        App.ensurePosterInView();
+        App.updatePosterFocus();
     }
 
     App.updatePosterFocus = function () {
@@ -5660,11 +5781,13 @@ var App = App || {};
             try { next.focus(); } catch (e) {}
         }
         App._posterFocusedEl = next;
+        App.syncPosterPeekRows();
+        App.syncPosterFocusMeta();
         App.ensurePosterInView();
     }
 
     App.movePosterFocus = function (dRow, dCol) {
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var n = (App.posterSource && App.posterSource.length) || 0;
         if (!n) {
             App.rebuildPosterSource();
@@ -5827,7 +5950,7 @@ var App = App || {};
                 }
                 if (App.$listKeys) {
                     App.$listKeys.textContent =
-                        I18n.t('▲▼◀▶ naviguer · OK ouvrir · ◀ menu · BACK retour');
+                        I18n.t('▲▼◀▶ naviguer · OK ouvrir · BACK retour');
                 }
                 App.posterWindowStart = 0;
                 App.renderPosterWindow(true);
@@ -5905,17 +6028,17 @@ var App = App || {};
                 if (App.$listKeys) {
                     if (App.listLevel === 'content' && App.contentType === 'live') {
                         App.$listKeys.textContent =
-                            I18n.t('▲▼ aperçu · OK options · ◀ menu · BACK remonter');
+                            I18n.t('▲▼ aperçu · OK options · BACK remonter');
                     } else if (App.listLevel === 'favorites') {
                         App.$listKeys.textContent = App.contentType === 'series'
-                            ? I18n.t('▲▼ naviguer · OK ouvrir la fiche · ◀ menu · BACK remonter')
-                            : I18n.t('▲▼ aperçu · OK options · ◀ menu · BACK remonter');
+                            ? I18n.t('▲▼ naviguer · OK ouvrir la fiche · BACK remonter')
+                            : I18n.t('▲▼ aperçu · OK options · BACK remonter');
                     } else if (App.listLevel === 'continue') {
                         App.$listKeys.textContent =
                             I18n.t('▲▼ naviguer · OK options · BACK remonter');
                     } else {
                         App.$listKeys.textContent =
-                            I18n.t('▲▼ naviguer · OK ouvrir · ◀ menu · BACK remonter');
+                            I18n.t('▲▼ naviguer · OK ouvrir · BACK remonter');
                     }
                 }
             }
@@ -6147,7 +6270,7 @@ var App = App || {};
             frag.appendChild(li);
         }
         App.$items.appendChild(frag);
-        App.ensureListFocusInView();
+        App.updateListFocusOnly();
     };
 
     App.ensureListFocusInView = function () {
@@ -6322,7 +6445,7 @@ var App = App || {};
     'use strict';
 
     App.isHomeDash = function () {
-        return App.listLevel === 'types';
+        return App.listLevel === 'types' || App.listLevel === 'categories';
     };
 
     /* Rail visible dès qu’on a Live / Films / Séries. */
@@ -6459,6 +6582,10 @@ var App = App || {};
     };
 
     App.buildHomeRows = function () {
+        if (App.listLevel === 'categories') {
+            App.buildSectionRows();
+            return;
+        }
         var max = App.HOME_ROW_MAX || 14;
         var rows = [];
         var i;
@@ -6571,12 +6698,79 @@ var App = App || {};
         App.homeRows = rows;
     };
 
+    App.buildSectionRows = function () {
+        var type = App.contentType;
+        var rows = [];
+        var i;
+        function card(item) {
+            return App.sectionCardForItem(item);
+        }
+        if (type === 'live' || type === 'series') {
+            var favorites = type === 'live'
+                ? (App.listFavoriteChannels ? App.listFavoriteChannels() : [])
+                : (App.listFavoriteSeries ? App.listFavoriteSeries() : []);
+            if (favorites.length) {
+                rows.push({ id: 'favorites', title: I18n.t('Favoris'),
+                    items: favorites.map(card) });
+            }
+        }
+        if (type === 'vod' || type === 'series') {
+            var resumes = App.listContinueEntries ? App.listContinueEntries(type) : [];
+            if (resumes.length) {
+                rows.push({ id: 'continue', title: I18n.t('Continuer à regarder'),
+                    items: resumes.map(function (entry) {
+                        return { kind: 'continue', entry: entry,
+                            title: App.continueItemLabel(entry),
+                            meta: App.homeMetaForContinue(entry),
+                            logo: App.homeLogoForContinue(entry) };
+                    }) });
+            }
+        }
+        var groups = Object.create(null);
+        var categories = App.categories || [];
+        for (i = 0; i < categories.length; i++) {
+            if (categories[i]) { groups[String(categories[i].id)] = []; }
+        }
+        var uncategorized = [];
+        var items = App.channels || [];
+        for (i = 0; i < items.length; i++) {
+            var item = items[i];
+            if (!item || (App.isGroupHeader && App.isGroupHeader(item)) ||
+                (type === 'live' && !item.url)) { continue; }
+            var key = item.categoryId != null ? String(item.categoryId) : '';
+            if (categories.length && groups[key]) { groups[key].push(item); }
+            else { uncategorized.push(item); }
+        }
+        for (i = 0; i < categories.length; i++) {
+            var category = categories[i];
+            if (!category) { continue; }
+            var contents = groups[String(category.id)] || [];
+            if (contents.length) {
+                rows.push({ id: 'category:' + String(category.id), title: category.name,
+                    items: contents });
+            }
+        }
+        if (uncategorized.length) {
+            rows.push({ id: 'other', title: categories.length
+                ? I18n.t('Sans catégorie') : App.categoryName(null),
+                items: uncategorized });
+        }
+        App.homeRows = rows;
+    };
+
+    App.sectionCardForItem = function (item) {
+        return { kind: App.contentType, item: item,
+            title: App.displayCatalogTitle(item.name || ''),
+            meta: App.homeMetaForCatalogItem(item),
+            logo: item.logo || '' };
+    };
+
     App.clampHomeFocus = function () {
         var rail = App.HOME_RAIL || [];
         var f = App.homeFocus || { zone: 'rail', railIndex: 0, rowIndex: 0, itemIndex: 0 };
         f.railIndex = Math.max(0, Math.min(Math.max(0, rail.length - 1), f.railIndex || 0));
         if (rail.length && App.shellRailAvailable && !App.shellRailAvailable(f.railIndex)) {
-            f.railIndex = App.homeRailIndexForHome();
+                f.railIndex = App.currentShellRailIndex();
         }
         if (App.isHomeDash() && App.uiState !== 'settings') {
             var rows = App.homeRows || [];
@@ -6660,23 +6854,8 @@ var App = App || {};
         App.showHomePane();
     };
 
-    App.updateRailBrand = function () {
-        var logo = App.$homeRailLogo || document.getElementById('home-rail-logo');
-        if (!logo) { return; }
-        var viewer = typeof App.currentViewer === 'function' ? App.currentViewer() : null;
-        var src = typeof App.viewerAvatarSrc === 'function'
-            ? App.viewerAvatarSrc(viewer && viewer.avatar) : '';
-        if (src) { logo.src = src; }
-        logo.alt = (viewer && viewer.name) || (typeof Branding !== 'undefined' && Branding.name) || '';
-        if (App.$homeRail) {
-            App.$homeRail.setAttribute('aria-label', I18n.t('Menu principal'));
-        }
-        if (App.$homeRailNav) {
-            App.$homeRailNav.setAttribute('aria-label', I18n.t('Rubriques'));
-        }
-    };
-
     App.renderRail = function () {
+        if (typeof App.bindLiveGuideEntry === 'function') { App.bindLiveGuideEntry(); }
         var host = App.$homeRailNav || App.$homeRail;
         if (!host) { return; }
         var rail = App.HOME_RAIL || [];
@@ -6686,19 +6865,29 @@ var App = App || {};
             var btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'home-rail-btn';
-            if (rail[r].section === 'secondary') {
+            if (rail[r].section === 'secondary' && (r === 0 || rail[r - 1].section !== 'secondary')) {
                 btn.className += ' is-secondary-start';
             }
             btn.setAttribute('data-rail', String(r));
             btn.setAttribute('data-rail-id', rail[r].id || '');
-            btn.textContent = rail[r].label;
+            if (rail[r].action === 'profile') {
+                btn.setAttribute('aria-label', rail[r].label);
+                btn.setAttribute('aria-haspopup', 'dialog');
+                var logo = document.createElement('img');
+                logo.src = 'icon-117.png';
+                logo.alt = '';
+                logo.width = 52;
+                logo.height = 52;
+                btn.appendChild(logo);
+            } else {
+                btn.textContent = rail[r].label;
+            }
             host.appendChild(btn);
         }
         for (var visible = 0; visible < host.children.length; visible++) {
             if (App.shellRailAvailable(visible)) { host.children[visible].classList.remove('hidden'); }
             else { host.children[visible].classList.add('hidden'); }
         }
-        App.updateRailBrand();
         App.updateRailFocusUi();
     };
     App.shellRailAvailable = function (index) {
@@ -6706,7 +6895,6 @@ var App = App || {};
         if (!item) { return false; }
         if (!App.hasCatalogContent || !App.hasCatalogContent() || !App.catalogItems) { return true; }
         if (item.action === 'type') { return App.catalogItems(item.type).length > 0; }
-        if (item.action === 'guide') { return App.catalogItems('live').length > 0; }
         return true;
     };
 
@@ -6742,6 +6930,11 @@ var App = App || {};
 
     App.focusShellRail = function (preferIndex) {
         if (!App.usesBrowseShell()) { return; }
+        App.sectionGuideEntryFocused = false;
+        if (App.$sectionGuideEntry) { App.$sectionGuideEntry.classList.remove('focused'); }
+        App.liveGuideEntryFocused = false;
+        var guideEntry = document.getElementById('live-guide-entry');
+        if (guideEntry) { guideEntry.classList.remove('focused'); }
         var idx = preferIndex != null ? preferIndex : App.currentShellRailIndex();
         App.homeFocus = App.homeFocus || {};
         App.homeFocus.zone = 'rail';
@@ -6761,6 +6954,8 @@ var App = App || {};
 
     App.focusShellContent = function () {
         if (!App.usesBrowseShell()) { return; }
+        App.sectionGuideEntryFocused = false;
+        if (App.$sectionGuideEntry) { App.$sectionGuideEntry.classList.remove('focused'); }
         App.homeFocus = App.homeFocus || {};
         App.homeFocus.zone = 'content';
         App.homeFocus.railIndex = App.currentShellRailIndex();
@@ -6863,16 +7058,6 @@ var App = App || {};
             meta.className = 'home-card-meta';
             meta.textContent = item.meta;
             card.appendChild(meta);
-        }
-        if (item.kind === 'continue') {
-            var options = document.createElement('button');
-            options.className = 'continue-options';
-            options.textContent = I18n.t('Options'); options.tabIndex = -1;
-            options.addEventListener('click', function (e) {
-                if (e && e.stopPropagation) { e.stopPropagation(); }
-                App.showItemActions(App.itemFromResumeEntry(item.entry), { entry: item.entry });
-            });
-            card.appendChild(options);
         }
         return card;
     };
@@ -7019,6 +7204,19 @@ var App = App || {};
                 for (var off = 0; off < cards.length; off++) { unloadImage(cards[off]); }
                 continue;
             }
+            if (App.listLevel === 'categories') {
+                var left = track.scrollLeft || 0;
+                var right = left + (track.clientWidth || rowsHost.clientWidth || 1200);
+                for (var vc = 0; vc < cards.length; vc++) {
+                    var visibleCard = cards[vc];
+                    if (!visibleCard.classList || !visibleCard.classList.contains('home-card')) { continue; }
+                    if (visibleCard.offsetLeft + visibleCard.offsetWidth >= left - 230 &&
+                        visibleCard.offsetLeft <= right + 230) {
+                        App.loadHomeCardImage(visibleCard);
+                    } else { unloadImage(visibleCard); }
+                }
+                continue;
+            }
             var sample = cards[0];
             var cardW = sample && sample.offsetWidth ? sample.offsetWidth :
                 (sample && sample.classList && sample.classList.contains('is-live')
@@ -7047,6 +7245,7 @@ var App = App || {};
 
     App.renderHomeDash = function () {
         if (!App.$homeRows) { return; }
+        var sectionRows = App.listLevel === 'categories';
         App.releaseHomeArtwork(App.$homeRows);
         App.beginResumeSnap();
         try {
@@ -7060,6 +7259,14 @@ var App = App || {};
             }
             App.clampHomeFocus();
             App.showHomePane();
+            if (App.$homeMain) {
+                App.$homeMain.setAttribute('aria-label', sectionRows
+                    ? App.typeLabel(App.contentType) : I18n.t('Accueil'));
+            }
+            App.$list.classList.toggle('is-section-rows', sectionRows);
+            if (App.$sectionGuideEntry) {
+                App.$sectionGuideEntry.classList.toggle('hidden', !sectionRows || App.contentType !== 'live');
+            }
             App.renderRail();
 
             App.$homeRows.innerHTML = '';
@@ -7082,8 +7289,10 @@ var App = App || {};
                     var track = document.createElement('div');
                     track.className = 'home-row-track';
 
-                    for (var j = 0; j < row.items.length; j++) {
-                        track.appendChild(App.createHomeCard(row.items[j], i, j));
+                    if (!sectionRows) {
+                        for (var j = 0; j < row.items.length; j++) {
+                            track.appendChild(App.createHomeCard(row.items[j], i, j));
+                        }
                     }
 
                     section.appendChild(head);
@@ -7095,6 +7304,7 @@ var App = App || {};
             App._homeScrollRow = -1;
             App._homeFocusedCard = null;
             App._homeActiveRow = null;
+            if (sectionRows) { App.mountSectionRowWindows(); }
             App.updateHomeFocusUi();
             App.loadVisibleHomeImages();
         } catch (err) {
@@ -7103,6 +7313,53 @@ var App = App || {};
             } catch (e2) {}
         }
         App.endResumeSnap();
+    };
+
+    App.mountSectionRowWindows = function () {
+        if (App.listLevel !== 'categories' || !App.$homeRows) { return; }
+        var cardStep = (window.innerHeight || 1080) <= 800 ? 180 : 230;
+        var focus = App.homeFocus || {};
+        var active = focus.rowIndex || 0;
+        var sections = App.$homeRows.querySelectorAll('.home-row');
+        for (var i = 0; i < sections.length; i++) {
+            var track = sections[i].querySelector('.home-row-track');
+            var row = App.homeRows[i];
+            if (!track || !row) { continue; }
+            if (Math.abs(i - active) > 1) {
+                if (track.childNodes.length) {
+                    App.releaseHomeArtwork(track);
+                    track.textContent = '';
+                }
+                track.removeAttribute('data-window');
+                continue;
+            }
+            var n = row.items.length;
+            var selected = i === active ? (focus.itemIndex || 0) : 0;
+            var start = Math.max(0, selected - 3);
+            var end = Math.min(n, selected + 10);
+            var key = start + ':' + end + ':' + cardStep;
+            if (track.getAttribute('data-window') === key) { continue; }
+            App.releaseHomeArtwork(track);
+            track.textContent = '';
+            if (start) {
+                var before = document.createElement('span');
+                before.className = 'home-row-spacer';
+                before.style.width = (start * cardStep) + 'px';
+                track.appendChild(before);
+            }
+            for (var j = start; j < end; j++) {
+                var rowItem = row.id.indexOf('category:') === 0 || row.id === 'other'
+                    ? App.sectionCardForItem(row.items[j]) : row.items[j];
+                track.appendChild(App.createHomeCard(rowItem, i, j));
+            }
+            if (end < n) {
+                var after = document.createElement('span');
+                after.className = 'home-row-spacer';
+                after.style.width = ((n - end) * cardStep) + 'px';
+                track.appendChild(after);
+            }
+            track.setAttribute('data-window', key);
+        }
     };
 
     App.updateShellKeysHint = function () {
@@ -7167,13 +7424,14 @@ var App = App || {};
     };
 
     App.updateHomeContentFocusUi = function () {
+        if (App.listLevel === 'categories') { App.mountSectionRowWindows(); }
         var f = App.homeFocus || {};
         var prevCard = App._homeFocusedCard;
         var prevRow = App._homeActiveRow;
         var nextCard = null;
         var nextRow = null;
 
-        if (f.zone === 'content' && App.$homeRows) {
+        if (f.zone === 'content' && !App.sectionGuideEntryFocused && App.$homeRows) {
             nextRow = App.$homeRows.querySelector(
                 '.home-row[data-row="' + f.rowIndex + '"]'
             );
@@ -7186,16 +7444,13 @@ var App = App || {};
 
         if (prevCard && prevCard !== nextCard) {
             prevCard.classList.remove('focused');
-            prevCard.classList.remove('is-options-focused');
         }
         if (prevRow && prevRow !== nextRow) {
             prevRow.classList.remove('is-active');
         }
         if (nextCard) {
             nextCard.classList.add('focused');
-            nextCard.classList.toggle('is-options-focused', f.cardAction === 'options');
-            var options = f.cardAction === 'options' ? nextCard.querySelector('.continue-options') : null;
-            try { (options || nextCard).focus(); } catch (e) {}
+            try { nextCard.focus(); } catch (e) {}
         }
         if (nextRow) { nextRow.classList.add('is-active'); }
 
@@ -7210,6 +7465,14 @@ var App = App || {};
         App.updateRailFocusUi();
         App.updateHomeContentFocusUi();
         App.updateShellKeysHint();
+    };
+
+    App.focusSectionGuideEntry = function () {
+        if (!App.$sectionGuideEntry) { return; }
+        App.sectionGuideEntryFocused = true;
+        App.updateHomeContentFocusUi();
+        App.$sectionGuideEntry.classList.add('focused');
+        App.$sectionGuideEntry.focus();
     };
 
     App.moveShellRailFocus = function (dRow) {
@@ -7246,25 +7509,19 @@ var App = App || {};
         var rows = App.homeRows || [];
 
         if (f.zone === 'rail') {
-            if (dCol > 0) {
-                App.focusShellContent();
-                return;
-            }
-            if (dRow) {
-                App.moveShellRailFocus(dRow);
-            }
+            if (dCol) { App.moveShellRailFocus(dCol); }
+            else if (dRow > 0) { App.focusShellContent(); }
             return;
         }
 
         /* content (accueil rangées) */
-        var currentCard = rows[f.rowIndex] && rows[f.rowIndex].items[f.itemIndex];
-        if (currentCard && currentCard.kind === 'continue' &&
-            ((dRow > 0 && f.cardAction !== 'options') || (dRow < 0 && f.cardAction === 'options'))) {
-            f.cardAction = dRow > 0 ? 'options' : '';
-            App.homeFocus = f; App.updateHomeFocusUi(); return;
-        }
-        if (dCol < 0 && f.itemIndex <= 0) {
-            App.focusShellRail(App.homeRailIndexForHome());
+        if (dRow < 0 && f.rowIndex === 0) {
+            if (App.listLevel === 'categories' && App.contentType === 'live' &&
+                App.$sectionGuideEntry && !App.$sectionGuideEntry.classList.contains('hidden')) {
+                App.focusSectionGuideEntry();
+            } else {
+                App.focusShellRail(App.currentShellRailIndex());
+            }
             return;
         }
         if (dCol) {
@@ -7273,7 +7530,6 @@ var App = App || {};
             var nextItem = f.itemIndex + dCol;
             if (nextItem < 0 || nextItem >= n) { return; }
             f.itemIndex = nextItem;
-            f.cardAction = '';
             App.homeFocus = f;
             if (typeof App.scheduleUi === 'function') {
                 App.scheduleUi(function () { App.updateHomeFocusUi(); });
@@ -7287,7 +7543,6 @@ var App = App || {};
             if (nextRow < 0 || nextRow >= rows.length) { return; }
             var prevItem = f.itemIndex;
             f.rowIndex = nextRow;
-            f.cardAction = '';
             var nn = rows[f.rowIndex].items.length;
             f.itemIndex = Math.max(0, Math.min(nn - 1, prevItem));
             App.homeFocus = f;
@@ -7303,6 +7558,11 @@ var App = App || {};
         var rail = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
         if (!rail) { return; }
         if (!App.shellRailAvailable(App.homeFocus.railIndex)) { return; }
+
+        if (rail.action === 'profile') {
+            App.showProfilePicker({ boot: false });
+            return;
+        }
 
         if (App.uiState === 'settings' && rail.action === 'settings') {
             App.focusShellContent();
@@ -7327,12 +7587,6 @@ var App = App || {};
             }
             App.uiState = 'browse';
             App.setExclusiveOverlays({ list: true, dim: true });
-        }
-
-        if (rail.action === 'guide') {
-            App.restoreAuxReturnMenu(true);
-            App.showLiveGuide();
-            return;
         }
 
         if (rail.action === 'home') {
@@ -7376,10 +7630,14 @@ var App = App || {};
         var row = App.homeRows[f.rowIndex];
         if (!row || !row.items || !row.items[f.itemIndex]) { return; }
         var card = row.items[f.itemIndex];
+        if (App.listLevel === 'categories' &&
+            (row.id.indexOf('category:') === 0 || row.id === 'other')) {
+            card = App.sectionCardForItem(card);
+        }
 
         if (card.kind === 'continue') {
             var resumeItem = App.itemFromResumeEntry(card.entry);
-            if (f.cardAction === 'options' || !resumeItem || !resumeItem.url) {
+            if (!resumeItem || !resumeItem.url) {
                 App.showItemActions(resumeItem, { entry: card.entry });
             } else {
                 App.playItem(resumeItem, resumeItem.kind, { skipResumePrompt: true,
@@ -7450,19 +7708,19 @@ var App = App || {};
                     e.preventDefault();
                 }
                 break;
-            case App.KEY.UP:
+            case App.KEY.LEFT:
                 App.moveShellRailFocus(-1);
                 e.preventDefault();
                 break;
-            case App.KEY.DOWN:
+            case App.KEY.RIGHT:
                 App.moveShellRailFocus(1);
                 e.preventDefault();
                 break;
-            case App.KEY.RIGHT:
+            case App.KEY.DOWN:
                 App.focusShellContent();
                 e.preventDefault();
                 break;
-            case App.KEY.LEFT:
+            case App.KEY.UP:
                 e.preventDefault();
                 break;
             case App.KEY.ENTER:
@@ -7472,7 +7730,9 @@ var App = App || {};
             case App.KEY.RETURN:
             case App.KEY.ESC:
                 if (App.uiState === 'settings') {
-                    App.focusShellContent();
+                    App.settingsGoBack();
+                } else if (App.uiState === 'search') {
+                    App.hideSearch();
                 } else if (App.listLevel === 'types') {
                     if (typeof App.showProfilePicker === 'function') {
                         App.showProfilePicker({ boot: false });
@@ -7492,6 +7752,25 @@ var App = App || {};
     App.onHomeKeys = function (e) {
         if (App.homeFocus && App.homeFocus.zone === 'rail') {
             App.onShellRailKeys(e);
+            return;
+        }
+        if (e.keyCode === 9 && e.shiftKey) {
+            App.focusShellRail(App.currentShellRailIndex());
+            e.preventDefault();
+            return;
+        }
+        if (App.sectionGuideEntryFocused) {
+            if (e.keyCode === App.KEY.UP || e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
+                App.focusShellRail(App.currentShellRailIndex());
+            } else if (e.keyCode === App.KEY.DOWN) {
+                App.sectionGuideEntryFocused = false;
+                App.$sectionGuideEntry.classList.remove('focused');
+                App.updateHomeFocusUi();
+            } else if (e.keyCode === App.KEY.ENTER) {
+                App.sectionGuideEntryFocused = false;
+                App.showLiveGuide();
+            }
+            e.preventDefault();
             return;
         }
         switch (e.keyCode) {
@@ -7517,7 +7796,9 @@ var App = App || {};
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (typeof App.showProfilePicker === 'function') {
+                if (App.listLevel === 'categories') {
+                    App.onListBack();
+                } else if (typeof App.showProfilePicker === 'function') {
                     App.showProfilePicker({ boot: false });
                 } else {
                     App.showExit();
@@ -7541,6 +7822,23 @@ var App = App || {};
         var host = App.$homeRailNav || App.$homeRail;
         if (!host || host.getAttribute('data-bound') === '1') { return; }
         host.setAttribute('data-bound', '1');
+        if (App.$sectionGuideEntry) {
+            App.$sectionGuideEntry.addEventListener('focus', function () {
+                if (App.listLevel === 'categories' && App.contentType === 'live') {
+                    App.sectionGuideEntryFocused = true;
+                    App.$sectionGuideEntry.classList.add('focused');
+                }
+            });
+            App.$sectionGuideEntry.addEventListener('blur', function () {
+                App.sectionGuideEntryFocused = false;
+                App.$sectionGuideEntry.classList.remove('focused');
+            });
+            App.$sectionGuideEntry.addEventListener('click', function () {
+                if (App.listLevel === 'categories' && App.contentType === 'live') {
+                    App.showLiveGuide();
+                }
+            });
+        }
         host.addEventListener('focusin', function (e) {
             var target = e.target;
             if (!target || !target.classList ||
@@ -8112,7 +8410,11 @@ var App = App || {};
         App.homeFocus.zone = 'content';
         App.homeFocus.railIndex = typeof App.homeRailIndexForType === 'function'
             ? App.homeRailIndexForType(type) : 0;
-        if (App.categories.length) {
+        App.homeFocus.rowIndex = 0;
+        App.homeFocus.itemIndex = 0;
+        if (App.usesBrowseShell && App.usesBrowseShell()) {
+            App.openCategories();
+        } else if (App.categories.length) {
             App.openCategories();
         } else {
             App.openContentList(null);
@@ -8537,7 +8839,7 @@ var App = App || {};
             } else if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: 0,
+                    homeRailIndex: App.homeRailIndexForHome ? App.homeRailIndexForHome() : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -8582,7 +8884,7 @@ var App = App || {};
         }
         if (App.listLevel === 'content') {
             App.rememberMenu();
-            if (App.categories.length) {
+            if ((App.usesBrowseShell && App.usesBrowseShell()) || App.categories.length) {
                 App.openCategories();
             } else if (App.useTypeMenu()) {
                 App.openTypes({
@@ -9250,7 +9552,7 @@ var App = App || {};
         var rows = App.searchRows || [];
 
         if (f.zone === 'query') {
-            if (dCol < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
+            if (dRow < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
                 App.blurSearchInput();
                 App.focusShellRail(App.homeFocus.railIndex);
                 return;
@@ -9268,10 +9570,7 @@ var App = App || {};
         }
 
         if (dCol < 0 && f.itemIndex <= 0) {
-            if (App.usesBrowseShell && App.usesBrowseShell()) {
-                App.focusShellRail(App.homeFocus.railIndex);
-                return;
-            }
+            if (App.usesBrowseShell && App.usesBrowseShell()) { return; }
             f.zone = 'query';
             App.searchShellFocus = f;
             App.updateSearchFocusUi();
@@ -13864,7 +14163,9 @@ var App = App || {};
         focus = 0;
         guide = null;
         App.uiState = 'feature';
-        App.setExclusiveOverlays({ feature: true });
+        App.setExclusiveOverlays(type === 'guide' && returnState === 'browse' &&
+            App.usesBrowseShell && App.usesBrowseShell()
+            ? { feature: true, list: true } : { feature: true });
         App.$featurePanel.className = 'feature-panel feature-' + type;
         App.$featurePanel.textContent = '';
         App.$featurePanel.scrollTop = 0;
@@ -13933,8 +14234,8 @@ var App = App || {};
             focusAt(focus + 1);
         } else if (key === App.KEY.UP || key === App.KEY.LEFT ||
             key === App.KEY.DOWN || key === App.KEY.RIGHT) {
-            if (key === App.KEY.DOWN && guide && focus === controls.length - 1 && guide.start + 8 < guide.count) {
-                guide.start += 8; App.showLiveGuide(guide);
+            if (key === App.KEY.DOWN && guide && focus === controls.length - 1 && guide.start + guide.pageSize < guide.count) {
+                guide.start += guide.pageSize; App.showLiveGuide(guide);
             } else { moveFocusSpatial(key); }
         } else if (key === App.KEY.ENTER && current) {
             if (current.tagName === 'INPUT') { focusAt(focus + 1); }
@@ -13979,7 +14280,6 @@ var App = App || {};
         opts = opts || {};
         var boot = !!opts.boot;
         var host = surface(I18n.t('Qui regarde ?'), boot ? 'profiles-boot' : 'profiles');
-        node('p', I18n.t('Sélectionnez un profil pour continuer.'), 'feature-muted', host);
         var people = node('div', null, 'profile-picker-grid', host);
         var viewer = App.currentViewer();
         var currentIndex = 0;
@@ -14262,11 +14562,16 @@ var App = App || {};
         button(I18n.t('+ 2 h →'), function () { state.offset = Math.min(12, state.offset + 2); App.showLiveGuide(state); }, toolbar);
         var channels = App.guideChannels(state.favorites, state.now);
         state.count = channels.length;
-        var from = Date.now() + state.offset * 3600000;
+        var viewportHeight = window.innerHeight || 1080;
+        var pageSize = viewportHeight <= 580 ? 2 : (viewportHeight <= 800 ? 4 : 8);
+        state.pageSize = pageSize;
+        state.start = Math.floor(Math.min(state.start, Math.max(0, channels.length - 1)) / pageSize) * pageSize;
+        var now = Date.now();
+        var from = now + state.offset * 3600000;
         var until = from + 7200000;
         node('p', I18n.t('{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes', { from: EPG.fmtTime(from), to: EPG.fmtTime(until) }), 'feature-muted', host);
         if (!channels.length) { node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host); }
-        channels.slice(state.start, state.start + 8).forEach(function (ch) {
+        channels.slice(state.start, state.start + pageSize).forEach(function (ch) {
             var row = button('', function () { App.closeFeature(false); App.playItem(ch, 'live'); }, host);
             row.classList.add('guide-row');
             row.setAttribute('data-guide-channel', '1');
@@ -14276,13 +14581,14 @@ var App = App || {};
             if (!programs.length) { node('span', I18n.t('Programme non renseigné'), 'guide-empty', timeline); }
             programs.forEach(function (p) {
                 var cell = node('span', EPG.fmtTime(p.start) + ' ' + p.title, 'guide-program', timeline);
+                if (p.start <= now && p.stop > now) { cell.classList.add('is-current'); }
                 cell.style.left = (Math.max(0, p.start - from) / 7200000 * 100) + '%';
                 cell.style.width = ((Math.min(until, p.stop) - Math.max(from, p.start)) / 7200000 * 100) + '%';
                 cell.title = p.title;
             });
         });
-        if (state.start > 0) { button(I18n.t('↑ Chaînes précédentes'), function () { state.start = Math.max(0, state.start - 8); App.showLiveGuide(state); }); }
-        if (state.start + 8 < channels.length) { button(I18n.t('↓ Chaînes suivantes'), function () { state.start += 8; App.showLiveGuide(state); }); }
+        if (state.start > 0) { button(I18n.t('↑ Chaînes précédentes'), function () { state.start = Math.max(0, state.start - pageSize); App.showLiveGuide(state); }); }
+        if (state.start + pageSize < channels.length) { button(I18n.t('↓ Chaînes suivantes'), function () { state.start += pageSize; App.showLiveGuide(state); }); }
         focusAt(channels.length ? 7 : 1);
     };
     App.refreshVisibleGuide = function () {
@@ -14353,6 +14659,23 @@ var App = App || {};
     };
 
     App.onBrowseKeys = function (e) {
+        if (App.liveGuideEntryFocused && App.isLivePosterBrowse && App.isLivePosterBrowse()) {
+            if (e.keyCode === App.KEY.UP) {
+                App.liveGuideEntryFocused = false;
+                App.focusShellRail();
+            } else if (e.keyCode === App.KEY.DOWN) {
+                App.liveGuideEntryFocused = false;
+                App.updateListClasses();
+            } else if (e.keyCode === App.KEY.ENTER) {
+                App.liveGuideEntryFocused = false;
+                App.showLiveGuide();
+            } else if (e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
+                App.liveGuideEntryFocused = false;
+                App.focusShellRail();
+            }
+            e.preventDefault();
+            return;
+        }
         if (App.usesBrowseShell && App.usesBrowseShell() &&
             App.isShellRailFocused && App.isShellRailFocused() &&
             typeof App.onShellRailKeys === 'function') {
@@ -14368,26 +14691,24 @@ var App = App || {};
         if (App.isPosterBrowse()) {
             switch (e.keyCode) {
                 case App.KEY.UP:
-                    App.movePosterFocus(-1, 0);
+                    if (App.usesBrowseShell && App.usesBrowseShell() &&
+                        App.focusedIndex < App.posterCols()) {
+                        if (App.isLivePosterBrowse && App.isLivePosterBrowse() &&
+                            App.focusLiveGuideEntry) { App.focusLiveGuideEntry(); }
+                        else { App.focusShellRail(); }
+                    } else {
+                        App.movePosterFocus(-1, 0);
+                    }
                     e.preventDefault();
                     break;
                 case App.KEY.DOWN:
                     App.movePosterFocus(1, 0);
                     e.preventDefault();
                     break;
-                case App.KEY.LEFT: {
-                    var cols = App.POSTER_COLS || 7;
-                    if (App.usesBrowseShell && App.usesBrowseShell() &&
-                        (App.focusedIndex % cols) === 0 &&
-                        typeof App.focusShellRail === 'function') {
-                        App.focusShellRail();
-                        e.preventDefault();
-                        break;
-                    }
+                case App.KEY.LEFT:
                     App.movePosterFocus(0, -1);
                     e.preventDefault();
                     break;
-                }
                 case App.KEY.RIGHT:
                     App.movePosterFocus(0, 1);
                     e.preventDefault();
@@ -14423,6 +14744,11 @@ var App = App || {};
                     e.preventDefault();
                     break;
                 }
+                if (App.focusedIndex === 0 && App.usesBrowseShell && App.usesBrowseShell()) {
+                    App.focusShellRail();
+                    e.preventDefault();
+                    break;
+                }
                 App.focusedIndex = Math.max(0, App.focusedIndex - 1);
                 if (typeof App.scheduleUi === 'function') {
                     App.scheduleUi(function () { App.updateListClasses(); });
@@ -14451,10 +14777,9 @@ var App = App || {};
                     e.preventDefault();
                     break;
                 }
-                /* Shell: LEFT → rail (BACK remonte d’un niveau). */
+                /* In the top-tab shell, LEFT stays in the list. */
                 if (App.usesBrowseShell && App.usesBrowseShell() &&
                     typeof App.focusShellRail === 'function') {
-                    App.focusShellRail();
                     e.preventDefault();
                     break;
                 }
@@ -14740,7 +15065,7 @@ var App = App || {};
             }
         });
         if (best >= 0) { App.setSettingsFocus(best); }
-        else if (key === App.KEY.LEFT && App.settingsView === 'hub' && App.usesBrowseShell()) {
+        else if (key === App.KEY.UP && App.settingsView === 'hub' && App.usesBrowseShell()) {
             App.focusShellRail(App.currentShellRailIndex());
             App.updateSettingsFocusClasses();
         }

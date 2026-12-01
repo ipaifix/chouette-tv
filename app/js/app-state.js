@@ -76,13 +76,13 @@ var App = App || {};
     App.HOME_ROW_MAX = 14;
     App.buildHomeRail = function () {
         App.HOME_RAIL = [
+            { id: 'profile', label: I18n.t('Qui regarde ?'), action: 'profile' },
             { id: 'home', label: I18n.t('Accueil'), action: 'home' },
             { id: 'live', label: I18n.t('En direct'), action: 'type', type: 'live' },
-            { id: 'guide', label: I18n.t('Guide TV'), action: 'guide' },
             { id: 'vod', label: I18n.t('Films'), action: 'type', type: 'vod' },
             { id: 'series', label: I18n.t('Séries'), action: 'type', type: 'series' },
-            { id: 'search', label: I18n.t('Recherche'), action: 'search' },
-            { id: 'settings', label: I18n.t('Réglages'), action: 'settings' }
+            { id: 'search', label: I18n.t('Recherche'), action: 'search', section: 'secondary' },
+            { id: 'settings', label: I18n.t('Réglages'), action: 'settings', section: 'secondary' }
         ];
         return App.HOME_RAIL;
     };
@@ -129,15 +129,18 @@ var App = App || {};
         '$listLogo': 'channel-list-logo',
         '$homeRail': 'home-rail',
         '$homeRailBrand': 'home-rail-brand',
-        '$homeRailLogo': 'home-rail-logo',
         '$homeRailNav': 'home-rail-nav',
         '$browsePane': 'browse-pane',
         '$homeMain': 'home-main',
+        '$sectionGuideEntry': 'section-guide-entry',
         '$homeRows': 'home-rows',
         '$homeDash': 'home-main',
         '$homeRefreshOverlay': 'home-refresh-overlay',
         '$listTitle': 'channel-list-title',
         '$listSub': 'channel-list-sub',
+        '$posterFocusMeta': 'poster-focus-meta',
+        '$posterFocusTitle': 'poster-focus-title',
+        '$posterFocusSub': 'poster-focus-sub',
         '$listMode': 'channel-list-mode',
         '$listKeys': 'channel-list-keys',
         '$items': 'channel-items',

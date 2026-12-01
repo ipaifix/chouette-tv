@@ -209,7 +209,11 @@ var App = App || {};
         App.homeFocus.zone = 'content';
         App.homeFocus.railIndex = typeof App.homeRailIndexForType === 'function'
             ? App.homeRailIndexForType(type) : 0;
-        if (App.categories.length) {
+        App.homeFocus.rowIndex = 0;
+        App.homeFocus.itemIndex = 0;
+        if (App.usesBrowseShell && App.usesBrowseShell()) {
+            App.openCategories();
+        } else if (App.categories.length) {
             App.openCategories();
         } else {
             App.openContentList(null);
@@ -634,7 +638,7 @@ var App = App || {};
             } else if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: 0,
+                    homeRailIndex: App.homeRailIndexForHome ? App.homeRailIndexForHome() : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -679,7 +683,7 @@ var App = App || {};
         }
         if (App.listLevel === 'content') {
             App.rememberMenu();
-            if (App.categories.length) {
+            if ((App.usesBrowseShell && App.usesBrowseShell()) || App.categories.length) {
                 App.openCategories();
             } else if (App.useTypeMenu()) {
                 App.openTypes({
