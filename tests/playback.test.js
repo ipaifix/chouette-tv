@@ -69,6 +69,22 @@ test('preferred tracks select interface audio without subtitles and original aud
     assert.deepEqual(selected, [['TEXT', 2]]);
 });
 
+test('AVPlay uses Full HD coordinates for full-screen video and preview at every viewport size', () => {
+    const h = avplayHarness();
+    const rectangles = [];
+    h.avplay.setDisplayRect = (...rectangle) => rectangles.push(rectangle);
+    for (const [width, height] of [[1280, 720], [1920, 1080], [3840, 2160], [7680, 4320]]) {
+        h.window.innerWidth = width;
+        h.window.innerHeight = height;
+        h.Player.play('https://example.test/stream');
+        assert.deepEqual(rectangles.at(-1), [0, 0, 1920, 1080]);
+        h.Player.setDisplayRect(width / 2, height / 4, width / 4, height / 4);
+        assert.deepEqual(rectangles.at(-1), [960, 270, 480, 270]);
+        h.Player.clearDisplayRect();
+        assert.deepEqual(rectangles.at(-1), [0, 0, 1920, 1080]);
+    }
+});
+
 test('AVPlay ignores prepare and listener callbacks after a channel change', () => {
     const h = avplayHarness();
     h.Player.play('https://example.test/a');

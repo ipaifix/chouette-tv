@@ -399,6 +399,13 @@ var App = App || {};
             if (typeof App.bindSearchShellEvents === 'function') {
                 App.bindSearchShellEvents();
             }
+            window.addEventListener('resize', function () {
+                if (App.livePreviewActive) { App.applyLivePreviewDisplayRect(); }
+                if (App.uiState === 'browse' && App.isHomeDash()) {
+                    App.updateHomeFocusUi();
+                    App.loadVisibleHomeImages();
+                }
+            });
             document.addEventListener('keydown', App.onKeyDown);
             document.addEventListener('keyup', function (e) {
                 if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||

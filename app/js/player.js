@@ -10,7 +10,7 @@ var Player = (function createPlaybackController() {
     var hasAvplay;
     try { hasAvplay = typeof webapis === 'object' && !!webapis.avplay; }
     catch (unavailable) { hasAvplay = false; }
-    var modeIndex = 0, videoEl = null, customRect = null;
+    var modeIndex = 0, videoEl = null, customRect = null, customRectViewport = null;
     var statusCb = function () {}, timeCb = function () {}, subtitleCb = function () {};
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
     var pausedFlag = false, timePollTimer = null, TIME_POLL_MS = 500;
@@ -133,6 +133,23 @@ var Player = (function createPlaybackController() {
         timeCb = typeof cb === 'function' ? cb : function () {};
     }
 
+    // AVPlay always addresses a 1920 × 1080 plane, including on UHD TVs.
+    var AVPLAY_WIDTH = 1920, AVPLAY_HEIGHT = 1080;
+
+    function setNativeDisplayRect(native, rectangle) {
+        if (!rectangle) {
+            native.setDisplayRect(0, 0, AVPLAY_WIDTH, AVPLAY_HEIGHT);
+            return;
+        }
+        var scaleX = AVPLAY_WIDTH / (window.innerWidth || AVPLAY_WIDTH);
+        var scaleY = AVPLAY_HEIGHT / (window.innerHeight || AVPLAY_HEIGHT);
+        var left = Math.round(rectangle.x * scaleX);
+        var top = Math.round(rectangle.y * scaleY);
+        var right = Math.round((rectangle.x + rectangle.w) * scaleX);
+        var bottom = Math.round((rectangle.y + rectangle.h) * scaleY);
+        native.setDisplayRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
+    }
+
     function applyDisplayMode() {
         var profile = projectionProfiles[modeIndex];
         var screenWidth = window.innerWidth || 1920, screenHeight = window.innerHeight || 1080;
@@ -146,11 +163,11 @@ var Player = (function createPlaybackController() {
                 webapis.avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_' + method);
             });
             var accepted = attempt(function () {
-                webapis.avplay.setDisplayRect(rectangle.x, rectangle.y, rectangle.w, rectangle.h);
+                setNativeDisplayRect(webapis.avplay, customRect || (profile[3] === 1 ? null : rectangle));
                 return true;
             });
             if (!accepted) {
-                attempt(function () { webapis.avplay.setDisplayRect(0, 0, screenWidth, screenHeight); });
+                attempt(function () { setNativeDisplayRect(webapis.avplay, null); });
             }
         } else if (videoEl) {
             var layout = customRect ? { left: rectangle.x + 'px', top: rectangle.y + 'px',
@@ -165,8 +182,10 @@ var Player = (function createPlaybackController() {
     function setDisplayRect(x, y, width, height) {
         var rectangle = x == null || width == null || height == null ? null
             : { x: Math.round(x), y: Math.round(y), w: Math.max(1, Math.round(width)), h: Math.max(1, Math.round(height)) };
-        var changed = JSON.stringify(customRect) !== JSON.stringify(rectangle);
+        var viewport = rectangle && hasAvplay ? window.innerWidth + ':' + window.innerHeight : null;
+        var changed = JSON.stringify(customRect) !== JSON.stringify(rectangle) || viewport !== customRectViewport;
         customRect = rectangle;
+        customRectViewport = viewport;
         if (changed) { applyDisplayMode(); }
         return getDisplayRect();
     }
@@ -231,8 +250,7 @@ var Player = (function createPlaybackController() {
             [['userAgent', 'USER_AGENT'], ['cookie', 'COOKIE']].forEach(function (setting) {
                 if (options[setting[0]]) { attempt(function () { native.setStreamingProperty(setting[1], options[setting[0]]); }); }
             });
-            var viewport = customRect || { x: 0, y: 0, w: window.innerWidth || 1920, h: window.innerHeight || 1080 };
-            native.setDisplayRect(viewport.x, viewport.y, viewport.w, viewport.h);
+            setNativeDisplayRect(native, customRect);
             native.setListener({
                 onerror: guarded(failure),
                 onbufferingstart: guarded(function () { reportStatus('buffering'); }),

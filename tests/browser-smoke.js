@@ -186,7 +186,55 @@ async function main() {
         await page.setViewportSize({ width: 1920, height: 1080 });
         console.log('PASS live category rows, guide focus and compact menu');
 
-        for (const [width, height] of [[2560, 1440], [3840, 2160]]) {
+        for (const [width, height] of [[1920, 1080], [1280, 720], [7680, 4320]]) {
+            await page.setViewportSize({ width, height });
+            for (const type of ['live', 'vod', 'series']) {
+                await page.evaluate(type => {
+                    App.enterType(type);
+                    const row = App.homeRows[0];
+                    const first = row.items[0];
+                    row.items = Array.from({ length: 60 }, (_, i) => ({
+                        ...first, name: 'Fixture ' + i + (i % 2 ? ' with a longer catalogue title' : '')
+                    }));
+                    App.$homeRows.querySelector('.home-row-track').textContent = '';
+                    App.$homeRows.querySelector('.home-row-track')._sectionWindow = '';
+                    App.updateHomeFocusUi();
+                }, type);
+                for (const [direction, end] of [['ArrowRight', 18], ['ArrowLeft', 0]]) {
+                    let item = direction === 'ArrowRight' ? 0 : 18;
+                    while (item !== end) {
+                        const next = item + (direction === 'ArrowRight' ? 1 : -1);
+                        const card = await page.locator('#home-rows .home-card.focused').elementHandle();
+                        const before = await card.evaluate(el => ({
+                            left: el.parentElement.scrollLeft,
+                            top: el.closest('#home-rows').scrollTop,
+                            step: el.offsetWidth + parseFloat(getComputedStyle(el).marginRight)
+                        }));
+                        await page.keyboard.press(direction);
+                        await liveFocus(0, next);
+                        const after = await card.evaluate(el => {
+                            const track = el.parentElement;
+                            const view = track.getBoundingClientRect();
+                            const box = document.activeElement.getBoundingClientRect();
+                            return { left: track.scrollLeft, top: track.closest('#home-rows').scrollTop,
+                                visible: box.left >= view.left && box.right <= view.right,
+                                count: track.querySelectorAll('.home-card').length };
+                        });
+                        assert.ok(after.visible);
+                        assert.equal(after.top, before.top);
+                        assert.ok(Math.abs(after.left - before.left) <= before.step + 1);
+                        assert.ok(after.count < 30);
+                        await card.dispose();
+                        item = next;
+                    }
+                }
+            }
+        }
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        await page.locator('[data-rail-id="live"]').click();
+        console.log('PASS stable left/right navigation in all three catalogues at 720p, 1080p and 8K');
+
+        for (const [width, height] of [[1366, 768], [1600, 900], [2560, 1440], [3840, 2160], [5120, 2880], [7680, 4320]]) {
             await page.setViewportSize({ width, height });
             const layout = await page.evaluate(() => {
                 const nav = document.querySelector('#home-rail-nav');
@@ -195,19 +243,20 @@ async function main() {
                     clipped: Array.from(nav.children).filter(el => el.offsetWidth && el.getBoundingClientRect().right - right > 1)
                         .map(el => el.dataset.railId),
                     overflow: document.documentElement.scrollWidth - innerWidth,
-                    compact: matchMedia('(max-width: 1440px)').matches,
-                    short: matchMedia('(max-height: 800px)').matches,
+                    rootSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+                    cardWidth: document.querySelector('#home-rows .home-card').getBoundingClientRect().width,
                     rows: document.querySelectorAll('#home-rows .home-row').length
                 };
             });
             assert.deepEqual(layout.clipped, []);
             assert.equal(layout.overflow, 0);
-            assert.equal(layout.compact, false);
-            assert.equal(layout.short, false);
+            const scale = Math.max(1, height / 1080);
+            assert.ok(Math.abs(layout.rootSize - 16 * scale) < 0.03, `root font at ${width}×${height}`);
+            assert.ok(Math.abs(layout.cardWidth - (height <= 800 ? 160 : 210) * scale) < 1, `catalogue cards at ${width}×${height}`);
             assert.ok(layout.rows >= 2);
         }
         await page.setViewportSize({ width: 1920, height: 1080 });
-        console.log('PASS 2K and 4K TV viewports keep the full layout without overflow');
+        console.log('PASS intermediate HD, QHD, 4K, 5K and 8K scale the catalogue without overflow');
 
         await page.evaluate(() => {
             App.toggleFavoriteChannel(App.catalogItems('live')[1]);

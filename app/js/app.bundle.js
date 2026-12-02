@@ -2737,7 +2737,7 @@ var Player = (function createPlaybackController() {
     var hasAvplay;
     try { hasAvplay = typeof webapis === 'object' && !!webapis.avplay; }
     catch (unavailable) { hasAvplay = false; }
-    var modeIndex = 0, videoEl = null, customRect = null;
+    var modeIndex = 0, videoEl = null, customRect = null, customRectViewport = null;
     var statusCb = function () {}, timeCb = function () {}, subtitleCb = function () {};
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
     var pausedFlag = false, timePollTimer = null, TIME_POLL_MS = 500;
@@ -2860,6 +2860,23 @@ var Player = (function createPlaybackController() {
         timeCb = typeof cb === 'function' ? cb : function () {};
     }
 
+    // AVPlay always addresses a 1920 × 1080 plane, including on UHD TVs.
+    var AVPLAY_WIDTH = 1920, AVPLAY_HEIGHT = 1080;
+
+    function setNativeDisplayRect(native, rectangle) {
+        if (!rectangle) {
+            native.setDisplayRect(0, 0, AVPLAY_WIDTH, AVPLAY_HEIGHT);
+            return;
+        }
+        var scaleX = AVPLAY_WIDTH / (window.innerWidth || AVPLAY_WIDTH);
+        var scaleY = AVPLAY_HEIGHT / (window.innerHeight || AVPLAY_HEIGHT);
+        var left = Math.round(rectangle.x * scaleX);
+        var top = Math.round(rectangle.y * scaleY);
+        var right = Math.round((rectangle.x + rectangle.w) * scaleX);
+        var bottom = Math.round((rectangle.y + rectangle.h) * scaleY);
+        native.setDisplayRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
+    }
+
     function applyDisplayMode() {
         var profile = projectionProfiles[modeIndex];
         var screenWidth = window.innerWidth || 1920, screenHeight = window.innerHeight || 1080;
@@ -2873,11 +2890,11 @@ var Player = (function createPlaybackController() {
                 webapis.avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_' + method);
             });
             var accepted = attempt(function () {
-                webapis.avplay.setDisplayRect(rectangle.x, rectangle.y, rectangle.w, rectangle.h);
+                setNativeDisplayRect(webapis.avplay, customRect || (profile[3] === 1 ? null : rectangle));
                 return true;
             });
             if (!accepted) {
-                attempt(function () { webapis.avplay.setDisplayRect(0, 0, screenWidth, screenHeight); });
+                attempt(function () { setNativeDisplayRect(webapis.avplay, null); });
             }
         } else if (videoEl) {
             var layout = customRect ? { left: rectangle.x + 'px', top: rectangle.y + 'px',
@@ -2892,8 +2909,10 @@ var Player = (function createPlaybackController() {
     function setDisplayRect(x, y, width, height) {
         var rectangle = x == null || width == null || height == null ? null
             : { x: Math.round(x), y: Math.round(y), w: Math.max(1, Math.round(width)), h: Math.max(1, Math.round(height)) };
-        var changed = JSON.stringify(customRect) !== JSON.stringify(rectangle);
+        var viewport = rectangle && hasAvplay ? window.innerWidth + ':' + window.innerHeight : null;
+        var changed = JSON.stringify(customRect) !== JSON.stringify(rectangle) || viewport !== customRectViewport;
         customRect = rectangle;
+        customRectViewport = viewport;
         if (changed) { applyDisplayMode(); }
         return getDisplayRect();
     }
@@ -2958,8 +2977,7 @@ var Player = (function createPlaybackController() {
             [['userAgent', 'USER_AGENT'], ['cookie', 'COOKIE']].forEach(function (setting) {
                 if (options[setting[0]]) { attempt(function () { native.setStreamingProperty(setting[1], options[setting[0]]); }); }
             });
-            var viewport = customRect || { x: 0, y: 0, w: window.innerWidth || 1920, h: window.innerHeight || 1080 };
-            native.setDisplayRect(viewport.x, viewport.y, viewport.w, viewport.h);
+            setNativeDisplayRect(native, customRect);
             native.setListener({
                 onerror: guarded(failure),
                 onbufferingstart: guarded(function () { reportStatus('buffering'); }),
@@ -7238,18 +7256,13 @@ var App = App || {};
                 continue;
             }
             if (App.listLevel === 'categories') {
-                var catStep = (window.innerHeight || 1080) <= 800 ? 180 : 230;
-                /* Two-card margin: a focus move shifts the track by at most
-                   one cardStep, so the neighbours of the viewport must keep
-                   their loaded images or the row flashes on every click. */
-                var imgMargin = 2 * catStep;
-                var left = track.scrollLeft || 0;
-                var right = left + (track.clientWidth || rowsHost.clientWidth || 1200);
+                var viewport = track.getBoundingClientRect();
+                var margin = viewport.width / 4;
                 for (var vc = 0; vc < cards.length; vc++) {
                     var visibleCard = cards[vc];
-                    if (!visibleCard.classList || !visibleCard.classList.contains('home-card')) { continue; }
-                    if (visibleCard.offsetLeft + visibleCard.offsetWidth >= left - imgMargin &&
-                        visibleCard.offsetLeft <= right + imgMargin) {
+                    if (!visibleCard.classList.contains('home-card')) { continue; }
+                    var bounds = visibleCard.getBoundingClientRect();
+                    if (bounds.right >= viewport.left - margin && bounds.left <= viewport.right + margin) {
                         App.loadHomeCardImage(visibleCard);
                     } else { unloadImage(visibleCard); }
                 }
@@ -7259,7 +7272,9 @@ var App = App || {};
             var cardW = sample && sample.offsetWidth ? sample.offsetWidth :
                 (sample && sample.classList && sample.classList.contains('is-live')
                     ? (App.HOME_CARD_LIVE_W || 148) : (App.HOME_CARD_W || 168));
-            var span = cardW + (App.HOME_CARD_GAP || 16);
+            var gap = sample && typeof window !== 'undefined' && window.getComputedStyle
+                ? parseFloat(window.getComputedStyle(sample).marginRight) : (App.HOME_CARD_GAP || 16);
+            var span = cardW + gap;
             var viewW = track.clientWidth || rowsHost.clientWidth || 1200;
             var scrollLeft = track.scrollLeft || 0;
             var start = Math.max(0, Math.floor(scrollLeft / span) - 1);
@@ -7355,73 +7370,72 @@ var App = App || {};
 
     App.mountSectionRowWindows = function () {
         if (App.listLevel !== 'categories' || !App.$homeRows) { return; }
-        var cardStep = (window.innerHeight || 1080) <= 800 ? 180 : 230;
+        var rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
         var focus = App.homeFocus || {};
         var active = focus.rowIndex || 0;
-        var sections = App.$homeRows.querySelectorAll('.home-row');
+        var sections = App.$homeRows.children;
         for (var i = 0; i < sections.length; i++) {
             var track = sections[i].querySelector('.home-row-track');
             var row = App.homeRows[i];
             if (!track || !row) { continue; }
             if (Math.abs(i - active) > 1) {
-                if (track.childNodes.length) {
+                if (track.firstChild) {
                     App.releaseHomeArtwork(track);
                     track.textContent = '';
+                    track.scrollLeft = 0;
                 }
-                track.removeAttribute('data-window');
+                track._sectionIndex = 0;
+                track._sectionWindow = '';
                 continue;
             }
-            var n = row.items.length;
-            var selected = i === active ? (focus.itemIndex || 0) : 0;
-            var start = Math.max(0, selected - 3);
-            var end = Math.min(n, selected + 10);
-            var key = start + ':' + end + ':' + cardStep;
-            if (track.getAttribute('data-window') === key) { continue; }
 
-            /* Recycle the existing cards (and their loaded images) so that a
-               small window shift on focus change does not re-fetch every
-               poster of the row. Only the cards entering the window are
-               created, and the cards leaving it get their images released. */
-            var oldCards = {};
-            var spacers = [];
-            for (var s = 0; s < track.childNodes.length; s++) {
-                var child = track.childNodes[s];
-                track.removeChild(child);
-                if (child.classList && child.classList.contains('home-row-spacer')) {
-                    spacers.push(child);
-                } else if (child.getAttribute) {
-                    oldCards[child.getAttribute('data-item')] = child;
-                }
-            }
-            var nextCards = {};
-            if (start) {
-                var before = spacers.pop() || document.createElement('span');
-                before.className = 'home-row-spacer';
-                before.style.width = (start * cardStep) + 'px';
+            var n = row.items.length;
+            var selected = i === active ? (focus.itemIndex || 0) : (track._sectionIndex || 0);
+            var metrics = window.getComputedStyle(track);
+            var cardWidthRem = parseFloat(metrics.getPropertyValue('--section-card-width')) || 13.125;
+            var spacingRem = parseFloat(metrics.getPropertyValue('--section-card-spacing')) || 1.25;
+            var cardStepRem = cardWidthRem + spacingRem;
+            var buffer = Math.ceil(track.clientWidth / (cardStepRem * rootFontSize)) + 2;
+            var start = Math.max(0, selected - buffer);
+            var end = Math.min(n, selected + buffer + 1);
+            var key = start + ':' + end + ':' + cardStepRem;
+            track._sectionIndex = selected;
+            if (track._sectionWindow === key) { continue; }
+
+            var left = track.scrollLeft;
+            if (!track.firstChild) {
+                var before = document.createElement('span');
+                var after = document.createElement('span');
+                before.className = after.className = 'home-row-spacer';
                 track.appendChild(before);
-            }
-            for (var j = start; j < end; j++) {
-                var card = oldCards[String(j)];
-                if (!card) {
-                    var rowItem = row.id.indexOf('category:') === 0 || row.id === 'other'
-                        ? App.sectionCardForItem(row.items[j]) : row.items[j];
-                    card = App.createHomeCard(rowItem, i, j);
-                }
-                nextCards[String(j)] = card;
-                track.appendChild(card);
-            }
-            if (end < n) {
-                var after = spacers.pop() || document.createElement('span');
-                after.className = 'home-row-spacer';
-                after.style.width = ((n - end) * cardStep) + 'px';
                 track.appendChild(after);
             }
-            for (var left in oldCards) {
-                if (oldCards.hasOwnProperty(left) && !nextCards[left]) {
-                    unloadImage(oldCards[left]);
+            track.firstChild.style.width = (start * cardStepRem) + 'rem';
+            track.lastChild.style.width = ((n - end) * cardStepRem) + 'rem';
+
+            /* Keep overlapping cards attached so their focus and images survive. */
+            var child = track.firstChild.nextSibling;
+            while (child !== track.lastChild) {
+                var next = child.nextSibling;
+                var index = Number(child.getAttribute('data-item'));
+                if (index < start || index >= end) {
+                    unloadImage(child);
+                    track.removeChild(child);
                 }
+                child = next;
             }
-            track.setAttribute('data-window', key);
+            var cursor = track.firstChild.nextSibling;
+            for (var j = start; j < end; j++) {
+                if (cursor.getAttribute('data-item') === String(j)) {
+                    cursor = cursor.nextSibling;
+                    continue;
+                }
+                var item = row.id.indexOf('category:') === 0 || row.id === 'other'
+                    ? App.sectionCardForItem(row.items[j]) : row.items[j];
+                track.insertBefore(App.createHomeCard(item, i, j), cursor);
+            }
+            track.scrollLeft = left;
+            track._sectionWindow = key;
         }
     };
 
@@ -7451,7 +7465,7 @@ var App = App || {};
         }
         var cardW = isLive ? (App.HOME_CARD_LIVE_W || 148) : (App.HOME_CARD_W || 168);
         var gap = App.HOME_CARD_GAP || 16;
-        var pad = 36;
+        var pad = parseFloat(window.getComputedStyle(document.documentElement).fontSize) * 2.25;
         var viewW = track.clientWidth || 1200;
         var cardLeft = card && isFinite(card.offsetLeft) ? card.offsetLeft : itemIndex * (cardW + gap);
         var cardRight = cardLeft + (card && card.offsetWidth || cardW);
@@ -7477,6 +7491,30 @@ var App = App || {};
         var row = App.homeRows && App.homeRows[f.rowIndex];
         var item = row && row.items && row.items[f.itemIndex];
         var isLive = !!(item && item.kind === 'live');
+
+        if (App.listLevel === 'categories' && card) {
+            var rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+            var inset = rootFontSize * 0.75;
+            var rowInset = rootFontSize * 0.25;
+            var box = card.getBoundingClientRect();
+            var viewport = track.getBoundingClientRect();
+            if (box.left < viewport.left + inset) {
+                track.scrollLeft += box.left - viewport.left - inset;
+            } else if (box.right > viewport.right - inset) {
+                track.scrollLeft += box.right - viewport.right + inset;
+            }
+
+            var pane = App.$homeRows.getBoundingClientRect();
+            var rowBox = section.getBoundingClientRect();
+            if (rowBox.top < pane.top + rowInset) {
+                App.$homeRows.scrollTop += rowBox.top - pane.top - rowInset;
+            } else if (box.bottom > pane.bottom - inset) {
+                App.$homeRows.scrollTop += Math.min(
+                    rowBox.top - pane.top - rowInset, box.bottom - pane.bottom + inset
+                );
+            }
+            return;
+        }
 
         if (App._homeScrollRow !== f.rowIndex) {
             App._homeScrollRow = f.rowIndex;
@@ -7513,7 +7551,19 @@ var App = App || {};
         }
         if (nextCard) {
             nextCard.classList.add('focused');
-            try { nextCard.focus(); } catch (e) {}
+            if (document.activeElement !== nextCard) {
+                if (App.listLevel === 'categories') {
+                    var track = nextCard.parentNode;
+                    var left = track.scrollLeft;
+                    var top = App.$homeRows.scrollTop;
+                    try { nextCard.focus({ preventScroll: true }); } catch (e) { nextCard.focus(); }
+                    // Older TV browsers may accept the option without honoring it.
+                    track.scrollLeft = left;
+                    App.$homeRows.scrollTop = top;
+                } else {
+                    try { nextCard.focus(); } catch (e) {}
+                }
+            }
         }
         if (nextRow) { nextRow.classList.add('is-active'); }
 
@@ -15644,6 +15694,13 @@ var App = App || {};
             if (typeof App.bindSearchShellEvents === 'function') {
                 App.bindSearchShellEvents();
             }
+            window.addEventListener('resize', function () {
+                if (App.livePreviewActive) { App.applyLivePreviewDisplayRect(); }
+                if (App.uiState === 'browse' && App.isHomeDash()) {
+                    App.updateHomeFocusUi();
+                    App.loadVisibleHomeImages();
+                }
+            });
             document.addEventListener('keydown', App.onKeyDown);
             document.addEventListener('keyup', function (e) {
                 if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||
