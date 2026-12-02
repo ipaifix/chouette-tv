@@ -785,7 +785,7 @@ var Storage = (function () {
                                 else { loadLegacyCatalogCache(done); }
                             }, function (item, type) {
                                 if (typeof Xtream === 'undefined' || !base || !user || !pass) { return item; }
-                                if (type === 'live') { item.url = Xtream.liveStreamUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, 'ts'); }
+                                if (type === 'live') { item.url = Xtream.liveStreamUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, Xtream.liveFormat()); }
                                 if (type === 'vod') { item.url = Xtream.movieUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, item.extension); }
                                 return item;
                             });
@@ -1010,7 +1010,6 @@ var I18n = (function () {
             "Aucune source enregistrée": "No saved source",
             "▲▼ naviguer · OK ouvrir · BACK fermer": "▲▼ navigate · OK open · BACK close",
             "◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour": "◀▶ avatar · ↓ button · ↑ avatars · OK select · BACK back",
-            "Modifiez votre source IPTV, puis enregistrez pour recharger le catalogue.": "Edit your IPTV source, then save to reload the catalog.",
             "Source IPTV": "IPTV source",
             "Langue": "Language",
             "Profils": "Profiles",
@@ -1207,7 +1206,7 @@ var I18n = (function () {
             "Profil enregistré": "Profile saved",
             "Choisissez un nom pour ce profil": "Choose a name for this profile",
             "Choisissez un avatar pour ce profil.": "Choose an avatar for this profile.",
-            "Pour changer de profil, sélectionnez le logo dans le menu.": "Select the logo in the menu to switch profiles.",
+            "Choisissez le nom et l'avatar de ce profil.": "Choose the name and avatar for this profile.",
             "8 profils maximum": "8 profiles maximum",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "This item is no longer available, but it can be removed from the list.",
             "Chargement des informations…": "Loading information…",
@@ -1352,7 +1351,6 @@ var I18n = (function () {
             "Aucune source enregistrée": "Geen bron opgeslagen",
             "▲▼ naviguer · OK ouvrir · BACK fermer": "▲▼ navigeren · OK openen · BACK sluiten",
             "◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour": "◀▶ avatar · ↓ knop · ↑ avatars · OK kiezen · BACK terug",
-            "Modifiez votre source IPTV, puis enregistrez pour recharger le catalogue.": "Pas je IPTV-bron aan en sla op om de catalogus te herladen.",
             "Source IPTV": "IPTV-bron",
             "Langue": "Taal",
             "Profils": "Profielen",
@@ -1549,7 +1547,7 @@ var I18n = (function () {
             "Profil enregistré": "Profiel opgeslagen",
             "Choisissez un nom pour ce profil": "Kies een naam voor dit profiel",
             "Choisissez un avatar pour ce profil.": "Kies een avatar voor dit profiel.",
-            "Pour changer de profil, sélectionnez le logo dans le menu.": "Selecteer het logo in het menu om van profiel te wisselen.",
+            "Choisissez le nom et l'avatar de ce profil.": "Kies de naam en de avatar van dit profiel.",
             "8 profils maximum": "Maximaal 8 profielen",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "Dit item is niet meer beschikbaar, maar kan uit de lijst worden verwijderd.",
             "Chargement des informations…": "Informatie laden…",
@@ -1928,6 +1926,19 @@ var Xtream = (function () {
         seriesInfoCache = Object.create(null);
     }
 
+    function isTizenAvplay() {
+        try {
+            return typeof webapis === 'object' && !!webapis.avplay;
+        } catch (unavailable) {
+            return false;
+        }
+    }
+
+    /* Browsers play HLS (.m3u8); the Tizen AVPlay transport expects raw .ts. */
+    function liveFormat() {
+        return isTizenAvplay() ? 'ts' : 'm3u8';
+    }
+
     function liveStreamUrl(base, user, pass, streamId, format) {
         var ext = (format === 'm3u8') ? 'm3u8' : 'ts';
         return base + '/live/' + encodeURIComponent(user) + '/' + encodeURIComponent(pass) +
@@ -1984,9 +1995,13 @@ var Xtream = (function () {
         if (catData && catData.length) {
             for (i = 0; i < catData.length; i++) {
                 var cat = catData[i];
-                if (!cat || cat.category_id == null) { continue; }
-                var cid = String(cat.category_id);
-                var cname = cat.category_name || ('Category ' + cid);
+                if (!cat) { continue; }
+                /* Real Xtream servers return { num, name, stream_id, stream_icon };
+                   some forks use { category_id, category_name }. Accept both. */
+                var rawId = cat.category_id != null ? cat.category_id : (cat.stream_id != null ? cat.stream_id : null);
+                if (rawId == null || rawId === '') { continue; }
+                var cid = String(rawId);
+                var cname = cat.category_name || cat.name || ('Category ' + cid);
                 catMap[cid] = cname;
                 categories.push({ id: cid, name: cname });
             }
@@ -2117,7 +2132,7 @@ var Xtream = (function () {
             return loadIncremental(base, user, pass, opts, onDone, onError);
         }
 
-        var format = opts.format || 'ts';
+        var format = opts.format || liveFormat();
         var pending = 6;
         var liveCats = { data: [] };
         var liveStreams = null;
@@ -2439,6 +2454,7 @@ var Xtream = (function () {
         parseM3uCredentials: parseM3uCredentials,
         movieUrl: movieUrl,
         liveStreamUrl: liveStreamUrl,
+        liveFormat: liveFormat,
         epgUrl: epgUrl,
         seriesEpisodeUrl: seriesEpisodeUrl
     };
@@ -3469,6 +3485,8 @@ var Player = (function createPlaybackController() {
         h = Number(h) || 0;
         var longEdge = Math.max(w, h);
         var shortEdge = Math.min(w, h);
+        if (longEdge >= 7600 || shortEdge >= 4300) { return '8K UHD'; }
+        if (longEdge >= 5000 || shortEdge >= 2700) { return '5K UHD'; }
         if (longEdge >= 3800 || shortEdge >= 2100) { return '4K UHD'; }
         if (longEdge >= 2500 || shortEdge >= 1400) { return 'QHD'; }
         if (longEdge >= 1800 || shortEdge >= 1000) { return 'FHD'; }
@@ -3996,6 +4014,9 @@ var App = App || {};
     App.continueFilter = null; /* null | 'vod' | 'series' for Continue watching */
     App.recentIndices = []; /* indices into App.channels for "Derniers ajouts" */
     App.openedFromFavorites = false; /* series opened from ★ Favoris → back to that list */
+    App.seriesBackFocus = null; /* content/favorites row index of the entered series, restored on Back */
+    App.seasonsBackFocus = null; /* seasons row index of the entered season, restored on Back */
+    App.categoriesBackFocus = null; /* categories row index of the entered entry, restored on Back */
 
 
     App.vodBarVisible = false;
@@ -4488,7 +4509,7 @@ var App = App || {};
             ((cat[type] && cat[type].items) || []).forEach(function (item) {
                 var id = item.streamId || item.id;
                 if (item.url) { return; }
-                item.url = type === 'live' ? Xtream.liveStreamUrl(base, creds.user, creds.pass, id, 'ts')
+                item.url = type === 'live' ? Xtream.liveStreamUrl(base, creds.user, creds.pass, id, Xtream.liveFormat())
                     : Xtream.movieUrl(base, creds.user, creds.pass, id, item.extension);
             });
         });
@@ -7205,13 +7226,18 @@ var App = App || {};
                 continue;
             }
             if (App.listLevel === 'categories') {
+                var catStep = (window.innerHeight || 1080) <= 800 ? 180 : 230;
+                /* Two-card margin: a focus move shifts the track by at most
+                   one cardStep, so the neighbours of the viewport must keep
+                   their loaded images or the row flashes on every click. */
+                var imgMargin = 2 * catStep;
                 var left = track.scrollLeft || 0;
                 var right = left + (track.clientWidth || rowsHost.clientWidth || 1200);
                 for (var vc = 0; vc < cards.length; vc++) {
                     var visibleCard = cards[vc];
                     if (!visibleCard.classList || !visibleCard.classList.contains('home-card')) { continue; }
-                    if (visibleCard.offsetLeft + visibleCard.offsetWidth >= left - 230 &&
-                        visibleCard.offsetLeft <= right + 230) {
+                    if (visibleCard.offsetLeft + visibleCard.offsetWidth >= left - imgMargin &&
+                        visibleCard.offsetLeft <= right + imgMargin) {
                         App.loadHomeCardImage(visibleCard);
                     } else { unloadImage(visibleCard); }
                 }
@@ -7339,24 +7365,49 @@ var App = App || {};
             var end = Math.min(n, selected + 10);
             var key = start + ':' + end + ':' + cardStep;
             if (track.getAttribute('data-window') === key) { continue; }
-            App.releaseHomeArtwork(track);
-            track.textContent = '';
+
+            /* Recycle the existing cards (and their loaded images) so that a
+               small window shift on focus change does not re-fetch every
+               poster of the row. Only the cards entering the window are
+               created, and the cards leaving it get their images released. */
+            var oldCards = {};
+            var spacers = [];
+            for (var s = 0; s < track.childNodes.length; s++) {
+                var child = track.childNodes[s];
+                track.removeChild(child);
+                if (child.classList && child.classList.contains('home-row-spacer')) {
+                    spacers.push(child);
+                } else if (child.getAttribute) {
+                    oldCards[child.getAttribute('data-item')] = child;
+                }
+            }
+            var nextCards = {};
             if (start) {
-                var before = document.createElement('span');
+                var before = spacers.pop() || document.createElement('span');
                 before.className = 'home-row-spacer';
                 before.style.width = (start * cardStep) + 'px';
                 track.appendChild(before);
             }
             for (var j = start; j < end; j++) {
-                var rowItem = row.id.indexOf('category:') === 0 || row.id === 'other'
-                    ? App.sectionCardForItem(row.items[j]) : row.items[j];
-                track.appendChild(App.createHomeCard(rowItem, i, j));
+                var card = oldCards[String(j)];
+                if (!card) {
+                    var rowItem = row.id.indexOf('category:') === 0 || row.id === 'other'
+                        ? App.sectionCardForItem(row.items[j]) : row.items[j];
+                    card = App.createHomeCard(rowItem, i, j);
+                }
+                nextCards[String(j)] = card;
+                track.appendChild(card);
             }
             if (end < n) {
-                var after = document.createElement('span');
+                var after = spacers.pop() || document.createElement('span');
                 after.className = 'home-row-spacer';
                 after.style.width = ((n - end) * cardStep) + 'px';
                 track.appendChild(after);
+            }
+            for (var left in oldCards) {
+                if (oldCards.hasOwnProperty(left) && !nextCards[left]) {
+                    unloadImage(oldCards[left]);
+                }
             }
             track.setAttribute('data-window', key);
         }
@@ -7672,6 +7723,7 @@ var App = App || {};
             }
             App.setContentType('series');
             App.openedFromFavorites = false;
+            App.seriesBackFocus = null; /* opened from home card: no content row to restore */
             App.activeSeries = seriesItem;
             App.toast(I18n.t('Chargement de {name}…', { name: seriesItem.name }));
             App.seriesLoading = true;
@@ -8211,6 +8263,9 @@ var App = App || {};
         App.activeSeason = null;
         App.seriesSeasons = [];
         App.homeBrandFocused = false;
+        App.seriesBackFocus = null;
+        App.seasonsBackFocus = null;
+        App.categoriesBackFocus = null;
         if (typeof App.buildHomeRows === 'function') {
             App.buildHomeRows();
         } else {
@@ -8262,6 +8317,7 @@ var App = App || {};
         App.activeSeries = null;
         App.activeSeason = null;
         App.seriesSeasons = [];
+        App.categoriesBackFocus = null;
         if (typeof App.markListWindowDirty === 'function') {
             App.markListWindowDirty();
         }
@@ -8347,6 +8403,8 @@ var App = App || {};
         App.activeSeries = null;
         App.activeSeason = null;
         App.seriesSeasons = [];
+        App.seriesBackFocus = null;
+        App.seasonsBackFocus = null;
         if (typeof App.markPosterSourceDirty === 'function') {
             App.markPosterSourceDirty();
         }
@@ -8377,6 +8435,7 @@ var App = App || {};
 
     App.openSeasons = function (seasons, restoreFocus) {
         App.seriesSeasons = seasons || [];
+        App.seasonsBackFocus = null;
         App.activeSeason = null;
         App.listLevel = 'seasons';
         App.buildListRows();
@@ -8684,10 +8743,12 @@ var App = App || {};
             return;
         }
         if (row.kind === 'continue') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openContinueWatching(row.filter);
             return;
         }
         if (row.kind === 'favorites') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openFavorites();
             return;
         }
@@ -8703,6 +8764,7 @@ var App = App || {};
                 return;
             }
             if (App.contentType === 'series' || favItem.kind === 'series') {
+                App.seriesBackFocus = App.focusedIndex;
                 if (App.showDetails) { App.showDetails(favItem); return; }
                 App.openedFromFavorites = true;
                 App.activeSeries = favItem;
@@ -8749,6 +8811,7 @@ var App = App || {};
             return;
         }
         if (row.kind === 'category') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openContentList(row.catId);
             App.rememberMenu();
             return;
@@ -8769,6 +8832,7 @@ var App = App || {};
         }
         if (row.kind === 'series') {
             var seriesItem = App.channels[row.channelIndex];
+            App.seriesBackFocus = App.focusedIndex;
             if (App.showDetails && seriesItem) { App.showDetails(seriesItem); return; }
             if (!seriesItem) {
                 App.toast(I18n.t('Série introuvable'));
@@ -8794,6 +8858,7 @@ var App = App || {};
             return;
         }
         if (row.kind === 'season') {
+            App.seasonsBackFocus = App.focusedIndex;
             App.openEpisodes(App.seriesSeasons[row.seasonIndex]);
             App.rememberMenu();
             return;
@@ -8832,14 +8897,16 @@ var App = App || {};
             if (App.continueFilter === 'vod' || App.continueFilter === 'series') {
                 App.setContentType(App.continueFilter);
                 if (App.categories.length) {
-                    App.openCategories();
+                    App.openCategories(App.categoriesBackFocus != null
+                        ? App.categoriesBackFocus : undefined);
                 } else {
                     App.openContentList(null);
                 }
             } else if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: App.homeRailIndexForHome ? App.homeRailIndexForHome() : 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -8855,7 +8922,8 @@ var App = App || {};
                 App.setContentType('live');
             }
             if (App.categories.length) {
-                App.openCategories();
+                App.openCategories(App.categoriesBackFocus != null
+                    ? App.categoriesBackFocus : undefined);
             } else if (App.useTypeMenu()) {
                 App.openTypes();
             } else {
@@ -8866,7 +8934,8 @@ var App = App || {};
         }
         if (App.listLevel === 'episodes') {
             App.rememberMenu();
-            App.openSeasons(App.seriesSeasons);
+            App.openSeasons(App.seriesSeasons, App.seasonsBackFocus != null
+                ? App.seasonsBackFocus : undefined);
             App.rememberMenu();
             return;
         }
@@ -8874,23 +8943,26 @@ var App = App || {};
             App.rememberMenu();
             if (App.openedFromFavorites) {
                 App.openedFromFavorites = false;
-                App.openFavorites();
+                App.openFavorites(App.seriesBackFocus != null
+                    ? App.seriesBackFocus : undefined);
                 App.rememberMenu();
                 return;
             }
-            App.openContentList(App.activeCategoryId);
+            App.openContentList(App.activeCategoryId, App.seriesBackFocus != null
+                ? App.seriesBackFocus : undefined);
             App.rememberMenu();
             return;
         }
         if (App.listLevel === 'content') {
             App.rememberMenu();
             if ((App.usesBrowseShell && App.usesBrowseShell()) || App.categories.length) {
-                App.openCategories();
+                App.openCategories(App.categoriesBackFocus != null
+                    ? App.categoriesBackFocus : undefined);
             } else if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: App.homeRailIndexForHome
-                        ? App.homeRailIndexForHome() : 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -8906,8 +8978,8 @@ var App = App || {};
             if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: App.homeRailIndexForHome
-                        ? App.homeRailIndexForHome() : 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -9466,6 +9538,7 @@ var App = App || {};
     App.openSeriesFromSearch = function (seriesItem) {
         App.setContentType('series');
         App.openedFromFavorites = false;
+        App.seriesBackFocus = null; /* opened from search: no content row to restore */
         App.activeCategoryId = seriesItem.categoryId || App.activeCategoryId;
         App.activeSeries = seriesItem;
         clearTimeout(App.searchDebounceTimer);
@@ -9895,6 +9968,7 @@ var App = App || {};
                 App.$sourceStatus.textContent = active ? I18n.t('Source active : {source}', {
                     source: I18n.t(active === 'xtream' ? 'Compte IPTV (Xtream)' : 'Playlist M3U')
                 }) : I18n.t('Aucune source enregistrée');
+                App.$sourceStatus.classList.toggle('is-empty', !active);
                 selectSource(active || 'xtream');
                 focusIndex = App.settingsFocus;
             }
@@ -15048,12 +15122,15 @@ var App = App || {};
         var from = items[App.settingsFocus].getBoundingClientRect();
         var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
         var forward = key === App.KEY.RIGHT || key === App.KEY.DOWN;
+        /* Subpixel tolerance: zero-gap rows can overlap < 1px after layout
+         * rounding, which would misclassify the adjacent row as same-row. */
+        var EPS = 0.5;
         var best = -1, nearest = Infinity, alignment = Infinity;
         items.forEach(function (item, index) {
             if (item.disabled || index === App.settingsFocus) { return; }
             var rect = item.getBoundingClientRect();
             if (!rect.width || !rect.height) { return; }
-            var sameRow = rect.top < from.bottom && rect.bottom > from.top;
+            var sameRow = rect.top < from.bottom - EPS && rect.bottom > from.top + EPS;
             if (sameRow !== horizontal) { return; }
             var distance = horizontal ? rect.left - from.left : rect.top - from.top;
             if (!forward) { distance = -distance; }
@@ -15314,7 +15391,7 @@ var App = App || {};
         var url = opts.source ? opts.source.m3u : Storage.get(Storage.KEYS.playlistUrl);
         var displayedProgress = false;
         App.catalogRequestActive = true;
-        var loadOptions = { format: 'ts', incremental: true, onProgress: function (catalog) {
+        var loadOptions = { format: Xtream.liveFormat(), incremental: true, onProgress: function (catalog) {
             if (!stillCurrent() || soft || opts.source) { return; }
             if (displayedProgress) { App.applyCatalogSoft(catalog); }
             else if (!App.hasCatalogContent()) {

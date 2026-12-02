@@ -66,8 +66,9 @@ test('Xtream accepts a VOD-only account and encodes live credentials consistentl
         return result;
     }
     assert.equal(catalog([]).vod.items.length, 1);
+    const { Xtream } = load('xtream', { Http: { get() {} } });
     assert.equal(catalog([{ stream_id: 2 }]).live.items[0].url,
-        'https://example.test/live/a%2Fb/p%3F%23%25/2.ts');
+        'https://example.test/live/a%2Fb/p%3F%23%25/2.' + Xtream.liveFormat());
 });
 
 test('Xtream marks only failed content endpoints as partial', () => {

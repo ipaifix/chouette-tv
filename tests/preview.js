@@ -4,7 +4,16 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../app');
+const fixtureRoot = path.resolve(__dirname, 'fixtures');
+const clipFile = name => path.join(fixtureRoot, 'generated', 'clips', name);
+function ensureDemoMedia() {
+    if (fs.existsSync(clipFile('720p.ts')) && fs.existsSync(clipFile('2160p.ts'))) { return; }
+    console.log('Demo media missing — generating with ffmpeg…');
+    const built = spawnSync(process.execPath, [path.join(fixtureRoot, 'build.js')], { stdio: 'inherit' });
+    if (built.status !== 0) { console.warn('Media generation failed; demo live streams will 404 until you re-run tests/fixtures/build.js.'); }
+}
 const stress = process.argv.includes('--stress');
 const gallery = process.argv.includes('--gallery');
 const galleryNames = {
@@ -88,13 +97,35 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify(data));
         return;
     }
+    const clipMatch = /^\/live\/demo\/demo\/(\d+)\.ts$/.exec(url.pathname) || /^\/demo-(\d+)\.ts$/.exec(url.pathname);
+    if (clipMatch) {
+        /* Live demo channels play a real MPEG-TS clip: channel 1 is 4K
+         * (drives the "4K UHD" quality badge), the others stay HD. */
+        const file = clipFile(url.pathname.startsWith('/live/') && clipMatch[1] === '1' ? '2160p.ts' : '720p.ts');
+        if (!fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+        res.setHeader('Content-Type', 'video/mp2t');
+        fs.createReadStream(file).pipe(res); return;
+    }
+    if (url.pathname.startsWith('/fixtures/')) {
+        const file = path.resolve(fixtureRoot, '.' + url.pathname.slice('/fixtures/'.length));
+        if (!file.startsWith(fixtureRoot + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+            res.writeHead(404); res.end(); return;
+        }
+        const fixtureTypes = { '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t' };
+        res.setHeader('Content-Type', fixtureTypes[path.extname(file)] || 'application/octet-stream');
+        fs.createReadStream(file).pipe(res); return;
+    }
     const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
         res.writeHead(404); res.end(); return;
     }
     const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css',
-        '.png': 'image/png', '.svg': 'image/svg+xml' };
+        '.png': 'image/png', '.svg': 'image/svg+xml', '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t' };
     res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
     fs.createReadStream(file).pipe(res);
 });
-server.listen(0, '127.0.0.1', () => console.log(`Preview: http://127.0.0.1:${server.address().port} — identifiants fictifs demo/demo`));
+ensureDemoMedia();
+server.listen(0, '127.0.0.1', () => {
+    console.log(`Preview: http://127.0.0.1:${server.address().port} — identifiants fictifs demo/demo`);
+    console.log(`HLS démo (720p→8K): http://127.0.0.1:${server.address().port}/fixtures/master.m3u8`);
+});

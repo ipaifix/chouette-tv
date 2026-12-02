@@ -70,6 +70,19 @@ var Xtream = (function () {
         seriesInfoCache = Object.create(null);
     }
 
+    function isTizenAvplay() {
+        try {
+            return typeof webapis === 'object' && !!webapis.avplay;
+        } catch (unavailable) {
+            return false;
+        }
+    }
+
+    /* Browsers play HLS (.m3u8); the Tizen AVPlay transport expects raw .ts. */
+    function liveFormat() {
+        return isTizenAvplay() ? 'ts' : 'm3u8';
+    }
+
     function liveStreamUrl(base, user, pass, streamId, format) {
         var ext = (format === 'm3u8') ? 'm3u8' : 'ts';
         return base + '/live/' + encodeURIComponent(user) + '/' + encodeURIComponent(pass) +
@@ -126,9 +139,13 @@ var Xtream = (function () {
         if (catData && catData.length) {
             for (i = 0; i < catData.length; i++) {
                 var cat = catData[i];
-                if (!cat || cat.category_id == null) { continue; }
-                var cid = String(cat.category_id);
-                var cname = cat.category_name || ('Category ' + cid);
+                if (!cat) { continue; }
+                /* Real Xtream servers return { num, name, stream_id, stream_icon };
+                   some forks use { category_id, category_name }. Accept both. */
+                var rawId = cat.category_id != null ? cat.category_id : (cat.stream_id != null ? cat.stream_id : null);
+                if (rawId == null || rawId === '') { continue; }
+                var cid = String(rawId);
+                var cname = cat.category_name || cat.name || ('Category ' + cid);
                 catMap[cid] = cname;
                 categories.push({ id: cid, name: cname });
             }
@@ -259,7 +276,7 @@ var Xtream = (function () {
             return loadIncremental(base, user, pass, opts, onDone, onError);
         }
 
-        var format = opts.format || 'ts';
+        var format = opts.format || liveFormat();
         var pending = 6;
         var liveCats = { data: [] };
         var liveStreams = null;
@@ -581,6 +598,7 @@ var Xtream = (function () {
         parseM3uCredentials: parseM3uCredentials,
         movieUrl: movieUrl,
         liveStreamUrl: liveStreamUrl,
+        liveFormat: liveFormat,
         epgUrl: epgUrl,
         seriesEpisodeUrl: seriesEpisodeUrl
     };

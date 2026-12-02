@@ -162,7 +162,7 @@ var App = App || {};
         var url = opts.source ? opts.source.m3u : Storage.get(Storage.KEYS.playlistUrl);
         var displayedProgress = false;
         App.catalogRequestActive = true;
-        var loadOptions = { format: 'ts', incremental: true, onProgress: function (catalog) {
+        var loadOptions = { format: Xtream.liveFormat(), incremental: true, onProgress: function (catalog) {
             if (!stillCurrent() || soft || opts.source) { return; }
             if (displayedProgress) { App.applyCatalogSoft(catalog); }
             else if (!App.hasCatalogContent()) {

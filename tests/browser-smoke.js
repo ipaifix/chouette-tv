@@ -186,6 +186,29 @@ async function main() {
         await page.setViewportSize({ width: 1920, height: 1080 });
         console.log('PASS live category rows, guide focus and compact menu');
 
+        for (const [width, height] of [[2560, 1440], [3840, 2160]]) {
+            await page.setViewportSize({ width, height });
+            const layout = await page.evaluate(() => {
+                const nav = document.querySelector('#home-rail-nav');
+                const right = nav.getBoundingClientRect().right;
+                return {
+                    clipped: Array.from(nav.children).filter(el => el.offsetWidth && el.getBoundingClientRect().right - right > 1)
+                        .map(el => el.dataset.railId),
+                    overflow: document.documentElement.scrollWidth - innerWidth,
+                    compact: matchMedia('(max-width: 1440px)').matches,
+                    short: matchMedia('(max-height: 800px)').matches,
+                    rows: document.querySelectorAll('#home-rows .home-row').length
+                };
+            });
+            assert.deepEqual(layout.clipped, []);
+            assert.equal(layout.overflow, 0);
+            assert.equal(layout.compact, false);
+            assert.equal(layout.short, false);
+            assert.ok(layout.rows >= 2);
+        }
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        console.log('PASS 2K and 4K TV viewports keep the full layout without overflow');
+
         await page.evaluate(() => {
             App.toggleFavoriteChannel(App.catalogItems('live')[1]);
             App.enterType('live');

@@ -11,8 +11,14 @@ app/.tizen-rds/
 # Local agent instructions (not for the public repo)
 AGENTS.md
 
+# Local IDE state (Tizen plugin project pointer)
+.vscode/
+
 # Local-only preview server patch (port bind for Docker)
 tests/preview.local.js
+
+# Synthesized demo media generated locally by tests/fixtures/build.js
+tests/fixtures/generated/
 
 # Private branding, source accounts, reports, drafts and generated variants
 private/

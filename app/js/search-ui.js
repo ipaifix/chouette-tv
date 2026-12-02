@@ -540,6 +540,7 @@ var App = App || {};
     App.openSeriesFromSearch = function (seriesItem) {
         App.setContentType('series');
         App.openedFromFavorites = false;
+        App.seriesBackFocus = null; /* opened from search: no content row to restore */
         App.activeCategoryId = seriesItem.categoryId || App.activeCategoryId;
         App.activeSeries = seriesItem;
         clearTimeout(App.searchDebounceTimer);

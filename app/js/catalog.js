@@ -443,7 +443,7 @@ var App = App || {};
             ((cat[type] && cat[type].items) || []).forEach(function (item) {
                 var id = item.streamId || item.id;
                 if (item.url) { return; }
-                item.url = type === 'live' ? Xtream.liveStreamUrl(base, creds.user, creds.pass, id, 'ts')
+                item.url = type === 'live' ? Xtream.liveStreamUrl(base, creds.user, creds.pass, id, Xtream.liveFormat())
                     : Xtream.movieUrl(base, creds.user, creds.pass, id, item.extension);
             });
         });

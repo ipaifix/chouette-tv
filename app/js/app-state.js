@@ -353,6 +353,9 @@ var App = App || {};
     App.continueFilter = null; /* null | 'vod' | 'series' for Continue watching */
     App.recentIndices = []; /* indices into App.channels for "Derniers ajouts" */
     App.openedFromFavorites = false; /* series opened from ★ Favoris → back to that list */
+    App.seriesBackFocus = null; /* content/favorites row index of the entered series, restored on Back */
+    App.seasonsBackFocus = null; /* seasons row index of the entered season, restored on Back */
+    App.categoriesBackFocus = null; /* categories row index of the entered entry, restored on Back */
 
 
     App.vodBarVisible = false;

@@ -77,12 +77,10 @@
         </div>
       </div>
       <div id="settings-source" class="hidden">
-        <p class="settings-intro" data-i18n>Modifiez votre source IPTV, puis enregistrez pour recharger le catalogue.</p>
         <div class="btn-row">
           <button id="source-xtream" type="button" data-i18n>Compte IPTV (Xtream)</button>
           <button id="source-m3u" type="button" data-i18n>Playlist M3U</button>
         </div>
-        <p id="source-status" class="settings-note"></p>
         <div id="source-account-fields">
           <label for="setting-xtream-server" data-i18n>Adresse du serveur</label>
           <input readonly id="setting-xtream-server" placeholder="https://example.com:8080" type="text">
@@ -103,6 +101,7 @@
         </div>
         <label for="setting-epg" data-i18n>Guide TV (facultatif)</label>
         <input readonly placeholder="https://example.invalid/guide.xml" id="setting-epg" type="text">
+        <p id="source-status" class="settings-note"></p>
         <div class="btn-row">
           <button id="setting-save" type="button" data-i18n>Enregistrer et recharger</button>
         </div>
@@ -111,7 +110,7 @@
         <div class="wizard-actions wizard-actions-row" id="settings-lang-actions"></div>
       </div>
       <div id="settings-profile" class="hidden">
-        <p class="settings-intro" data-i18n>Pour changer de profil, sélectionnez le logo dans le menu.</p>
+        <p class="settings-intro" data-i18n>Choisissez le nom et l'avatar de ce profil.</p>
         <label for="setting-profile-name" data-i18n>Nom du profil</label>
         <input readonly id="setting-profile-name" maxlength="24" type="text" data-i18n-attr="placeholder" placeholder="Nom du profil">
         <div class="settings-section" data-i18n>Avatar</div>
@@ -197,6 +196,7 @@
   </section>
   <div class="hidden" role="status" id="toast"></div>
   <script src="$WEBAPIS/webapis/webapis.js"></script>
+  <script charset="utf-8" src="js/lib/hls.js"></script>
   <script charset="utf-8" src="js/app.bundle.js"></script>
 </body>
 </html>

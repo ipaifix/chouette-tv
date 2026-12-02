@@ -569,7 +569,7 @@ var Storage = (function () {
                                 else { loadLegacyCatalogCache(done); }
                             }, function (item, type) {
                                 if (typeof Xtream === 'undefined' || !base || !user || !pass) { return item; }
-                                if (type === 'live') { item.url = Xtream.liveStreamUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, 'ts'); }
+                                if (type === 'live') { item.url = Xtream.liveStreamUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, Xtream.liveFormat()); }
                                 if (type === 'vod') { item.url = Xtream.movieUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, item.extension); }
                                 return item;
                             });

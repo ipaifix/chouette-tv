@@ -760,6 +760,8 @@ var Player = (function createPlaybackController() {
         h = Number(h) || 0;
         var longEdge = Math.max(w, h);
         var shortEdge = Math.min(w, h);
+        if (longEdge >= 7600 || shortEdge >= 4300) { return '8K UHD'; }
+        if (longEdge >= 5000 || shortEdge >= 2700) { return '5K UHD'; }
         if (longEdge >= 3800 || shortEdge >= 2100) { return '4K UHD'; }
         if (longEdge >= 2500 || shortEdge >= 1400) { return 'QHD'; }
         if (longEdge >= 1800 || shortEdge >= 1000) { return 'FHD'; }

@@ -188,6 +188,7 @@ var App = App || {};
                 App.$sourceStatus.textContent = active ? I18n.t('Source active : {source}', {
                     source: I18n.t(active === 'xtream' ? 'Compte IPTV (Xtream)' : 'Playlist M3U')
                 }) : I18n.t('Aucune source enregistrée');
+                App.$sourceStatus.classList.toggle('is-empty', !active);
                 selectSource(active || 'xtream');
                 focusIndex = App.settingsFocus;
             }

@@ -45,14 +45,14 @@ test('the entire offline snapshot omits authenticated URLs and rebuilds them fro
     const catalog = empty();
     Object.assign(catalog, { base: 'https://provider.invalid', username: 'synthetic-user', password: 'synthetic-secret',
         epgUrl: 'https://provider.invalid/xmltv.php?password=synthetic-secret' });
-    catalog.live.items = [{ kind: 'live', streamId: '7', id: 'epg-7', name: 'Seven', url: Xtream.liveStreamUrl(catalog.base, catalog.username, catalog.password, '7'), _searchText: 'seven' }];
+    catalog.live.items = [{ kind: 'live', streamId: '7', id: 'epg-7', name: 'Seven', url: Xtream.liveStreamUrl(catalog.base, catalog.username, catalog.password, '7', Xtream.liveFormat()), _searchText: 'seven' }];
     catalog.vod.items = [{ kind: 'vod', streamId: '8', name: 'Film', extension: 'mkv', url: Xtream.movieUrl(catalog.base, catalog.username, catalog.password, '8', 'mkv') }];
     App.persistCatalogCache('opaque', catalog);
     assert.doesNotMatch(JSON.stringify(saved), /synthetic-user|synthetic-secret|_searchText|xmltv\.php/);
     assert.equal(catalog.live.items[0].url.includes('synthetic-secret'), true, 'active model remains playable');
     App.xtreamFromStorage = () => ({ server: catalog.base, user: 'new-user', pass: 'new-pass' });
     App.restoreCatalogUrls(saved.catalog);
-    assert.equal(saved.catalog.live.items[0].url, 'https://provider.invalid/live/new-user/new-pass/7.ts');
+    assert.equal(saved.catalog.live.items[0].url, 'https://provider.invalid/live/new-user/new-pass/7.' + Xtream.liveFormat());
     assert.equal(saved.catalog.vod.items[0].url, 'https://provider.invalid/movie/new-user/new-pass/8.mkv');
 });
 
@@ -139,6 +139,44 @@ test('HTTP cancellation aborts the transport silently and late callbacks cannot 
     const cancel = Http.get('synthetic', {}, () => { published++; }, assert.fail);
     const lateLoad = xhr.onload; cancel(); xhr.status = 200; xhr.responseText = 'late'; lateLoad();
     assert.equal(aborted, 1); assert.equal(published, 0);
+});
+
+test('xtream categories accept the stream_id/name convention so real servers are not "Category N"', async () => {
+    const { Xtream } = load(['xtream'], { Http: { get(url, options, done) {
+        const action = new URL(url).searchParams.get('action');
+        setTimeout(() => done(JSON.stringify({
+            get_live_categories: [{ num: '0', name: 'Sport', stream_id: '21', stream_icon: 'https://example.invalid/s.png' }],
+            get_vod_categories: [{ num: '0', name: 'Action', stream_id: '21' }],
+            get_series_categories: [{ category_id: '1', category_name: 'Drama' }],
+            get_live_streams: [{ stream_id: 1, name: 'Ch1', category_id: '21' }],
+            get_vod_streams: [{ stream_id: 2, name: 'Film', category_id: '21' }],
+            get_series: [{ series_id: 3, name: 'Serie', category_id: '1' }]
+        }[action] || [])), 0);
+        return () => {};
+    } } });
+    const catalog = await new Promise((resolve, reject) => Xtream.load('https://example.invalid', 'u', 'p', {}, resolve, reject));
+    assert.deepEqual(plain(catalog.vod.categories), [{ id: '21', name: 'Action' }]);
+    assert.deepEqual(plain(catalog.live.categories), [{ id: '21', name: 'Sport' }]);
+    assert.deepEqual(plain(catalog.series.categories), [{ id: '1', name: 'Drama' }]);
+});
+
+test('incremental xtream load keeps real category names when the category list wins over streams', async () => {
+    const { Xtream } = load(['data-jobs', 'xtream'], { Http: { get(url, options, done) {
+        const action = new URL(url).searchParams.get('action');
+        const payloads = {
+            get_live_streams: [{ stream_id: 1, name: 'Ch1', category_id: '21' }],
+            get_vod_streams: [{ stream_id: 2, name: 'Film', category_id: '21' }],
+            get_series: [{ series_id: 3, name: 'Serie', category_id: '1' }],
+            get_live_categories: [{ num: '0', name: 'Sport', stream_id: '21' }],
+            get_vod_categories: [{ num: '0', name: 'Action', stream_id: '21' }],
+            get_series_categories: [{ num: '0', name: 'Drama', stream_id: '1' }]
+        };
+        setTimeout(() => done(JSON.stringify(payloads[action] || [])), 0);
+        return () => {};
+    } } });
+    const catalog = await new Promise((resolve, reject) => Xtream.load('https://example.invalid', 'u', 'p', { incremental: true }, resolve, reject));
+    assert.deepEqual(plain(catalog.vod.categories), [{ id: '21', name: 'Action' }]);
+    assert.deepEqual(plain(catalog.series.categories), [{ id: '1', name: 'Drama' }]);
 });
 
 test('incremental JSON reader handles escaped delimiters and yields without retaining raw records', async () => {
@@ -307,7 +345,7 @@ test('replacing a catalog request cancels its transport and settles its settings
     let aborts = 0, settled = 0;
     const { App } = load(['boot'], {
         Storage: { KEYS: { playlistUrl: 'url' }, get: () => '' },
-        Xtream: { load: () => () => { aborts++; } }
+        Xtream: { load: () => () => { aborts++; }, liveFormat: () => 'ts' }
     });
     Object.assign(App, { catalogSourceFingerprint: () => 'source',
         xtreamFromStorage: () => ({ server: 'https://example.invalid', user: 'demo', pass: 'test' }), toast() {} });

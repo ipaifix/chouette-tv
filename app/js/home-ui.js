@@ -764,13 +764,18 @@ var App = App || {};
                 continue;
             }
             if (App.listLevel === 'categories') {
+                var catStep = (window.innerHeight || 1080) <= 800 ? 180 : 230;
+                /* Two-card margin: a focus move shifts the track by at most
+                   one cardStep, so the neighbours of the viewport must keep
+                   their loaded images or the row flashes on every click. */
+                var imgMargin = 2 * catStep;
                 var left = track.scrollLeft || 0;
                 var right = left + (track.clientWidth || rowsHost.clientWidth || 1200);
                 for (var vc = 0; vc < cards.length; vc++) {
                     var visibleCard = cards[vc];
                     if (!visibleCard.classList || !visibleCard.classList.contains('home-card')) { continue; }
-                    if (visibleCard.offsetLeft + visibleCard.offsetWidth >= left - 230 &&
-                        visibleCard.offsetLeft <= right + 230) {
+                    if (visibleCard.offsetLeft + visibleCard.offsetWidth >= left - imgMargin &&
+                        visibleCard.offsetLeft <= right + imgMargin) {
                         App.loadHomeCardImage(visibleCard);
                     } else { unloadImage(visibleCard); }
                 }
@@ -898,24 +903,49 @@ var App = App || {};
             var end = Math.min(n, selected + 10);
             var key = start + ':' + end + ':' + cardStep;
             if (track.getAttribute('data-window') === key) { continue; }
-            App.releaseHomeArtwork(track);
-            track.textContent = '';
+
+            /* Recycle the existing cards (and their loaded images) so that a
+               small window shift on focus change does not re-fetch every
+               poster of the row. Only the cards entering the window are
+               created, and the cards leaving it get their images released. */
+            var oldCards = {};
+            var spacers = [];
+            for (var s = 0; s < track.childNodes.length; s++) {
+                var child = track.childNodes[s];
+                track.removeChild(child);
+                if (child.classList && child.classList.contains('home-row-spacer')) {
+                    spacers.push(child);
+                } else if (child.getAttribute) {
+                    oldCards[child.getAttribute('data-item')] = child;
+                }
+            }
+            var nextCards = {};
             if (start) {
-                var before = document.createElement('span');
+                var before = spacers.pop() || document.createElement('span');
                 before.className = 'home-row-spacer';
                 before.style.width = (start * cardStep) + 'px';
                 track.appendChild(before);
             }
             for (var j = start; j < end; j++) {
-                var rowItem = row.id.indexOf('category:') === 0 || row.id === 'other'
-                    ? App.sectionCardForItem(row.items[j]) : row.items[j];
-                track.appendChild(App.createHomeCard(rowItem, i, j));
+                var card = oldCards[String(j)];
+                if (!card) {
+                    var rowItem = row.id.indexOf('category:') === 0 || row.id === 'other'
+                        ? App.sectionCardForItem(row.items[j]) : row.items[j];
+                    card = App.createHomeCard(rowItem, i, j);
+                }
+                nextCards[String(j)] = card;
+                track.appendChild(card);
             }
             if (end < n) {
-                var after = document.createElement('span');
+                var after = spacers.pop() || document.createElement('span');
                 after.className = 'home-row-spacer';
                 after.style.width = ((n - end) * cardStep) + 'px';
                 track.appendChild(after);
+            }
+            for (var left in oldCards) {
+                if (oldCards.hasOwnProperty(left) && !nextCards[left]) {
+                    unloadImage(oldCards[left]);
+                }
             }
             track.setAttribute('data-window', key);
         }
@@ -1231,6 +1261,7 @@ var App = App || {};
             }
             App.setContentType('series');
             App.openedFromFavorites = false;
+            App.seriesBackFocus = null; /* opened from home card: no content row to restore */
             App.activeSeries = seriesItem;
             App.toast(I18n.t('Chargement de {name}…', { name: seriesItem.name }));
             App.seriesLoading = true;

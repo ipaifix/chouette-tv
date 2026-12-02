@@ -445,12 +445,15 @@ var App = App || {};
         var from = items[App.settingsFocus].getBoundingClientRect();
         var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
         var forward = key === App.KEY.RIGHT || key === App.KEY.DOWN;
+        /* Subpixel tolerance: zero-gap rows can overlap < 1px after layout
+         * rounding, which would misclassify the adjacent row as same-row. */
+        var EPS = 0.5;
         var best = -1, nearest = Infinity, alignment = Infinity;
         items.forEach(function (item, index) {
             if (item.disabled || index === App.settingsFocus) { return; }
             var rect = item.getBoundingClientRect();
             if (!rect.width || !rect.height) { return; }
-            var sameRow = rect.top < from.bottom && rect.bottom > from.top;
+            var sameRow = rect.top < from.bottom - EPS && rect.bottom > from.top + EPS;
             if (sameRow !== horizontal) { return; }
             var distance = horizontal ? rect.left - from.left : rect.top - from.top;
             if (!forward) { distance = -distance; }
