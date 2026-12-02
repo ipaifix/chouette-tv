@@ -168,6 +168,31 @@ test('late hls.js load cannot attach the previous stream after a channel change'
     assert.equal(h.video.src, 'https://example.test/b.mp4');
 });
 
+test('fatal incompatible HLS codecs surface in the live preview', () => {
+    const h = html5Harness();
+    const placeholder = {};
+    let onError;
+    class Hls {
+        on(event, handler) { onError = handler; }
+        attachMedia() {}
+        loadSource() {}
+    }
+    Hls.isSupported = () => true;
+    Hls.Events = { ERROR: 'error' };
+    h.window.Hls = Hls;
+    const App = {
+        $livePreviewPlaceholder: placeholder,
+        setLivePreviewPlayingUi() {}, setLivePreviewLoadingUi() {}
+    };
+    load(vm.createContext({ App, I18n: frenchI18n() }), 'live-preview.js');
+    App.livePreviewActive = true;
+    h.Player.init(App.onLivePreviewPlayerStatus);
+    h.Player.play('https://example.test/live.m3u8');
+
+    onError('error', { fatal: true, type: 'mediaError', details: 'manifestIncompatibleCodecsError' });
+    assert.equal(placeholder.textContent, 'Codecs incompatibles avec ce navigateur');
+});
+
 test('stopping a blocked HTML5 stream removes its gesture listeners', async () => {
     const h = html5Harness();
     h.video.play = () => Promise.reject({ name: 'NotAllowedError' });

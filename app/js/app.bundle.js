@@ -1131,6 +1131,7 @@ var I18n = (function () {
             "cause inconnue": "unknown cause",
             "Lecteur vidéo HTML5 introuvable": "HTML5 video player not found",
             "Ce navigateur ne peut pas lire cette vidéo": "This browser can’t play this video",
+            "Codecs incompatibles avec ce navigateur": "Codecs incompatible with this browser",
             "Lecture HLS indisponible dans ce navigateur": "HLS playback not available in this browser",
             "Lecture HLS interrompue : {type}": "HLS playback interrupted: {type}",
             "Lecture vidéo indisponible": "Video playback unavailable",
@@ -1472,6 +1473,7 @@ var I18n = (function () {
             "cause inconnue": "onbekende oorzaak",
             "Lecteur vidéo HTML5 introuvable": "HTML5-videospeler niet gevonden",
             "Ce navigateur ne peut pas lire cette vidéo": "Deze browser kan deze video niet afspelen",
+            "Codecs incompatibles avec ce navigateur": "Codecs zijn niet compatibel met deze browser",
             "Lecture HLS indisponible dans ce navigateur": "HLS-afspelen niet beschikbaar in deze browser",
             "Lecture HLS interrompue : {type}": "HLS-afspelen onderbroken: {type}",
             "Lecture vidéo indisponible": "Video afspelen niet beschikbaar",
@@ -3024,7 +3026,12 @@ var Player = (function createPlaybackController() {
             if (!Library || !Library.isSupported()) { reportStatus('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
             hlsInstance = new Library();
             hlsInstance.on(Library.Events.ERROR, function (event, error) {
-                if (current() && error.fatal) { reportStatus('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type })); }
+                if (!current() || !error.fatal) { return; }
+                if (error.details === 'manifestIncompatibleCodecsError') {
+                    reportStatus('error', I18n.t('Codecs incompatibles avec ce navigateur'));
+                } else {
+                    reportStatus('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type }));
+                }
             });
             hlsInstance.attachMedia(videoEl);
             hlsInstance.loadSource(address);
@@ -3047,7 +3054,12 @@ var Player = (function createPlaybackController() {
         catch (error) { reportStatus('error', I18n.t('Lecture vidéo indisponible')); return; }
         if (!promise || typeof promise.catch !== 'function') { return; }
         promise.catch(function (error) {
-            if (session !== playbackToken || !error || error.name !== 'NotAllowedError') { return; }
+            if (session !== playbackToken || !error) { return; }
+            if (error.name === 'NotSupportedError') {
+                reportStatus('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo'));
+                return;
+            }
+            if (error.name !== 'NotAllowedError') { return; }
             clearAutoplayResume();
             autoplayResume = function () { clearAutoplayResume(); tryPlay(session); };
             ['click', 'keydown'].forEach(function (event) { document.addEventListener(event, autoplayResume); });
@@ -8233,7 +8245,7 @@ var App = App || {};
         }, App.LIVE_PREVIEW_DEBOUNCE_MS);
     };
 
-    App.onLivePreviewPlayerStatus = function (state) {
+    App.onLivePreviewPlayerStatus = function (state, detail) {
         if (!App.livePreviewActive) { return; }
         if (state === 'playing') {
             App.applyLivePreviewDisplayRect();
@@ -8242,7 +8254,11 @@ var App = App || {};
             App.setLivePreviewPlayingUi(false);
             App.setLivePreviewLoadingUi(true);
             if (App.$livePreviewPlaceholder) {
-                App.$livePreviewPlaceholder.textContent = state === 'error' ? I18n.t('Aperçu indisponible') : I18n.t('Aperçu');
+                var incompatible = I18n.t('Codecs incompatibles avec ce navigateur');
+                var unsupported = I18n.t('Ce navigateur ne peut pas lire cette vidéo');
+                App.$livePreviewPlaceholder.textContent = state === 'error'
+                    ? (detail === incompatible || detail === unsupported ? detail : I18n.t('Aperçu indisponible'))
+                    : I18n.t('Aperçu');
             }
         }
         /* buffering: stay quiet — browse uses placeholder, not the watch toast. */

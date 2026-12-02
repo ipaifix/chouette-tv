@@ -299,7 +299,12 @@ var Player = (function createPlaybackController() {
             if (!Library || !Library.isSupported()) { reportStatus('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
             hlsInstance = new Library();
             hlsInstance.on(Library.Events.ERROR, function (event, error) {
-                if (current() && error.fatal) { reportStatus('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type })); }
+                if (!current() || !error.fatal) { return; }
+                if (error.details === 'manifestIncompatibleCodecsError') {
+                    reportStatus('error', I18n.t('Codecs incompatibles avec ce navigateur'));
+                } else {
+                    reportStatus('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type }));
+                }
             });
             hlsInstance.attachMedia(videoEl);
             hlsInstance.loadSource(address);
@@ -322,7 +327,12 @@ var Player = (function createPlaybackController() {
         catch (error) { reportStatus('error', I18n.t('Lecture vidéo indisponible')); return; }
         if (!promise || typeof promise.catch !== 'function') { return; }
         promise.catch(function (error) {
-            if (session !== playbackToken || !error || error.name !== 'NotAllowedError') { return; }
+            if (session !== playbackToken || !error) { return; }
+            if (error.name === 'NotSupportedError') {
+                reportStatus('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo'));
+                return;
+            }
+            if (error.name !== 'NotAllowedError') { return; }
             clearAutoplayResume();
             autoplayResume = function () { clearAutoplayResume(); tryPlay(session); };
             ['click', 'keydown'].forEach(function (event) { document.addEventListener(event, autoplayResume); });
