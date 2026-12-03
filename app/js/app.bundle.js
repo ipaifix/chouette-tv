@@ -228,7 +228,7 @@ var Storage = (function () {
         'playlistUrl', 'epgUrl',
         'xtreamServer', 'xtreamUser', 'xtreamPass',
         'resumeMap', 'prefAudioLang', 'prefSubLang',
-        'favChannels', 'favSeries', 'searchHistory', 'followedSeries',
+        'favChannels', 'favSeries', 'searchHistory', 'followedSeries', 'watchLater',
         'profileRegistry', 'profileMigration', 'viewers',
         'menuType', 'menuLevel', 'menuCat', 'menuFocus', 'menuExpanded',
         'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang'
@@ -262,11 +262,11 @@ var Storage = (function () {
         KEYS.playlistUrl, KEYS.epgUrl,
         KEYS.xtreamServer, KEYS.xtreamUser, KEYS.xtreamPass,
         KEYS.resumeMap, KEYS.prefAudioLang, KEYS.prefSubLang,
-        KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries,
+        KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater,
         KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang
     ];
     var PROFILE_KEYS = [KEYS.resumeMap, KEYS.favChannels, KEYS.favSeries,
-        KEYS.searchHistory, KEYS.followedSeries];
+        KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater];
 
     var storeCache = Object.create(null);
     var fileFlushTimer = null;
@@ -403,7 +403,7 @@ var Storage = (function () {
 
     function isScopedKey(key) {
         return key.indexOf(PREFIX_NEW) === 0 &&
-            /^profile\.[0-9a-f]{16}\.(resumeMap|favChannels|favSeries|searchHistory|followedSeries)$/.test(key.substring(PREFIX_NEW.length));
+            /^profile\.[0-9a-f]{16}\.(resumeMap|favChannels|favSeries|searchHistory|followedSeries|watchLater)$/.test(key.substring(PREFIX_NEW.length));
     }
 
     function parseRegistry(raw) {
@@ -936,10 +936,13 @@ var I18n = (function () {
     var NAMES = { fr: 'Français', en: 'English', nl: 'Nederlands' };
     var TABLES = {
         en: {
+            "Impossible de charger l’épisode à reprendre": "Could not load the episode to watch",
+            "À regarder plus tard": "Watch later",
+            "Ma liste": "My list",
+            "Ajouté à la liste à regarder": "Added to Watch later",
+            "Retiré de la liste à regarder": "Removed from Watch later",
             "Accueil": "Home",
             "En direct": "Live TV",
-            "OK pour regarder": "OK to watch",
-            "OK pour lire": "OK to play",
             "Guide TV": "TV guide",
             "Films": "Movies",
             "Séries": "Series",
@@ -968,10 +971,7 @@ var I18n = (function () {
             "Contenu": "Content",
             "Fiche": "Details",
             "Favoris": "Favorites",
-            "★ Favoris": "★ Favorites",
-            "☆ Favori": "☆ Favorite",
-            "★ Favori": "★ Favorite",
-            "TV favoris": "Favorite channels",
+            "Favori": "Favorite",
             "Continuer à regarder": "Continue watching",
             "Derniers ajouts": "Recently added",
             "Tous les films": "All movies",
@@ -1000,16 +1000,10 @@ var I18n = (function () {
             "Choisissez le nom affiché pour ce profil sur l’appareil.": "Choose the name shown for this profile on the device.",
             "Nom du profil": "Profile name",
             "Profil « {name} » prêt — chargement du catalogue…": "Profile “{name}” ready — loading catalog…",
-            "◀▶ naviguer · OK choisir · BACK quitter": "◀▶ navigate · OK select · BACK quit",
-            "▲▼ naviguer · OK choisir · BACK retour": "▲▼ navigate · OK select · BACK back",
-            "▲▼ naviguer · OK éditer · BACK retour": "▲▼ navigate · OK edit · BACK back",
             "Guide TV (facultatif)": "TV guide (optional)",
             "Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.": "One playlist link is enough. The guide is optional: without an address, the playlist’s own guide is used when present.",
-            "▲▼◀▶ naviguer · OK valider · BACK retour": "▲▼◀▶ navigate · OK confirm · BACK back",
             "Source active : {source}": "Active source: {source}",
             "Aucune source enregistrée": "No saved source",
-            "▲▼ naviguer · OK ouvrir · BACK fermer": "▲▼ navigate · OK open · BACK close",
-            "◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour": "◀▶ avatar · ↓ button · ↑ avatars · OK select · BACK back",
             "Source IPTV": "IPTV source",
             "Langue": "Language",
             "Profils": "Profiles",
@@ -1030,7 +1024,6 @@ var I18n = (function () {
             "Actualisation…": "Refreshing…",
             "Choisis TV, Films ou Séries": "Choose TV, Movies or Series",
             "Choisissez TV, Films ou Séries": "Choose TV, Movies or Series",
-            "Sélectionnez le logo pour actualiser": "Select the logo to refresh",
             "Actualiser le catalogue {app}": "Refresh the {app} catalog",
             "Récemment ajouté dans Séries": "Recently added in Series",
             "Récemment ajouté dans Films": "Recently added in Movies",
@@ -1050,25 +1043,12 @@ var I18n = (function () {
             "Chargement": "Loading",
             "Erreur sur l’accueil : {error}": "Home screen error: {error}",
             "Erreur du menu : {error}": "Menu error: {error}",
-            "{count} · OK ouvrir les options": "{count} · OK open options",
-            "{count} · OK regarder": "{count} · OK watch",
-            "{count} · OK ouvrir la fiche": "{count} · OK open details",
-            "{count} · OK pour lire": "{count} · OK to play",
-            "Films en cours · OK pour les options": "Movies in progress · OK for options",
-            "Séries en cours · OK pour les options": "Series in progress · OK for options",
+            "Films en cours": "Movies in progress",
+            "Séries en cours": "Series in progress",
             "Reprendre ou retirer un contenu avec le menu Options": "Resume or remove an item with the Options menu",
-            "Séries favorites · OK pour ouvrir la fiche": "Favorite series · OK to open details",
-            "Chaînes favorites · OK pour les options": "Favorite channels · OK for options",
+            "Séries favorites": "Favorite series",
+            "Chaînes favorites": "Favorite channels",
             "Choisir une saison": "Choose a season",
-            "OK pour lire · plein écran": "OK to play · full screen",
-            "OK pour regarder ou gérer le favori": "OK to watch or manage the favorite",
-            "OK pour ouvrir la série": "OK to open the series",
-            "▲▼◀▶ naviguer · OK ouvrir · BACK retour": "▲▼◀▶ navigate · OK open · BACK back",
-            "▲▼ naviguer · OK ouvrir · BACK quitter": "▲▼ navigate · OK open · BACK exit",
-            "▲▼ aperçu · OK options · BACK remonter": "▲▼ preview · OK options · BACK up",
-            "▲▼ naviguer · OK ouvrir la fiche · BACK remonter": "▲▼ navigate · OK open details · BACK up",
-            "▲▼ naviguer · OK options · BACK remonter": "▲▼ navigate · OK options · BACK up",
-            "▲▼ naviguer · OK ouvrir · BACK remonter": "▲▼ navigate · OK open · BACK up",
             "Guide TV chargé ({n} chaînes)": "TV guide loaded ({n} channels)",
             "Catalogue partiel — rubriques indisponibles conservées": "Partial catalog — unavailable sections kept",
             "Catalogue à jour": "Catalog up to date",
@@ -1111,13 +1091,13 @@ var I18n = (function () {
             "Programmes en cours : tous": "Show: all programs",
             "Chaîne précédente": "Previous channel",
             "Aucune chaîne précédente": "No previous channel",
-            "← 2 h": "← 2 h",
+            "2 h": "2 h",
             "Maintenant": "Now",
-            "+ 2 h →": "+ 2 h →",
-            "{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes": "{from} — {to} · OK: watch · ← →: times · ↑ ↓: channels",
+            "+ 2 h": "+ 2 h",
+            "{from} — {to}": "{from} — {to}",
             "Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.": "No channels for this filter. Turn it off to show all channels.",
-            "↑ Chaînes précédentes": "↑ Previous channels",
-            "↓ Chaînes suivantes": "↓ Next channels",
+            "Chaînes précédentes": "Previous channels",
+            "Chaînes suivantes": "Next channels",
             "À suivre  {time}   {title}": "Next  {time}   {title}",
             "Aperçu…": "Preview…",
             "Aperçu": "Preview",
@@ -1125,9 +1105,9 @@ var I18n = (function () {
             "Sélectionnez une chaîne": "Select a channel",
             "Erreur de démarrage : {error}": "Start-up error: {error}",
             "Lecture en cours": "Playing",
-            "Lecture automatique bloquée — cliquez ou appuyez sur une touche": "Autoplay blocked — click or press a key",
+            "Lecture automatique bloquée": "Autoplay blocked",
             "Lecture terminée": "Playback finished",
-            "Lecture impossible : {reason} — CH+/- pour changer de chaîne": "Can’t play: {reason} — CH+/- to change channel",
+            "Lecture impossible : {reason}": "Can’t play: {reason}",
             "cause inconnue": "unknown cause",
             "Lecteur vidéo HTML5 introuvable": "HTML5 video player not found",
             "Ce navigateur ne peut pas lire cette vidéo": "This browser can’t play this video",
@@ -1137,11 +1117,8 @@ var I18n = (function () {
             "Lecture vidéo indisponible": "Video playback unavailable",
             "Commandes du direct": "Live controls",
             "Commandes de lecture": "Playback controls",
-            "◀▶ boutons · OK activer · ▼ guide · BACK fermer": "◀▶ buttons · OK select · ▼ guide · BACK close",
-            "▲▼ timeline ↔ boutons · ◀▶ avance · OK activer · Play/Pause · BACK fermer": "▲▼ timeline ↔ buttons · ◀▶ seek · OK select · Play/Pause · BACK close",
             "Audio & sous-titres": "Audio & subtitles",
             "Audio et sous-titres": "Audio and subtitles",
-            "▲▼ naviguer · OK sélectionner · BACK fermer": "▲▼ navigate · OK select · BACK close",
             "Aucune piste audio": "No audio tracks",
             "Aucune piste de sous-titres": "No subtitle tracks",
             "Impossible de changer de piste audio": "Couldn’t change the audio track",
@@ -1159,13 +1136,12 @@ var I18n = (function () {
             "Ajouter aux favoris": "Add to favorites",
             "Retirer « {name} » des favoris ?": "Remove “{name}” from favorites?",
             "Ajouter « {name} » aux favoris ?": "Add “{name}” to favorites?",
-            "◀▶ choisir · OK confirmer · BACK annuler": "◀▶ choose · OK confirm · BACK cancel",
             "Impossible de suivre cette série": "Couldn’t follow this series",
             "Série retirée du suivi": "Series unfollowed",
             "Série suivie — les nouveaux épisodes iront dans Continuer à regarder": "Following — new episodes will appear in Continue watching",
             "Série suivie": "Following",
-            "✓ Série suivie — retirer": "✓ Following — unfollow",
-            "+ Suivre cette série": "+ Follow this series",
+            "Série suivie — retirer": "Following — unfollow",
+            "Suivre cette série": "Follow this series",
             "Suivre": "Follow",
             "Suivie": "Following",
             "Nouvel épisode · {name}": "New episode · {name}",
@@ -1188,14 +1164,11 @@ var I18n = (function () {
             "Recommencer depuis le début": "Start over from the beginning",
             "Lire": "Play",
             "Épisode suivant": "Next episode",
-            "OK lancer · BACK fermer": "OK start · BACK close",
             "{name} · Lecture dans {n} s": "{name} · Playing in {n} s",
             "Fin de la série": "End of series",
-            "← Retour": "← Back",
             "Qui regarde ?": "Who’s watching?",
             "Nom du profil": "Profile name",
             "Connexion impossible. Vérifiez la source puis réessayez.": "Connection failed. Check the source and try again.",
-            "OK saisir · BACK terminer la saisie · BACK hors saisie : quitter sans enregistrer": "OK to edit · BACK to finish editing · BACK outside a field to discard changes",
             "Enregistrer": "Save",
             "Ajouter un profil": "Add a profile",
             "Ajouter": "Add",
@@ -1216,12 +1189,12 @@ var I18n = (function () {
             "Langue originale : {language}": "Original language: {language}",
             "{viewer} · {preset} · selon les pistes disponibles": "{viewer} · {preset} · depending on available tracks",
             "Épisodes {from} — {to} / {total}": "Episodes {from} — {to} / {total}",
-            "← Épisodes précédents": "← Previous episodes",
-            "✓ Vu · {name}": "✓ Watched · {name}",
+            "Épisodes précédents": "Previous episodes",
+            "Vu · {name}": "Watched · {name}",
             "Reprendre · {name}": "Resume · {name}",
-            "Épisodes suivants →": "Next episodes →",
-            "← Saisons précédentes": "← Previous seasons",
-            "Saisons suivantes →": "Next seasons →",
+            "Épisodes suivants": "Next episodes",
+            "Saisons précédentes": "Previous seasons",
+            "Saisons suivantes": "Next seasons",
             "Informations indisponibles. Vous pouvez réessayer.": "Information unavailable. You can try again.",
             "Réessayer": "Try again",
             "Audio interface · sans sous-titres": "Interface audio · no subtitles",
@@ -1232,15 +1205,14 @@ var I18n = (function () {
             "Récent": "Recent",
             "Recherches récentes": "Recent searches",
             "Recherche…": "Searching…",
-            "Recherches récentes · OK pour relancer": "Recent searches · OK to search again",
             "Saisissez une chaîne, un film ou une série": "Enter a channel, movie or series",
-            "OK pour commencer la saisie": "OK to start typing",
             "Aucun résultat": "No results",
             "{n} résultat": "{n} result",
             "{n} résultats": "{n} results",
             "Tape une recherche pour afficher TV, Films et Séries.": "Type a search to show TV, Movies and Series.",
             "Aucun résultat pour « {query} ».": "No results for “{query}”.",
-            "← Précédents": "← Previous",
+            "Précédents": "Previous",
+            "Suivants": "Next",
             "Chaîne, film, série…": "Channel, movie, series…",
             "Compte IPTV (Xtream)": "IPTV account (Xtream)",
             "Adresse du serveur": "Server address",
@@ -1275,13 +1247,16 @@ var I18n = (function () {
             "Confirmer l’effacement": "Confirm erasure",
             "Effacement…": "Erasing…",
             "Réessayer l’effacement": "Retry erasure",
-            "L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.": "Full erasure could not be confirmed. Try again. Back restarts the app; some data may remain."
+            "L’effacement complet n’a pas pu être confirmé. Certaines données peuvent subsister. Réessayez.": "Full erasure could not be confirmed. Some data may remain. Try again.",
         },
         nl: {
+            "Impossible de charger l’épisode à reprendre": "De aflevering kon niet worden geladen",
+            "À regarder plus tard": "Later kijken",
+            "Ma liste": "Mijn lijst",
+            "Ajouté à la liste à regarder": "Toegevoegd aan Later kijken",
+            "Retiré de la liste à regarder": "Verwijderd uit Later kijken",
             "Accueil": "Start",
             "En direct": "Live tv",
-            "OK pour regarder": "OK om te kijken",
-            "OK pour lire": "OK om af te spelen",
             "Guide TV": "Tv-gids",
             "Films": "Films",
             "Séries": "Series",
@@ -1310,10 +1285,7 @@ var I18n = (function () {
             "Contenu": "Inhoud",
             "Fiche": "Details",
             "Favoris": "Favorieten",
-            "★ Favoris": "★ Favorieten",
-            "☆ Favori": "☆ Favoriet",
-            "★ Favori": "★ Favoriet",
-            "TV favoris": "Favoriete zenders",
+            "Favori": "Favoriet",
             "Continuer à regarder": "Verder kijken",
             "Derniers ajouts": "Recent toegevoegd",
             "Tous les films": "Alle films",
@@ -1342,16 +1314,10 @@ var I18n = (function () {
             "Choisissez le nom affiché pour ce profil sur l’appareil.": "Kies de naam die voor dit profiel op het apparaat wordt getoond.",
             "Nom du profil": "Profielnaam",
             "Profil « {name} » prêt — chargement du catalogue…": "Profiel “{name}” klaar — catalogus laden…",
-            "◀▶ naviguer · OK choisir · BACK quitter": "◀▶ navigeren · OK kiezen · BACK afsluiten",
-            "▲▼ naviguer · OK choisir · BACK retour": "▲▼ navigeren · OK kiezen · BACK terug",
-            "▲▼ naviguer · OK éditer · BACK retour": "▲▼ navigeren · OK bewerken · BACK terug",
             "Guide TV (facultatif)": "Tv-gids (optioneel)",
             "Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.": "Eén afspeellijstlink volstaat. De gids is optioneel: zonder adres wordt de gids van de afspeellijst gebruikt als die er is.",
-            "▲▼◀▶ naviguer · OK valider · BACK retour": "▲▼◀▶ navigeren · OK bevestigen · BACK terug",
             "Source active : {source}": "Actieve bron: {source}",
             "Aucune source enregistrée": "Geen bron opgeslagen",
-            "▲▼ naviguer · OK ouvrir · BACK fermer": "▲▼ navigeren · OK openen · BACK sluiten",
-            "◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour": "◀▶ avatar · ↓ knop · ↑ avatars · OK kiezen · BACK terug",
             "Source IPTV": "IPTV-bron",
             "Langue": "Taal",
             "Profils": "Profielen",
@@ -1372,7 +1338,6 @@ var I18n = (function () {
             "Actualisation…": "Vernieuwen…",
             "Choisis TV, Films ou Séries": "Kies tv, Films of Series",
             "Choisissez TV, Films ou Séries": "Kies tv, Films of Series",
-            "Sélectionnez le logo pour actualiser": "Selecteer het logo om te vernieuwen",
             "Actualiser le catalogue {app}": "{app}-catalogus vernieuwen",
             "Récemment ajouté dans Séries": "Recent toegevoegd in Series",
             "Récemment ajouté dans Films": "Recent toegevoegd in Films",
@@ -1392,25 +1357,12 @@ var I18n = (function () {
             "Chargement": "Laden",
             "Erreur sur l’accueil : {error}": "Fout op het startscherm: {error}",
             "Erreur du menu : {error}": "Menufout: {error}",
-            "{count} · OK ouvrir les options": "{count} · OK opties openen",
-            "{count} · OK regarder": "{count} · OK kijken",
-            "{count} · OK ouvrir la fiche": "{count} · OK details openen",
-            "{count} · OK pour lire": "{count} · OK om af te spelen",
-            "Films en cours · OK pour les options": "Films bezig · OK voor opties",
-            "Séries en cours · OK pour les options": "Series bezig · OK voor opties",
+            "Films en cours": "Films bezig",
+            "Séries en cours": "Series bezig",
             "Reprendre ou retirer un contenu avec le menu Options": "Hervat of verwijder een item via het menu Opties",
-            "Séries favorites · OK pour ouvrir la fiche": "Favoriete series · OK om details te openen",
-            "Chaînes favorites · OK pour les options": "Favoriete zenders · OK voor opties",
+            "Séries favorites": "Favoriete series",
+            "Chaînes favorites": "Favoriete zenders",
             "Choisir une saison": "Kies een seizoen",
-            "OK pour lire · plein écran": "OK om af te spelen · volledig scherm",
-            "OK pour regarder ou gérer le favori": "OK om te kijken of de favoriet te beheren",
-            "OK pour ouvrir la série": "OK om de serie te openen",
-            "▲▼◀▶ naviguer · OK ouvrir · BACK retour": "▲▼◀▶ navigeren · OK openen · BACK terug",
-            "▲▼ naviguer · OK ouvrir · BACK quitter": "▲▼ navigeren · OK openen · BACK afsluiten",
-            "▲▼ aperçu · OK options · BACK remonter": "▲▼ voorbeeld · OK opties · BACK omhoog",
-            "▲▼ naviguer · OK ouvrir la fiche · BACK remonter": "▲▼ navigeren · OK details openen · BACK omhoog",
-            "▲▼ naviguer · OK options · BACK remonter": "▲▼ navigeren · OK opties · BACK omhoog",
-            "▲▼ naviguer · OK ouvrir · BACK remonter": "▲▼ navigeren · OK openen · BACK omhoog",
             "Guide TV chargé ({n} chaînes)": "Tv-gids geladen ({n} zenders)",
             "Catalogue partiel — rubriques indisponibles conservées": "Gedeeltelijke catalogus — niet-beschikbare rubrieken behouden",
             "Catalogue à jour": "Catalogus is bijgewerkt",
@@ -1453,13 +1405,13 @@ var I18n = (function () {
             "Programmes en cours : tous": "Tonen: alle programma’s",
             "Chaîne précédente": "Vorige zender",
             "Aucune chaîne précédente": "Geen vorige zender",
-            "← 2 h": "← 2 u",
+            "2 h": "2 u",
             "Maintenant": "Nu",
-            "+ 2 h →": "+ 2 u →",
-            "{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes": "{from} — {to} · OK: kijken · ← →: tijden · ↑ ↓: zenders",
+            "+ 2 h": "+ 2 u",
+            "{from} — {to}": "{from} — {to}",
             "Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.": "Geen zenders voor dit filter. Zet het uit om alle zenders te tonen.",
-            "↑ Chaînes précédentes": "↑ Vorige zenders",
-            "↓ Chaînes suivantes": "↓ Volgende zenders",
+            "Chaînes précédentes": "Vorige zenders",
+            "Chaînes suivantes": "Volgende zenders",
             "À suivre  {time}   {title}": "Hierna  {time}   {title}",
             "Aperçu…": "Voorbeeld…",
             "Aperçu": "Voorbeeld",
@@ -1467,9 +1419,9 @@ var I18n = (function () {
             "Sélectionnez une chaîne": "Selecteer een zender",
             "Erreur de démarrage : {error}": "Fout bij starten: {error}",
             "Lecture en cours": "Wordt afgespeeld",
-            "Lecture automatique bloquée — cliquez ou appuyez sur une touche": "Automatisch afspelen geblokkeerd — klik of druk op een toets",
+            "Lecture automatique bloquée": "Automatisch afspelen geblokkeerd",
             "Lecture terminée": "Afspelen voltooid",
-            "Lecture impossible : {reason} — CH+/- pour changer de chaîne": "Afspelen mislukt: {reason} — CH+/- om van zender te wisselen",
+            "Lecture impossible : {reason}": "Afspelen mislukt: {reason}",
             "cause inconnue": "onbekende oorzaak",
             "Lecteur vidéo HTML5 introuvable": "HTML5-videospeler niet gevonden",
             "Ce navigateur ne peut pas lire cette vidéo": "Deze browser kan deze video niet afspelen",
@@ -1479,11 +1431,8 @@ var I18n = (function () {
             "Lecture vidéo indisponible": "Video afspelen niet beschikbaar",
             "Commandes du direct": "Live-bediening",
             "Commandes de lecture": "Afspeelbediening",
-            "◀▶ boutons · OK activer · ▼ guide · BACK fermer": "◀▶ knoppen · OK kiezen · ▼ gids · BACK sluiten",
-            "▲▼ timeline ↔ boutons · ◀▶ avance · OK activer · Play/Pause · BACK fermer": "▲▼ tijdlijn ↔ knoppen · ◀▶ spoelen · OK kiezen · Play/Pause · BACK sluiten",
             "Audio & sous-titres": "Audio & ondertitels",
             "Audio et sous-titres": "Audio en ondertitels",
-            "▲▼ naviguer · OK sélectionner · BACK fermer": "▲▼ navigeren · OK selecteren · BACK sluiten",
             "Aucune piste audio": "Geen audiosporen",
             "Aucune piste de sous-titres": "Geen ondertitelsporen",
             "Impossible de changer de piste audio": "Kan audiospoor niet wijzigen",
@@ -1501,13 +1450,12 @@ var I18n = (function () {
             "Ajouter aux favoris": "Toevoegen aan favorieten",
             "Retirer « {name} » des favoris ?": "‘{name}’ uit favorieten verwijderen?",
             "Ajouter « {name} » aux favoris ?": "‘{name}’ aan favorieten toevoegen?",
-            "◀▶ choisir · OK confirmer · BACK annuler": "◀▶ kiezen · OK bevestigen · BACK annuleren",
             "Impossible de suivre cette série": "Kan deze serie niet volgen",
             "Série retirée du suivi": "Serie niet meer gevolgd",
             "Série suivie — les nouveaux épisodes iront dans Continuer à regarder": "Gevolgd — nieuwe afleveringen komen in Verder kijken",
             "Série suivie": "Gevolgd",
-            "✓ Série suivie — retirer": "✓ Gevolgd — ontvolgen",
-            "+ Suivre cette série": "+ Deze serie volgen",
+            "Série suivie — retirer": "Gevolgd — ontvolgen",
+            "Suivre cette série": "Deze serie volgen",
             "Suivre": "Volgen",
             "Suivie": "Gevolgd",
             "Nouvel épisode · {name}": "Nieuwe aflevering · {name}",
@@ -1530,14 +1478,11 @@ var I18n = (function () {
             "Recommencer depuis le début": "Opnieuw vanaf het begin",
             "Lire": "Afspelen",
             "Épisode suivant": "Volgende aflevering",
-            "OK lancer · BACK fermer": "OK starten · BACK sluiten",
             "{name} · Lecture dans {n} s": "{name} · Speelt over {n} s",
             "Fin de la série": "Einde van de serie",
-            "← Retour": "← Terug",
             "Qui regarde ?": "Wie kijkt er?",
             "Nom du profil": "Profielnaam",
             "Connexion impossible. Vérifiez la source puis réessayez.": "Verbinding mislukt. Controleer de bron en probeer opnieuw.",
-            "OK saisir · BACK terminer la saisie · BACK hors saisie : quitter sans enregistrer": "OK om te bewerken · BACK om invoer te beëindigen · BACK buiten een veld om wijzigingen te verwerpen",
             "Enregistrer": "Opslaan",
             "Ajouter un profil": "Profiel toevoegen",
             "Ajouter": "Toevoegen",
@@ -1558,12 +1503,12 @@ var I18n = (function () {
             "Langue originale : {language}": "Oorspronkelijke taal: {language}",
             "{viewer} · {preset} · selon les pistes disponibles": "{viewer} · {preset} · afhankelijk van beschikbare sporen",
             "Épisodes {from} — {to} / {total}": "Afleveringen {from} — {to} / {total}",
-            "← Épisodes précédents": "← Vorige afleveringen",
-            "✓ Vu · {name}": "✓ Bekeken · {name}",
+            "Épisodes précédents": "Vorige afleveringen",
+            "Vu · {name}": "Bekeken · {name}",
             "Reprendre · {name}": "Hervatten · {name}",
-            "Épisodes suivants →": "Volgende afleveringen →",
-            "← Saisons précédentes": "← Vorige seizoenen",
-            "Saisons suivantes →": "Volgende seizoenen →",
+            "Épisodes suivants": "Volgende afleveringen",
+            "Saisons précédentes": "Vorige seizoenen",
+            "Saisons suivantes": "Volgende seizoenen",
             "Informations indisponibles. Vous pouvez réessayer.": "Informatie niet beschikbaar. Je kunt het opnieuw proberen.",
             "Réessayer": "Opnieuw proberen",
             "Audio interface · sans sous-titres": "Interface-audio · geen ondertitels",
@@ -1574,15 +1519,14 @@ var I18n = (function () {
             "Récent": "Recent",
             "Recherches récentes": "Recente zoekopdrachten",
             "Recherche…": "Zoeken…",
-            "Recherches récentes · OK pour relancer": "Recente zoekopdrachten · OK om opnieuw te zoeken",
             "Saisissez une chaîne, un film ou une série": "Voer een zender, film of serie in",
-            "OK pour commencer la saisie": "OK om te beginnen met typen",
             "Aucun résultat": "Geen resultaten",
             "{n} résultat": "{n} resultaat",
             "{n} résultats": "{n} resultaten",
             "Tape une recherche pour afficher TV, Films et Séries.": "Typ een zoekopdracht om tv, Films en Series te tonen.",
             "Aucun résultat pour « {query} ».": "Geen resultaten voor ‘{query}’.",
-            "← Précédents": "← Vorige",
+            "Précédents": "Vorige",
+            "Suivants": "Volgende",
             "Chaîne, film, série…": "Zender, film, serie…",
             "Compte IPTV (Xtream)": "IPTV-account (Xtream)",
             "Adresse du serveur": "Serveradres",
@@ -1617,7 +1561,7 @@ var I18n = (function () {
             "Confirmer l’effacement": "Wissen bevestigen",
             "Effacement…": "Bezig met wissen…",
             "Réessayer l’effacement": "Wissen opnieuw proberen",
-            "L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.": "Volledig wissen kon niet worden bevestigd. Probeer opnieuw. Terug start de app opnieuw; sommige gegevens kunnen achterblijven."
+            "L’effacement complet n’a pas pu être confirmé. Certaines données peuvent subsister. Réessayez.": "Volledig wissen kon niet worden bevestigd. Sommige gegevens zijn mogelijk nog aanwezig. Probeer het opnieuw.",
         }
     };
 
@@ -2246,6 +2190,7 @@ var Xtream = (function () {
     function loadIncremental(base, user, pass, opts, onDone, onError) {
         var cancelled = false, active = 0, completed = 0, next = 0;
         var cancellations = [], failed = [], success = 0, finished = false;
+        var categoryData = { live: [], vod: [], series: [] };
         var cat = { live: { items: [], categories: [] }, vod: { items: [], categories: [] },
             series: { items: [], categories: [] }, base: base, username: user, password: pass,
             epgUrl: epgUrl(base, user, pass), partialTypes: failed };
@@ -2265,7 +2210,7 @@ var Xtream = (function () {
             if (completed === jobs.length) {
                 finished = true;
                 ['live', 'vod', 'series'].forEach(function (type) {
-                    cat[type].categories = buildCategories(cat[type].categories, cat[type].items, cat[type]._categoryCounts);
+                    cat[type].categories = buildCategories(categoryData[type], cat[type].items, cat[type]._categoryCounts);
                 });
                 if (!success) { onError(I18n.t('Xtream : aucun contenu disponible')); }
                 else { onDone(cat); }
@@ -2276,13 +2221,13 @@ var Xtream = (function () {
             var type = job[0], categories = job[2];
             function settle(items, error) {
                 if (cancelled) { return; }
-                if (categories) { cat[type].categories = items || []; }
+                if (categories) { categoryData[type] = items || []; }
                 else {
                     cat[type].items = items || [];
                     if (error) { failed.push(type); }
                     else {
                         if (items.length) { success++; }
-                        cat[type].categories = buildCategories([], items, cat[type]._categoryCounts);
+                        cat[type].categories = buildCategories(categoryData[type], items, cat[type]._categoryCounts);
                         if (items.length && opts.onProgress) { opts.onProgress(cat); }
                     }
                 }
@@ -2397,7 +2342,7 @@ var Xtream = (function () {
                 var episodes = [];
                 for (var e = 0; e < eps.length; e++) {
                     var ep = eps[e];
-                    if (!ep || ep.id == null) { continue; }
+                    if (!ep || ep.id == null || String(ep.id).trim() === '') { continue; }
                     var ext = ep.container_extension || 'mp4';
                     var epNum = ep.episode_num != null ? ep.episode_num : (e + 1);
                     var title = ep.title || ep.name || ('Episode ' + epNum);
@@ -2418,6 +2363,9 @@ var Xtream = (function () {
                     });
                 }
                 if (!episodes.length) { continue; }
+                episodes.sort(function (a, b) {
+                    return (parseInt(a.episodeNum, 10) || 0) - (parseInt(b.episodeNum, 10) || 0);
+                });
                 seasons.push({
                     season: String(seasonKey),
                     name: seasonNames[seasonKey] || ('Season ' + seasonKey),
@@ -3833,7 +3781,6 @@ var App = App || {};
         '$posterFocusTitle': 'poster-focus-title',
         '$posterFocusSub': 'poster-focus-sub',
         '$listMode': 'channel-list-mode',
-        '$listKeys': 'channel-list-keys',
         '$items': 'channel-items',
         '$browseDim': 'browse-dim',
         '$livePreview': 'live-preview',
@@ -3860,7 +3807,6 @@ var App = App || {};
         '$searchShellRows': 'search-shell-rows',
         '$settings': 'settings',
         '$settingsTitle': 'settings-title',
-        '$settingsHint': 'settings-hint',
         '$settingsHub': 'settings-hub',
         '$settingsHubActions': 'settings-hub-actions',
         '$settingsSource': 'settings-source',
@@ -3888,7 +3834,6 @@ var App = App || {};
         '$settingPrivacy': 'setting-privacy',
         '$setupWizard': 'setup-wizard',
         '$wizardTitle': 'wizard-title',
-        '$wizardHint': 'wizard-hint',
         '$wizardBody': 'wizard-body',
         '$exit': 'exit-confirm',
         '$exitYes': 'exit-yes',
@@ -3929,7 +3874,6 @@ var App = App || {};
         document.getElementById('search-query');
     App.$searchScope = null;
     App.$searchScopeValue = null;
-    App.$searchScopeHint = null;
     App.$searchResultsMeta = App.$searchShellMeta;
     App.$searchResults = null;
     App.searchEditing = false;
@@ -3999,6 +3943,7 @@ var App = App || {};
     App.CONTINUE_MAX = 18;
     App.FOLLOW_MAX = 40;
     App.RECENT_MAX = 50;
+    App.OTHER_CAT_ID = '__uncategorized__';
     App.RECENT_CAT_ID = '__recent__';
     App.POSTER_COLS = 7;
     App.POSTER_WINDOW_ROWS = 2; /* fallback; runtime uses getPosterWindowRows() */
@@ -4273,6 +4218,9 @@ var App = App || {};
             if (App.contentType === 'series') { return I18n.t('Toutes les séries'); }
             return I18n.t('Toutes les chaînes');
         }
+        if (catId === App.OTHER_CAT_ID) {
+            return App.categories.length ? I18n.t('Sans catégorie') : App.categoryName(null);
+        }
         if (catId === App.RECENT_CAT_ID) { return I18n.t('Derniers ajouts'); }
         for (var i = 0; i < App.categories.length; i++) {
             if (App.categories[i].id === catId) { return App.categories[i].name; }
@@ -4449,7 +4397,8 @@ var App = App || {};
                 App.listLevel = App.categories.length ? 'categories' : 'content';
             }
         }
-        if (App.activeCategoryId && !App.isRecentCategory(App.activeCategoryId)) {
+        if (App.activeCategoryId && App.activeCategoryId !== App.OTHER_CAT_ID &&
+            !App.isRecentCategory(App.activeCategoryId)) {
             var hasCategory = false;
             for (var c = 0; c < App.categories.length; c++) {
                 if (App.categories[c].id === App.activeCategoryId) {
@@ -4850,7 +4799,8 @@ var App = App || {};
             App.$infoActionFavorite.className = 'watch-action' +
                 (App.infoFocus === 'favorite' ? ' focused' : '') +
                 (favorite ? ' is-on' : '');
-            App.$infoActionFavorite.textContent = favorite ? I18n.t('★ Favori') : I18n.t('☆ Favori');
+            App.$infoActionFavorite.textContent = I18n.t('Favori');
+            App.$infoActionFavorite.setAttribute('aria-pressed', favorite ? 'true' : 'false');
         }
         if (typeof App.updateAspectActionLabels === 'function') {
             App.updateAspectActionLabels();
@@ -5095,8 +5045,17 @@ var App = App || {};
             }
             return;
         }
+        var knownCategories;
+        if (catId === App.OTHER_CAT_ID) {
+            knownCategories = Object.create(null);
+            (App.categories || []).forEach(function (category) {
+                if (category) { knownCategories[String(category.id)] = true; }
+            });
+        }
         for (var i = 0; i < App.channels.length; i++) {
-            if (!catId || App.channels[i].categoryId === catId) {
+            var item = App.channels[i];
+            if (item && (knownCategories ? !knownCategories[String(item.categoryId == null ? '' : item.categoryId)]
+                : !catId || String(item.categoryId) === String(catId))) {
                 App.visibleIndices.push(i);
             }
         }
@@ -5117,9 +5076,14 @@ var App = App || {};
         return false;
     }
 
+    App.isCategoryPosterGrid = function () {
+        return App.listLevel === 'content' && App.activeCategoryId != null;
+    };
+
     App.isLivePosterBrowse = function () {
-        return App.isPosterBrowse() && App.contentType === 'live';
-    }
+        return App.isPosterBrowse() && App.contentType === 'live' &&
+            !App.isCategoryPosterGrid();
+    };
 
     App.focusLiveGuideEntry = function () {
         var entry = document.getElementById('live-guide-entry');
@@ -5263,7 +5227,7 @@ var App = App || {};
         if (!n) { return; }
         var row = {
             kind: 'favorites',
-            label: I18n.t('★ Favoris'),
+            label: I18n.t('Favoris'),
             count: n
         };
         var insertAt = 0;
@@ -5560,32 +5524,27 @@ var App = App || {};
         li.appendChild(art);
         li.appendChild(title);
 
-        var metaText = '';
-        if (isLive && typeof App.homeMetaForLive === 'function') {
-            metaText = App.homeMetaForLive(item) || '';
-        } else if (!isLive && typeof App.homeMetaForCatalogItem === 'function') {
-            metaText = App.homeMetaForCatalogItem(item) || '';
-        }
-        if (metaText) {
-            var meta = document.createElement('div');
-            meta.className = 'home-card-meta';
-            meta.textContent = metaText;
-            li.appendChild(meta);
+        if (isLive && App.appendLiveProgramme) {
+            App.appendLiveProgramme(li, item);
+        } else if (!isLive && App.homeMetaForCatalogItem) {
+            var metaText = App.homeMetaForCatalogItem(item);
+            if (metaText) {
+                var meta = document.createElement('div');
+                meta.className = 'home-card-meta';
+                meta.textContent = metaText;
+                li.appendChild(meta);
+            }
         }
 
         if (item && item.kind === 'series' && App.isFavoriteSeries(item)) {
             li.className += ' is-fav';
             var favBadge = document.createElement('span');
             favBadge.className = 'poster-fav';
-            favBadge.textContent = '★';
+            favBadge.setAttribute('data-ui-icon', 'favorite');
+            favBadge.setAttribute('aria-hidden', 'true');
             art.appendChild(favBadge);
-        } else if (isLive && App.isFavoriteChannel && App.isFavoriteChannel(item)) {
-            li.className += ' is-fav';
-            var favLive = document.createElement('span');
-            favLive.className = 'poster-fav';
-            favLive.textContent = '★';
-            art.appendChild(favLive);
         }
+        if (App.updatePosterSavedBadge) { App.updatePosterSavedBadge(art, item); }
 
         if (item && item.kind === 'vod') {
             App.appendWatchProgress(li, App.getResumeEntry(item));
@@ -5621,6 +5580,7 @@ var App = App || {};
 
     /* How many full poster rows fit in #channel-items at 1080p. */
     App.posterCols = function () {
+        if (App.isCategoryPosterGrid()) { return 10; }
         return App.isLivePosterBrowse() ? 5 : (App.POSTER_COLS || 7);
     };
 
@@ -5628,14 +5588,14 @@ var App = App || {};
         var cols = App.posterCols();
         var w = App.$items && App.$items.clientWidth ? App.$items.clientWidth : 1824;
         var cellW = w / cols;
-        var artRatio = 1.5;
+        var artRatio = App.isCategoryPosterGrid() && App.contentType === 'live' ? 1 : 1.5;
         /* art + title (~22) + optional meta (~18) + padding */
         return Math.ceil(cellW * artRatio + (App.isLivePosterBrowse() ? 48 : 34));
     }
 
     App.getPosterWindowRows = function () {
         /* Live floating-rail: always keep a peek above + focus + peek below. */
-        if (App.isLivePosterBrowse && App.isLivePosterBrowse()) { return 3; }
+        if (App.isLivePosterBrowse()) { return 3; }
         var fallback = App.POSTER_WINDOW_ROWS || 2;
         var h = App.$items && App.$items.clientHeight ? App.$items.clientHeight : 0;
         var rowH = App.estimatePosterRowHeight();
@@ -5692,7 +5652,7 @@ var App = App || {};
         var titleEl = App.$posterFocusTitle;
         var subEl = App.$posterFocusSub;
         if (!meta || !titleEl || !subEl) { return; }
-        if (!App.isPosterBrowse || !App.isPosterBrowse()) {
+        if (!App.isPosterBrowse() || App.isCategoryPosterGrid()) {
             meta.classList.add('hidden');
             return;
         }
@@ -5718,13 +5678,6 @@ var App = App || {};
             sub = App.homeMetaForLive(item) || '';
         } else if (typeof App.homeMetaForCatalogItem === 'function') {
             sub = App.homeMetaForCatalogItem(item) || '';
-        }
-        if (!sub) {
-            sub = App.contentType === 'live'
-                ? I18n.t('OK pour regarder')
-                : I18n.t('OK pour lire');
-        } else if (App.contentType === 'live') {
-            sub = sub + ' · ' + I18n.t('OK pour regarder');
         }
         subEl.textContent = sub;
         meta.classList.remove('hidden');
@@ -5792,7 +5745,7 @@ var App = App || {};
         }
 
         var startIdx = startRow * cols;
-        var endRow = live ? focusRow + 2 : startRow + winRows;
+        var endRow = live ? focusRow + 2 : startRow + winRows + (App.isCategoryPosterGrid() ? 1 : 0);
         var endIdx = Math.min(n, endRow * cols);
         for (var i = startIdx; i < endIdx; i++) {
             var entry = App.posterSource[i];
@@ -5967,7 +5920,8 @@ var App = App || {};
                 App.$list.classList.remove('is-home');
                 App.$list.classList.remove('is-live-preview');
                 App.$list.classList.add('is-poster');
-                if (App.isLivePosterBrowse && App.isLivePosterBrowse()) {
+                App.$list.classList.toggle('is-category-grid', App.isCategoryPosterGrid());
+                if (App.isLivePosterBrowse()) {
                     App.$list.classList.add('is-poster-live');
                 } else {
                     App.$list.classList.remove('is-poster-live');
@@ -5984,29 +5938,18 @@ var App = App || {};
                 if (App.$listSub) {
                     App.rebuildPosterSource();
                     var subCount = App.posterSource.length;
-                    if (App.listLevel === 'favorites') {
-                        App.$listSub.textContent = App.contentType === 'series'
-                            ? I18n.t('{count} · OK ouvrir les options', { count: App.countLabel(subCount, I18n.t('série'), I18n.t('séries')) })
-                            : I18n.t('{count} · OK regarder', { count: App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes')) });
-                    } else if (App.contentType === 'live') {
-                        App.$listSub.textContent = I18n.t('{count} · OK regarder',
-                            { count: App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes')) });
+                    if (App.contentType === 'live') {
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes'));
                     } else if (App.contentType === 'series') {
-                        App.$listSub.textContent = I18n.t('{count} · OK ouvrir la fiche',
-                            { count: App.countLabel(subCount, I18n.t('série'), I18n.t('séries')) });
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('série'), I18n.t('séries'));
                     } else {
-                        App.$listSub.textContent = I18n.t('{count} · OK pour lire',
-                            { count: App.countLabel(subCount, I18n.t('film'), I18n.t('films')) });
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('film'), I18n.t('films'));
                     }
-                }
-                if (App.$listKeys) {
-                    App.$listKeys.textContent =
-                        I18n.t('▲▼◀▶ naviguer · OK ouvrir · BACK retour');
                 }
                 App.posterWindowStart = 0;
                 App.renderPosterWindow(true);
             } else {
-                App.$list.classList.remove('is-poster');
+                App.$list.classList.remove('is-poster', 'is-category-grid');
                 App.$list.classList.remove('is-poster-live');
 
             if (App.listLevel === 'types') {
@@ -6022,9 +5965,6 @@ var App = App || {};
                 if (App.$listSub) {
                     App.$listSub.textContent = I18n.t('Choisis TV, Films ou Séries');
                 }
-                if (App.$listKeys) {
-                    App.$listKeys.textContent = I18n.t('▲▼ naviguer · OK ouvrir · BACK quitter');
-                }
             } else {
                 App.homeBrandFocused = false;
                 if (App.$listBrand) { App.$listBrand.classList.remove('is-focused'); }
@@ -6037,17 +5977,17 @@ var App = App || {};
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Continuer à regarder'); }
                     if (App.$listSub) {
                         App.$listSub.textContent = App.continueFilter === 'vod'
-                            ? I18n.t('Films en cours · OK pour les options')
+                            ? I18n.t('Films en cours')
                             : (App.continueFilter === 'series'
-                                ? I18n.t('Séries en cours · OK pour les options')
+                                ? I18n.t('Séries en cours')
                                 : I18n.t('Reprendre ou retirer un contenu avec le menu Options'));
                     }
                 } else if (App.listLevel === 'favorites') {
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Favoris'); }
                     if (App.$listSub) {
                         App.$listSub.textContent = App.contentType === 'series'
-                            ? I18n.t('Séries favorites · OK pour ouvrir la fiche')
-                            : I18n.t('Chaînes favorites · OK pour les options');
+                            ? I18n.t('Séries favorites')
+                            : I18n.t('Chaînes favorites');
                     }
                 } else if (App.listLevel === 'categories') {
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Catégories'); }
@@ -6065,32 +6005,10 @@ var App = App || {};
                     if (App.$listTitle) {
                         App.$listTitle.textContent = App.activeSeason ? App.activeSeason.name : I18n.t('Épisodes');
                     }
-                    if (App.$listSub) { App.$listSub.textContent = I18n.t('OK pour lire · plein écran'); }
+                    if (App.$listSub) { App.$listSub.textContent = ''; }
                 } else {
                     if (App.$listTitle) { App.$listTitle.textContent = App.categoryName(App.activeCategoryId); }
-                    if (App.$listSub) {
-                        App.$listSub.textContent = App.contentType === 'live'
-                            ? I18n.t('OK pour regarder ou gérer le favori')
-                            : (App.contentType === 'series'
-                                ? I18n.t('OK pour ouvrir la série')
-                                : I18n.t('OK pour lire · plein écran'));
-                    }
-                }
-                if (App.$listKeys) {
-                    if (App.listLevel === 'content' && App.contentType === 'live') {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ aperçu · OK options · BACK remonter');
-                    } else if (App.listLevel === 'favorites') {
-                        App.$listKeys.textContent = App.contentType === 'series'
-                            ? I18n.t('▲▼ naviguer · OK ouvrir la fiche · BACK remonter')
-                            : I18n.t('▲▼ aperçu · OK options · BACK remonter');
-                    } else if (App.listLevel === 'continue') {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ naviguer · OK options · BACK remonter');
-                    } else {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ naviguer · OK ouvrir · BACK remonter');
-                    }
+                    if (App.$listSub) { App.$listSub.textContent = ''; }
                 }
             }
 
@@ -6154,6 +6072,7 @@ var App = App || {};
             li.appendChild(cMeta);
         } else if (row.kind === 'favorites') {
             li.className = 'is-favorite';
+            li.setAttribute('data-ui-icon', 'favorite');
             li.appendChild(document.createTextNode(row.label || I18n.t('Favoris')));
             var fMeta = document.createElement('span');
             fMeta.className = 'item-meta';
@@ -6169,7 +6088,8 @@ var App = App || {};
             li.className = 'is-channel is-fav';
             var starF = document.createElement('span');
             starF.className = 'fav-star';
-            starF.textContent = '★ ';
+            starF.setAttribute('data-ui-icon', 'favorite');
+            starF.setAttribute('aria-hidden', 'true');
             li.appendChild(starF);
             li.appendChild(document.createTextNode(row.label || I18n.t('Chaîne')));
         } else if (row.kind === 'settings' || row.kind === 'exit') {
@@ -6199,7 +6119,8 @@ var App = App || {};
             li.className = 'is-header';
             var mark = document.createElement('span');
             mark.className = 'group-mark';
-            mark.textContent = open ? '▼ ' : '▶ ';
+            mark.setAttribute('data-ui-icon', open ? 'down' : 'next');
+            mark.setAttribute('aria-hidden', 'true');
             li.appendChild(mark);
             li.appendChild(document.createTextNode(row.label || ''));
         } else if (row.kind === 'episode') {
@@ -6218,7 +6139,8 @@ var App = App || {};
                 li.className += ' is-fav';
                 var starS = document.createElement('span');
                 starS.className = 'fav-star';
-                starS.textContent = '★ ';
+                starS.setAttribute('data-ui-icon', 'favorite');
+                starS.setAttribute('aria-hidden', 'true');
                 li.appendChild(starS);
             }
             li.appendChild(document.createTextNode(
@@ -6236,7 +6158,8 @@ var App = App || {};
                 li.className += ' is-fav';
                 var star = document.createElement('span');
                 star.className = 'fav-star';
-                star.textContent = '★ ';
+                star.setAttribute('data-ui-icon', 'favorite');
+                star.setAttribute('aria-hidden', 'true');
                 li.appendChild(star);
             }
             if (item.kind === 'live' && item.id && EPG.hasData(item.id)) {
@@ -6608,22 +6531,36 @@ var App = App || {};
             ? App.catalogTitleCountry(raw) : '';
     };
 
-    App.homeNowPlayingForLive = function (ch) {
-        if (!ch) { return ''; }
-        if (ch.id && typeof EPG !== 'undefined') {
+    App.homeMetaForLive = function (ch) {
+        if (ch && ch.id && typeof EPG !== 'undefined') {
             var nn = EPG.nowNext(ch.id);
             if (nn && nn.now && nn.now.title) { return String(nn.now.title); }
         }
         return '';
     };
 
-    /* Now-playing from EPG, else country code from "|FR| …". */
-    App.homeMetaForLive = function (ch) {
-        if (!ch) { return ''; }
-        var nowPlaying = App.homeNowPlayingForLive(ch);
-        if (nowPlaying) { return nowPlaying; }
-        return typeof App.catalogTitleCountry === 'function'
-            ? App.catalogTitleCountry(ch.name) : '';
+    App.appendLiveProgramme = function (card, channel) {
+        if (!channel || !channel.id) { return; }
+        var meta = document.createElement('div');
+        meta.className = 'home-card-meta';
+        meta.setAttribute('data-programme-channel', channel.id);
+        meta.textContent = App.homeMetaForLive(channel);
+        card.appendChild(meta);
+    };
+
+    App.refreshLiveProgrammes = function () {
+        var roots = [App.$homeRows, App.$searchShellRows, App.$items];
+        for (var i = 0; i < roots.length; i++) {
+            if (!roots[i]) { continue; }
+            var nodes = roots[i].querySelectorAll('[data-programme-channel]');
+            for (var j = 0; j < nodes.length; j++) {
+                var title = App.homeMetaForLive({ id: nodes[j].getAttribute('data-programme-channel') });
+                if (!title && nodes[j].classList.contains('home-card-title')) {
+                    title = I18n.t('Programme indisponible');
+                }
+                if (nodes[j].textContent !== title) { nodes[j].textContent = title; }
+            }
+        }
     };
 
     App.homeMetaForCatalogItem = function (item) {
@@ -6641,46 +6578,47 @@ var App = App || {};
         var rows = [];
         var i;
 
-        var continues = App.listContinueEntries
-            ? App.listContinueEntries(null).slice(0, max) : [];
-        if (continues.length) {
-            var cItems = [];
-            for (i = 0; i < continues.length; i++) {
-                var e = continues[i];
-                cItems.push({
-                    kind: 'continue',
-                    entry: e,
-                    title: App.continueItemLabel(e),
-                    meta: App.homeMetaForContinue(e),
-                    logo: App.homeLogoForContinue(e)
-                });
-            }
-            rows.push({
-                id: 'continue',
-                title: I18n.t('Continuer à regarder'),
-                items: cItems
+        var personalItems = [];
+        var favs = App.listFavoriteChannels
+            ? App.listFavoriteChannels().slice(0, max) : [];
+        for (i = 0; i < favs.length; i++) {
+            var ch = favs[i];
+            personalItems.push({
+                kind: 'live',
+                item: ch,
+                title: App.homeMetaForLive(ch) || I18n.t('Programme indisponible'),
+                meta: '',
+                programmeAsTitle: true,
+                logo: ch.logo || ''
             });
         }
 
-        var favs = App.listFavoriteChannels
-            ? App.listFavoriteChannels().slice(0, max) : [];
-        if (favs.length) {
-            var fItems = [];
-            for (i = 0; i < favs.length; i++) {
-                var ch = favs[i];
-                fItems.push({
-                    kind: 'live',
-                    item: ch,
-                    title: App.homeNowPlayingForLive(ch) || I18n.t('Programme indisponible'),
-                    meta: '',
-                    logo: ch.logo || ''
-                });
-            }
-            rows.push({
-                id: 'fav-live',
-                title: I18n.t('TV favoris'),
-                items: fItems
+        var saved = App.listWatchLater ? App.listWatchLater().slice(0, max) : [];
+        for (i = 0; i < saved.length; i++) {
+            var film = saved[i];
+            personalItems.push({
+                kind: 'vod',
+                item: film,
+                title: App.displayCatalogTitle(film.name || I18n.t('Film')),
+                meta: I18n.t('À regarder plus tard'),
+                logo: film.logo || ''
             });
+        }
+
+        var continues = App.listContinueEntries
+            ? App.listContinueEntries(null).slice(0, max) : [];
+        for (i = 0; i < continues.length; i++) {
+            var entry = continues[i];
+            personalItems.push({
+                kind: 'continue',
+                entry: entry,
+                title: App.continueItemLabel(entry),
+                meta: App.homeMetaForContinue(entry),
+                logo: App.homeLogoForContinue(entry)
+            });
+        }
+        if (personalItems.length) {
+            rows.push({ id: 'my-list', title: I18n.t('Ma liste'), items: personalItems });
         }
 
         var recentSeries = App.listRecentForType
@@ -6735,12 +6673,12 @@ var App = App || {};
                         title: App.displayCatalogTitle(item.name), logo: item.logo || '', meta: I18n.t('Série suivie') });
                 }
             });
-            if (followedItems.length) { rows.splice(continues.length ? 1 : 0, 0,
+            if (followedItems.length) { rows.splice(personalItems.length ? 1 : 0, 0,
                 { id: 'followed', title: I18n.t('Mes séries suivies'), items: followedItems }); }
         }
         if (App.personalizedAdditions) {
             var picks = App.personalizedAdditions(max);
-            if (picks.length) { rows.splice(continues.length ? 1 : 0, 0,
+            if (picks.length) { rows.splice(personalItems.length ? 1 : 0, 0,
                 { id: 'for-you', title: I18n.t('Ajouts dans vos catégories'), items: picks }); }
         }
         if (App.currentViewer && rows.length) {
@@ -6777,6 +6715,13 @@ var App = App || {};
                     }) });
             }
         }
+        if (type === 'vod' && App.listWatchLater) {
+            var saved = App.listWatchLater();
+            if (saved.length) {
+                rows.push({ id: 'watch-later', title: I18n.t('À regarder plus tard'),
+                    items: saved.map(card) });
+            }
+        }
         var groups = Object.create(null);
         var categories = App.categories || [];
         for (i = 0; i < categories.length; i++) {
@@ -6798,13 +6743,13 @@ var App = App || {};
             var contents = groups[String(category.id)] || [];
             if (contents.length) {
                 rows.push({ id: 'category:' + String(category.id), title: category.name,
-                    items: contents });
+                    categoryId: category.id, items: contents });
             }
         }
         if (uncategorized.length) {
             rows.push({ id: 'other', title: categories.length
                 ? I18n.t('Sans catégorie') : App.categoryName(null),
-                items: uncategorized });
+                categoryId: App.OTHER_CAT_ID, items: uncategorized });
         }
         App.homeRows = rows;
     };
@@ -6812,7 +6757,7 @@ var App = App || {};
     App.sectionCardForItem = function (item) {
         return { kind: App.contentType, item: item,
             title: App.displayCatalogTitle(item.name || ''),
-            meta: App.homeMetaForCatalogItem(item),
+            meta: App.contentType === 'live' ? '' : App.homeMetaForCatalogItem(item),
             logo: item.logo || '' };
     };
 
@@ -6868,7 +6813,7 @@ var App = App || {};
         if (App.$listCol) { App.$listCol.classList.add('hidden'); }
         if (App.$list) {
             App.$list.classList.add('is-home');
-            App.$list.classList.remove('is-poster');
+            App.$list.classList.remove('is-poster', 'is-category-grid');
             App.$list.classList.remove('is-poster-live');
             App.$list.classList.remove('is-live-preview');
             App.$list.classList.remove('is-shell-settings');
@@ -6931,6 +6876,7 @@ var App = App || {};
                 logo.height = 52;
                 btn.appendChild(logo);
             } else {
+                btn.setAttribute('data-ui-icon', rail[r].id);
                 btn.textContent = rail[r].label;
             }
             host.appendChild(btn);
@@ -6997,7 +6943,6 @@ var App = App || {};
         } else if (typeof App.updateListClasses === 'function') {
             App.updateListClasses();
         }
-        App.updateShellKeysHint();
         if (!App.isHomeDash() && typeof App.updateBrowseContextHeader === 'function') {
             App.updateBrowseContextHeader();
         }
@@ -7025,10 +6970,26 @@ var App = App || {};
         } else if (typeof App.updateListClasses === 'function') {
             App.updateListClasses();
         }
-        App.updateShellKeysHint();
         if (typeof App.scheduleLivePreview === 'function') {
             App.scheduleLivePreview();
         }
+    };
+
+    App.updatePosterSavedBadge = function (art, item, animate) {
+        if (!item) { return; }
+        var saved = item.kind === 'live' && App.isFavoriteChannel && App.isFavoriteChannel(item) ||
+            item.kind === 'vod' && App.isWatchLater && App.isWatchLater(item) ||
+            item.kind === 'series' && App.isFollowedSeries && App.isFollowedSeries(item);
+        var badge = art.querySelector('.poster-saved');
+        if (saved && !badge) {
+            badge = document.createElement('span');
+            badge.className = 'poster-saved';
+            badge.setAttribute('aria-hidden', 'true');
+            art.appendChild(badge);
+        } else if (!saved && badge) {
+            art.removeChild(badge);
+        }
+        if (saved && animate) { badge.classList.add('is-new'); }
     };
 
     App.createHomeCard = function (item, rowIndex, itemIndex) {
@@ -7102,9 +7063,14 @@ var App = App || {};
         title.className = 'home-card-title';
         title.textContent = item.title || '';
 
+        App.updatePosterSavedBadge(art, item.item);
         card.appendChild(art);
         card.appendChild(title);
-        if (item.meta) {
+        if (item.kind === 'live' && item.programmeAsTitle && item.item && item.item.id) {
+            title.setAttribute('data-programme-channel', item.item.id);
+        } else if (item.kind === 'live') {
+            App.appendLiveProgramme(card, item.item);
+        } else if (item.meta) {
             var meta = document.createElement('div');
             meta.className = 'home-card-meta';
             meta.textContent = item.meta;
@@ -7296,13 +7262,50 @@ var App = App || {};
         }
     };
 
-    App.renderHomeDash = function () {
+    App.renderHomeDash = function (keepFocus) {
         if (!App.$homeRows) { return; }
         var sectionRows = App.listLevel === 'categories';
+        var previousRow = keepFocus && App.homeFocus && App.homeRows[App.homeFocus.rowIndex];
+        var previousCard = previousRow && previousRow.items[App.homeFocus.itemIndex];
+        var keepItem = keepFocus === true ? previousCard && (previousCard.item || previousCard) : keepFocus;
         App.releaseHomeArtwork(App.$homeRows);
         App.beginResumeSnap();
         try {
             App.buildHomeRows();
+            if (previousRow && previousRow.id === 'watch-later' &&
+                keepItem && !App.isWatchLater(keepItem)) {
+                var savedRowIndex = 0;
+                while (savedRowIndex < App.homeRows.length &&
+                    App.homeRows[savedRowIndex].id !== 'watch-later') { savedRowIndex++; }
+                if (savedRowIndex < App.homeRows.length) {
+                    App.homeFocus.rowIndex = savedRowIndex;
+                    // The existing clamp picks the previous card if the last one was removed.
+                } else {
+                    App.homeFocus.zone = 'rail';
+                    App.homeFocus.railIndex = App.homeRailIndexForType('vod');
+                }
+            } else if (previousRow) {
+                var oldRowId = previousRow.id;
+                var match = -1;
+                for (var r = 0; r < App.homeRows.length; r++) {
+                    var items = App.homeRows[r].items;
+                    var itemIndex = 0;
+                    while (itemIndex < items.length) {
+                        var candidate = items[itemIndex];
+                        if ((candidate.item || candidate) === keepItem ||
+                            (previousCard && previousCard.entry && candidate.entry &&
+                                candidate.entry.kind === previousCard.entry.kind &&
+                                candidate.entry.id === previousCard.entry.id)) { break; }
+                        itemIndex++;
+                    }
+                    if (itemIndex === items.length) { continue; }
+                    if (match < 0 || App.homeRows[r].id === oldRowId) {
+                        App.homeFocus.rowIndex = match = r;
+                        App.homeFocus.itemIndex = itemIndex;
+                    }
+                    if (App.homeRows[r].id === oldRowId) { break; }
+                }
+            }
             if (!App.homeFocus || App.listLevel === 'types') {
                 /* Keep zone; sync rail to Accueil when landing home. */
                 App.homeFocus = App.homeFocus || {};
@@ -7439,12 +7442,6 @@ var App = App || {};
         }
     };
 
-    App.updateShellKeysHint = function () {
-        /* Hints télécommande retirés — navigation volontairement sans bandeau d’aide. */
-    };
-
-    App.updateHomeKeysHint = function () {};
-
     App.snapHomeRowToTop = function (section, rowIndex) {
         if (!section || !App.$homeRows) { return; }
         var target = 0;
@@ -7577,7 +7574,6 @@ var App = App || {};
         App.clampHomeFocus();
         App.updateRailFocusUi();
         App.updateHomeContentFocusUi();
-        App.updateShellKeysHint();
     };
 
     App.focusSectionGuideEntry = function () {
@@ -7604,7 +7600,6 @@ var App = App || {};
                 } else if (typeof App.updateListClasses === 'function') {
                     App.updateListClasses();
                 }
-                App.updateShellKeysHint();
             });
         } else {
             App.updateRailFocusUi();
@@ -7613,7 +7608,6 @@ var App = App || {};
             } else if (typeof App.updateListClasses === 'function') {
                 App.updateListClasses();
             }
-            App.updateShellKeysHint();
         }
     };
 
@@ -8635,7 +8629,7 @@ var App = App || {};
         }
 
         /* content */
-        if (mem.categoryId && App.categories.length) {
+        if (mem.categoryId && mem.categoryId !== App.OTHER_CAT_ID && App.categories.length) {
             if (!App.isRecentCategory(mem.categoryId)) {
                 var found = false;
                 for (var i = 0; i < App.categories.length; i++) {
@@ -9306,10 +9300,8 @@ var App = App || {};
         if (App.$searchShellMeta) {
             if (!q) {
                 App.$searchShellMeta.textContent = App.searchRows.length
-                    ? I18n.t('Recherches récentes · OK pour relancer')
-                    : (App.searchEditing
-                        ? I18n.t('Saisissez une chaîne, un film ou une série')
-                        : I18n.t('OK pour commencer la saisie'));
+                    ? I18n.t('Recherches récentes')
+                    : '';
             } else if (!App.searchRows.length) {
                 App.$searchShellMeta.textContent = I18n.t('Aucun résultat');
             } else {
@@ -9349,9 +9341,11 @@ var App = App || {};
             var until = Math.min(row.items.length, from + size);
             if (row.items.length > size) {
                 head.textContent += ' · ' + (from + 1) + ' — ' + until + ' / ' + row.items.length;
-                function pageButton(label, target, rowIndex) {
+                function pageButton(label, target, rowIndex, icon) {
                     var pager = document.createElement('button');
                     pager.className = 'search-page-button';
+                    pager.type = 'button';
+                    pager.setAttribute('data-ui-icon', icon);
                     pager.textContent = label;
                     pager.addEventListener('click', function () {
                         App.blurSearchInput();
@@ -9360,15 +9354,15 @@ var App = App || {};
                     });
                     head.appendChild(pager);
                 }
-                if (from > 0) { pageButton(I18n.t('← Précédents'), Math.max(0, from - size), i); }
-                if (until < row.items.length) { pageButton('Suivants →', until, i); }
+                if (from > 0) { pageButton(I18n.t('Précédents'), Math.max(0, from - size), i, 'previous'); }
+                if (until < row.items.length) { pageButton(I18n.t('Suivants'), until, i, 'next'); }
             }
             for (var j = from; j < until; j++) {
                 var model = row.items[j];
                 var content = model.item;
                 var cardData = content ? { kind: model.kind, item: content,
                     title: App.displayCatalogTitle(content.name || ''),
-                    meta: model.kind === 'live' && App.homeMetaForLive ? App.homeMetaForLive(content) : App.catalogTitleCountry(content.name),
+                    meta: model.kind === 'live' ? '' : App.catalogTitleCountry(content.name),
                     logo: content.logo || '' } : model;
                 var card = App.createHomeCard(cardData, i, j);
                 track.appendChild(card);
@@ -9920,10 +9914,11 @@ var App = App || {};
         if (App.$settingsProfile) { App.$settingsProfile.classList.toggle('hidden', view !== 'profile'); }
     }
 
-    function hubButton(label, action) {
+    function hubButton(label, action, icon) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'feature-button settings-hub-button';
+        btn.setAttribute('data-ui-icon', icon);
         btn.textContent = label;
         btn.addEventListener('click', action);
         return btn;
@@ -9933,17 +9928,17 @@ var App = App || {};
         var host = App.$settingsHubActions;
         if (!host) { return; }
         host.textContent = '';
-        host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }));
-        host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }));
-        host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }));
-        host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }));
+        host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }, 'live'));
+        host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }, 'language'));
+        host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }, 'profile'));
+        host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }, 'privacy'));
         if (App.$settingRefresh) {
             App.$settingRefresh.className = 'feature-button settings-hub-button';
             App.$settingRefresh.textContent = App.settingsRefreshBusy
                 ? I18n.t('Actualisation…') : I18n.t('Actualiser la source enregistrée');
             host.appendChild(App.$settingRefresh);
         }
-        host.appendChild(hubButton(I18n.t('Quitter'), function () { App.showExit(); }));
+        host.appendChild(hubButton(I18n.t('Quitter'), function () { App.showExit(); }, 'exit'));
     };
 
     App.renderSettingsLanguage = function () {
@@ -10039,35 +10034,23 @@ var App = App || {};
                 focusIndex = App.settingsFocus;
             }
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Source IPTV'); }
-            if (App.$settingsHint) {
-                App.$settingsHint.textContent = I18n.t('OK saisir · BACK terminer la saisie · BACK hors saisie : quitter sans enregistrer');
-            }
         } else if (id === 'language') {
             App.settingsView = 'language';
             focusIndex = App.renderSettingsLanguage() || 0;
             showSettingsPane('language');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langue'); }
-            if (App.$settingsHint) {
-                App.$settingsHint.textContent = I18n.t('▲▼◀▶ naviguer · OK valider · BACK retour');
-            }
         } else if (id === 'profile') {
             if (App.settingsView !== 'profile') { App._profileDraftAvatar = null; }
             App.settingsView = 'profile';
             focusIndex = App.renderSettingsProfile() || 0;
             showSettingsPane('profile');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Profils'); }
-            if (App.$settingsHint) {
-                App.$settingsHint.textContent = I18n.t('▲▼◀▶ naviguer · OK valider · BACK retour');
-            }
         } else {
             focusIndex = hubFocus;
             App.settingsView = 'hub';
             App.renderSettingsHub();
             showSettingsPane('hub');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Réglages'); }
-            if (App.$settingsHint) {
-                App.$settingsHint.textContent = I18n.t('▲▼ naviguer · OK ouvrir · BACK fermer');
-            }
         }
         if (typeof I18n !== 'undefined' && I18n.applyDom && App.$settings) {
             I18n.applyDom(App.$settings);
@@ -10657,9 +10640,6 @@ var App = App || {};
 
     function renderLangStep(body) {
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Bienvenue'); }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('◀▶ naviguer · OK choisir · BACK quitter');
-        }
         node('p', I18n.t('Choisissez la langue de l’interface.'), 'wizard-intro', body);
         var langs = ['fr', 'en', 'nl'];
         var row = node('div', null, 'wizard-actions wizard-actions-row', body);
@@ -10688,9 +10668,6 @@ var App = App || {};
 
     function renderKindStep(body) {
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Votre source'); }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK choisir · BACK retour');
-        }
         node('p', I18n.t('Comment souhaitez-vous connecter vos chaînes ?'), 'wizard-intro', body);
         var row = node('div', null, 'wizard-actions wizard-actions-stack', body);
 
@@ -10722,9 +10699,6 @@ var App = App || {};
             App.$wizardTitle.textContent = kind === 'm3u'
                 ? I18n.t('Playlist M3U')
                 : I18n.t('Compte IPTV (Xtream)');
-        }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
         }
 
         if (kind === 'xtream') {
@@ -10783,9 +10757,6 @@ var App = App || {};
 
     function renderProfileStep(body) {
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Votre profil'); }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
-        }
         node('p', I18n.t('Choisissez le nom affiché pour ce profil sur l’appareil.'),
             'wizard-intro', body);
         if (!App.wizardDraft.profileName) {
@@ -10811,9 +10782,6 @@ var App = App || {};
 
     function renderAddNameStep(body) {
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Ajouter un profil'); }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
-        }
         node('p', I18n.t('Choisissez le nom affiché pour ce profil sur l’appareil.'),
             'wizard-intro', body);
         if (!App.wizardDraft.profileName) {
@@ -10846,9 +10814,6 @@ var App = App || {};
         var adding = App.wizardMode === 'add-profile';
         if (App.$wizardTitle) {
             App.$wizardTitle.textContent = adding ? I18n.t('Ajouter un profil') : I18n.t('Votre profil');
-        }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour');
         }
         node('p', I18n.t('Choisissez un avatar pour ce profil.'), 'wizard-intro', body);
         if (!App.wizardDraft.avatar) { App.wizardDraft.avatar = 'neutral'; }
@@ -11283,6 +11248,36 @@ var App = App || {};
     var favSeriesCache = null; /* { list: [], keys: {} } */
     var favLiveScope = '';
     var favSeriesScope = '';
+
+    function watchLaterIds() {
+        try {
+            var ids = JSON.parse(App.getProfileValue(Storage.KEYS.watchLater) || '[]');
+            return Array.isArray(ids) ? ids : [];
+        } catch (e) { return []; }
+    }
+
+    App.isWatchLater = function (item) {
+        return item.id != null && watchLaterIds().indexOf(String(item.id)) >= 0;
+    };
+
+    App.toggleWatchLater = function (item) {
+        if (item.id == null) { return false; }
+        var ids = watchLaterIds();
+        var id = String(item.id);
+        var index = ids.indexOf(id);
+        if (index >= 0) { ids.splice(index, 1); }
+        else { ids.unshift(id); }
+        App.setProfileValue(Storage.KEYS.watchLater, JSON.stringify(ids));
+        return index < 0;
+    };
+
+    App.listWatchLater = function () {
+        var ids = watchLaterIds();
+        if (!ids.length) { return []; }
+        var items = Object.create(null);
+        App.catalogItems('vod').forEach(function (item) { items[item.id] = item; });
+        return ids.map(function (id) { return items[id]; }).filter(Boolean);
+    };
 
     App.favoriteKeyFor = function (item) {
         if (!item) { return ''; }
@@ -11837,7 +11832,7 @@ var App = App || {};
     }
 
     App.normalizeResumeEntry = function (raw) {
-        if (!raw || typeof raw !== 'object') { return null; }
+        if (!raw || typeof raw !== 'object' || raw.dismissed) { return null; }
         var queued = !!raw.queued;
         var pos = Number(raw.pos);
         if (!isFinite(pos) || pos < 0) { return null; }
@@ -11918,6 +11913,27 @@ var App = App || {};
         App.saveResumeMap(map);
     };
 
+    App.isContinueDismissed = function (item, restoreBefore) {
+        var key = App.resumeKeyFor(item);
+        var record = key && App.currentResumeMap()[key];
+        return !!(record && record.dismissed && (!restoreBefore || record.at > restoreBefore));
+    };
+
+    App.hasDismissedSeriesContinue = function (seriesId) {
+        if (!seriesId) { return false; }
+        var map = App.currentResumeMap();
+        var follow = App.getFollowedSeriesEntry(seriesId);
+        var dismissed = Object.keys(map).some(function (key) {
+            var record = map[key];
+            return record && record.dismissed && (record.seriesId === seriesId ||
+                (!record.seriesId && follow && key.indexOf('episode:') === 0 &&
+                    follow.seenIds.indexOf(key.substring(8)) >= 0));
+        });
+        return dismissed && !App.listContinueEntries('series').some(function (entry) {
+            return entry.seriesId === seriesId;
+        });
+    };
+
     App.removeContinueEntry = function (entry) {
         if (!entry) { return false; }
         var key = entry.key || '';
@@ -11926,10 +11942,18 @@ var App = App || {};
             else if (entry.kind === 'episode' && entry.id) { key = 'episode:' + entry.id; }
             else if (entry.url) { key = 'url:' + entry.url; }
         }
-        if (!key || !App.clearResumeKey(key)) {
+        var map = App.loadResumeMap();
+        if (!key || !Object.prototype.hasOwnProperty.call(map, key) || map[key].dismissed) {
             App.toast(I18n.t('Impossible de supprimer'));
             return false;
         }
+        if (entry.kind === 'episode') {
+            // Remember the removal so a background refresh cannot queue the same episode again.
+            map[key] = { dismissed: true, seriesId: String(entry.seriesId || ''), at: Date.now() };
+        } else {
+            delete map[key];
+        }
+        App.saveResumeMap(map);
         App.toast(I18n.t('Retiré de Continuer à regarder'));
         return true;
     }
@@ -12050,10 +12074,10 @@ var App = App || {};
 
         var map = App.loadResumeMap();
         var existing = App.normalizeResumeEntry(map[key]);
-        if (existing && !existing.done && existing.pos >= App.RESUME_MIN_SEC) {
+        if (existing && !existing.done && existing.pos >= 1) {
             /* Already mid-episode — keep progress, bump recency for Continue watching. */
             existing.at = Date.now();
-            existing.queued = false;
+            existing.queued = existing.pos < App.RESUME_MIN_SEC;
             map[key] = existing;
             App.saveResumeMap(map);
             App.markOtherSeriesEpisodesDone(nextItem);
@@ -12371,6 +12395,7 @@ var App = App || {};
 
     var followCache = null; /* { list: [] } */
     var followScope = '';
+    var continueRequests = Object.create(null);
 
     function parseFollowedList(raw) {
         if (!raw) { return []; }
@@ -12505,25 +12530,31 @@ var App = App || {};
         return ids;
     };
 
-    /* Next episode after the last fully watched one. Null if still in progress. */
-    App.findFollowContinueEpisode = function (seasons, seriesId) {
+    /* Prefer a started episode, otherwise take the next playable one after the last completed. */
+    App.findFollowContinueEpisode = function (seasons, seriesId, restoreBefore) {
         var eps = App.flattenSeriesEpisodes(seasons);
         if (!eps.length) { return null; }
         var lastDoneIdx = -1;
-        var inProgress = false;
+        var started = null;
         var i;
         var rec;
         for (i = 0; i < eps.length; i++) {
             rec = typeof App.getResumeEntry === 'function' ? App.getResumeEntry(eps[i]) : null;
             if (rec && rec.done) {
                 lastDoneIdx = i;
-            } else if (rec && !rec.done && (rec.queued || rec.pos >= 1)) {
-                inProgress = true;
+            } else if (rec && !rec.done) {
+                if (rec.queued || rec.pos >= App.RESUME_MIN_SEC) { return null; }
+                if (rec.pos >= 1 && eps[i].url && (!started || rec.at > started.at)) {
+                    started = { item: eps[i], at: rec.at };
+                }
             }
         }
-        if (inProgress) { return null; }
-        if (lastDoneIdx + 1 < eps.length) { return eps[lastDoneIdx + 1]; }
-        return null;
+        var next = started && started.item;
+        for (i = lastDoneIdx + 1; !next && i < eps.length; i++) {
+            if (eps[i].url) { next = eps[i]; }
+        }
+        if (!next || (App.isContinueDismissed && App.isContinueDismissed(next, restoreBefore))) { return null; }
+        return next;
     };
 
     App.updateFollowedSeenIds = function (seriesId, seenIds, extra) {
@@ -12559,7 +12590,7 @@ var App = App || {};
                 if (!prevMap[ids[i]]) { isNew = true; break; }
             }
         }
-        var next = App.findFollowContinueEpisode(seasons, sid);
+        var next = App.findFollowContinueEpisode(seasons, sid, opts.restoreBefore);
         var queued = false;
         if (next && next.url && typeof App.queueNextEpisodeResume === 'function') {
             if (typeof App.enrichEpisodeMeta === 'function') { App.enrichEpisodeMeta(next); }
@@ -12567,8 +12598,7 @@ var App = App || {};
                 next.seriesTitle = seriesItem.name;
             }
             if (!next.seriesId) { next.seriesId = sid; }
-            App.queueNextEpisodeResume(next);
-            queued = true;
+            queued = App.queueNextEpisodeResume(next);
         }
         App.updateFollowedSeenIds(sid, ids, {
             name: (seriesItem && seriesItem.name) || (entry && entry.name) || ''
@@ -12637,6 +12667,35 @@ var App = App || {};
         return on;
     };
 
+    App.addFollowedSeriesToContinue = function (item) {
+        var sid = App.seriesIdFromItem(item);
+        var follow = App.getFollowedSeriesEntry(sid);
+        var creds = App.xtreamCreds;
+        if (!follow || !creds || App.backgroundSuspended) { return; }
+        var scope = App.profileScope();
+        var generation = App._followGeneration || 0;
+        var pending = continueRequests[sid];
+        if (pending && pending.follow === follow && pending.generation === generation) { return; }
+        var request = { follow: follow, generation: generation };
+        continueRequests[sid] = request;
+        var started = Date.now();
+        function isCurrent() {
+            if (continueRequests[sid] !== request) { return false; }
+            delete continueRequests[sid];
+            return generation === (App._followGeneration || 0) && App.profileScope() === scope &&
+                App.getFollowedSeriesEntry(sid) === follow;
+        }
+        Xtream.getSeriesInfo(creds.base, creds.username, creds.password, sid, function (seasons) {
+            if (!isCurrent()) { return; }
+            var result = App.applyFollowedSeasons(item, seasons, { restoreBefore: started });
+            if (result.queued && App.uiState === 'browse' && App.isHomeDash()) {
+                App.renderHomeDash(true);
+            }
+        }, function () {
+            if (isCurrent()) { App.toast(I18n.t('Impossible de charger l’épisode à reprendre')); }
+        });
+    };
+
     App.refreshFollowedSeries = function (opts) {
         if (App.backgroundSuspended) { return; }
         opts = opts || {};
@@ -12675,7 +12734,7 @@ var App = App || {};
             if (opts.rebuildHome && App.uiState === 'browse' &&
                 typeof App.isHomeDash === 'function' && App.isHomeDash() &&
                 typeof App.renderHomeDash === 'function') {
-                App.renderHomeDash();
+                App.renderHomeDash(true);
             }
             if (App._followRefreshAgain) {
                 var again = App._followRefreshAgain;
@@ -12882,7 +12941,6 @@ var App = App || {};
     App.updateVodPlayStatusUi = function () {
         if (!App.$vodPlayStatus) { return; }
         var paused = Player.isPaused();
-        App.$vodPlayStatus.textContent = paused ? '❚❚' : '▶';
         if (paused) { App.$vodPlayStatus.classList.add('is-paused'); }
         else { App.$vodPlayStatus.classList.remove('is-paused'); }
     }
@@ -12923,11 +12981,9 @@ var App = App || {};
         clearTimeout(App.playFlashTimer);
         App.updateVodPlayStatusUi();
         if (paused) {
-            App.$vodPause.textContent = '❚❚';
             App.$vodPause.classList.remove('is-play');
             App.$vodPause.classList.remove('hidden');
         } else {
-            App.$vodPause.textContent = '▶';
             App.$vodPause.classList.add('is-play');
             App.$vodPause.classList.remove('hidden');
             App.playFlashTimer = setTimeout(function () {
@@ -14158,7 +14214,7 @@ var App = App || {};
                 }
             }
         } else if (state === 'blocked') {
-            App.toast(I18n.t('Lecture automatique bloquée — cliquez ou appuyez sur une touche'), true);
+            App.toast(I18n.t('Lecture automatique bloquée'), true);
         } else if (state === 'ended') {
             if (App.isSeekablePlaying()) {
                 App._endedResumeKey = App.resumeKeyFor(App.playingItem()) || '';
@@ -14176,7 +14232,7 @@ var App = App || {};
             }
         } else if (state === 'error') {
             if (!App.livePreviewActive) {
-                App.toast(I18n.t('Lecture impossible : {reason} — CH+/- pour changer de chaîne',
+                App.toast(I18n.t('Lecture impossible : {reason}',
                     { reason: detail || I18n.t('cause inconnue') }));
             }
             App.stopResumeSaveLoop();
@@ -14275,9 +14331,10 @@ var App = App || {};
         if (action) { el.addEventListener('click', action); }
         return el;
     }
-    function button(text, action, parent) {
+    function button(text, action, parent, icon) {
         var el = node('button', text, 'feature-button', parent || App.$featurePanel);
         el.type = 'button';
+        if (icon) { el.setAttribute('data-ui-icon', icon); }
         return control(el, action);
     }
     function surface(title, type) {
@@ -14310,9 +14367,6 @@ var App = App || {};
         App.$featurePanel.textContent = '';
         App.$featurePanel.scrollTop = 0;
         App.$featurePanel.setAttribute('aria-label', title);
-        if (type !== 'privacy' && type !== 'reset' && type !== 'profiles-boot') {
-            button(I18n.t('← Retour'), function () { App.closeFeature(); });
-        }
         node('h1', title, 'feature-title', App.$featurePanel);
         return App.$featurePanel;
     }
@@ -14335,7 +14389,7 @@ var App = App || {};
         App.uiState = returnState;
         if (restore === false) { return; }
         if (returnState === 'search') {
-            App.setExclusiveOverlays({ list: true, search: true, dim: true });
+            App.setExclusiveOverlays({ list: true, dim: true });
             App.updateSearchFocusUi();
         } else if (returnState === 'settings') {
             App.setExclusiveOverlays({ list: true, settings: true });
@@ -14410,7 +14464,7 @@ var App = App || {};
                 App.dataResetBusy = false;
                 if (ok) { window.location.reload(); return; }
                 erase.disabled = false; erase.textContent = I18n.t('Réessayer l’effacement');
-                node('p', I18n.t('L’effacement complet n’a pas pu être confirmé. Réessayez. Retour redémarre l’application ; certaines données peuvent subsister.'), 'feature-muted', host);
+                node('p', I18n.t('L’effacement complet n’a pas pu être confirmé. Certaines données peuvent subsister. Réessayez.'), 'feature-muted', host);
                 focusAt(controls.indexOf(erase));
             });
         }, host);
@@ -14467,8 +14521,7 @@ var App = App || {};
                 }
             });
         }
-        /* Boot: no ← Retour. Non-boot: ← Retour is controls[0], people follow. */
-        focusAt(boot ? currentIndex : currentIndex + 1);
+        focusAt(currentIndex);
     };
 
     App.showProfileManage = function () {
@@ -14484,7 +14537,6 @@ var App = App || {};
         App.showProfilePicker({ boot: false });
     };
 
-    /* Visible actions replace the former long-press shortcuts. */
     App.showItemActions = function (item, opts) {
         opts = opts || {};
         /* Live TV never pauses on an intermediate menu. */
@@ -14525,7 +14577,7 @@ var App = App || {};
         if (!playable) {
             node('p', I18n.t('Ce contenu n’est plus disponible, mais il peut être retiré de la liste.'), 'feature-muted', host);
         }
-        focusAt(1);
+        focusAt(0);
         host.scrollTop = 0;
     };
 
@@ -14563,11 +14615,12 @@ var App = App || {};
                 App.showDetails(item);
             }, actions);
             if (seriesFavorite) { favoriteButton.classList.add('is-destructive'); }
-            button(App.isFollowedSeries(item) ? I18n.t('✓ Série suivie — retirer') : I18n.t('+ Suivre cette série'), function () {
+            var followed = App.isFollowedSeries(item);
+            button(followed ? I18n.t('Série suivie — retirer') : I18n.t('Suivre cette série'), function () {
                 App.toggleFollowSeries(item);
                 if (seasons && App.isFollowedSeries(item)) { App.applyFollowedSeasons(item, seasons); }
                 App.showDetails(item);
-            }, actions);
+            }, actions, followed ? 'check' : 'add');
         }
         function render(details) {
             if (!valid()) { return; }
@@ -14633,27 +14686,27 @@ var App = App || {};
                 if (episodes.length > pageSize) {
                     node('p', I18n.t('Épisodes {from} — {to} / {total}', { from: page * pageSize + 1, to: Math.min(episodes.length, (page + 1) * pageSize), total: episodes.length }), 'feature-muted', episodeArea);
                 }
-                if (page > 0) { button(I18n.t('← Épisodes précédents'), function () { chooseSeason(season, false, page - 1); }, episodeArea); }
+                if (page > 0) { button(I18n.t('Épisodes précédents'), function () { chooseSeason(season, false, page - 1); }, episodeArea, 'previous'); }
                 if (App.beginResumeSnap) { App.beginResumeSnap(); }
                 episodes.slice(page * pageSize, (page + 1) * pageSize).forEach(function (episode) {
                     var rec = App.getResumeEntry(episode);
-                    button((rec && rec.done ? I18n.t('✓ Vu · {name}', { name: episode.name }) : rec && rec.pos > 0 ? I18n.t('Reprendre · {name}', { name: episode.name }) : episode.name),
-                        function () { start(episode, season); }, episodeArea);
+                    button((rec && rec.done ? I18n.t('Vu · {name}', { name: episode.name }) : rec && rec.pos > 0 ? I18n.t('Reprendre · {name}', { name: episode.name }) : episode.name),
+                        function () { start(episode, season); }, episodeArea, rec && rec.done ? 'check' : 'play');
                 });
                 if (App.endResumeSnap) { App.endResumeSnap(); }
                 if ((page + 1) * pageSize < episodes.length) {
-                    button(I18n.t('Épisodes suivants →'), function () { chooseSeason(season, false, page + 1); }, episodeArea);
+                    button(I18n.t('Épisodes suivants'), function () { chooseSeason(season, false, page + 1); }, episodeArea, 'next');
                 }
                 if (!keepCurrentFocus) { focusAt(seasonControlCount + (page > 0 ? 1 : 0)); }
             }
             function seasonPage(from, keepFocus) {
                 area.textContent = '';
                 controls = actionControls.slice();
-                if (from > 0) { button(I18n.t('← Saisons précédentes'), function () { seasonPage(Math.max(0, from - 12), false); }, area); }
+                if (from > 0) { button(I18n.t('Saisons précédentes'), function () { seasonPage(Math.max(0, from - 12), false); }, area, 'previous'); }
                 loaded.slice(from, from + 12).forEach(function (season) {
                     button(season.name.replace(/^Season\b/, I18n.t('Saison')), function () { chooseSeason(season, false); }, area);
                 });
-                if (from + 12 < loaded.length) { button(I18n.t('Saisons suivantes →'), function () { seasonPage(from + 12, false); }, area); }
+                if (from + 12 < loaded.length) { button(I18n.t('Saisons suivantes'), function () { seasonPage(from + 12, false); }, area, 'next'); }
                 seasonControlCount = controls.length;
                 if (loaded[from]) { chooseSeason(loaded[from], keepFocus); }
             }
@@ -14661,7 +14714,7 @@ var App = App || {};
             focusAt(focus);
         }
         var c = App.xtreamCreds;
-        if (!c || !c.base) { render({}); focusAt(1); return; }
+        if (!c || !c.base) { render({}); focusAt(isSeries ? 1 : 0); return; }
         function fail() {
             if (!valid()) { return; }
             render({});
@@ -14670,7 +14723,7 @@ var App = App || {};
         }
         if (isSeries) { cancelDetails = Xtream.getSeriesInfo(c.base, c.username, c.password, item.seriesId, renderSeasons, fail); }
         else { cancelDetails = Xtream.getVodDetails(c.base, c.username, c.password, item.id || item.streamId, render, fail); }
-        focusAt(1);
+        focusAt(controls[0].disabled ? 1 : 0);
     };
 
     App.guideChannels = function (favoritesOnly, nowOnly) {
@@ -14697,9 +14750,9 @@ var App = App || {};
             if (!previous) { App.toast(I18n.t('Aucune chaîne précédente')); return; }
             App.closeFeature(false); App.playItem(previous, 'live');
         }, toolbar);
-        button(I18n.t('← 2 h'), function () { state.offset = Math.max(0, state.offset - 2); App.showLiveGuide(state); }, toolbar);
+        button(I18n.t('2 h'), function () { state.offset = Math.max(0, state.offset - 2); App.showLiveGuide(state); }, toolbar, 'previous');
         button(I18n.t('Maintenant'), function () { state.offset = 0; App.showLiveGuide(state); }, toolbar);
-        button(I18n.t('+ 2 h →'), function () { state.offset = Math.min(12, state.offset + 2); App.showLiveGuide(state); }, toolbar);
+        button(I18n.t('+ 2 h'), function () { state.offset = Math.min(12, state.offset + 2); App.showLiveGuide(state); }, toolbar, 'next');
         var channels = App.guideChannels(state.favorites, state.now);
         state.count = channels.length;
         var viewportHeight = window.innerHeight || 1080;
@@ -14709,8 +14762,9 @@ var App = App || {};
         var now = Date.now();
         var from = now + state.offset * 3600000;
         var until = from + 7200000;
-        node('p', I18n.t('{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes', { from: EPG.fmtTime(from), to: EPG.fmtTime(until) }), 'feature-muted', host);
+        node('p', I18n.t('{from} — {to}', { from: EPG.fmtTime(from), to: EPG.fmtTime(until) }), 'feature-muted', host);
         if (!channels.length) { node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host); }
+        var firstChannelControl = controls.length;
         channels.slice(state.start, state.start + pageSize).forEach(function (ch) {
             var row = button('', function () { App.closeFeature(false); App.playItem(ch, 'live'); }, host);
             row.classList.add('guide-row');
@@ -14727,9 +14781,9 @@ var App = App || {};
                 cell.title = p.title;
             });
         });
-        if (state.start > 0) { button(I18n.t('↑ Chaînes précédentes'), function () { state.start = Math.max(0, state.start - pageSize); App.showLiveGuide(state); }); }
-        if (state.start + pageSize < channels.length) { button(I18n.t('↓ Chaînes suivantes'), function () { state.start += pageSize; App.showLiveGuide(state); }); }
-        focusAt(channels.length ? 7 : 1);
+        if (state.start > 0) { button(I18n.t('Chaînes précédentes'), function () { state.start = Math.max(0, state.start - pageSize); App.showLiveGuide(state); }, null, 'up'); }
+        if (state.start + pageSize < channels.length) { button(I18n.t('Chaînes suivantes'), function () { state.start += pageSize; App.showLiveGuide(state); }, null, 'down'); }
+        focusAt(channels.length ? firstChannelControl : 0);
     };
     App.refreshVisibleGuide = function () {
         if (App.uiState !== 'feature' || surfaceType !== 'guide' || !guide) { return; }
@@ -14760,7 +14814,165 @@ var App = App || {};
         }
     }
 
+    var browseHold = null;
+    var categoryHold = null;
+
+    function focusedCategoryRow() {
+        var f = App.homeFocus;
+        if (App.uiState !== 'browse' || App.listLevel !== 'categories' || !f ||
+            f.zone !== 'content' || App.sectionGuideEntryFocused) { return null; }
+        var row = App.homeRows && App.homeRows[f.rowIndex];
+        return row && row.categoryId != null ? row : null;
+    }
+
+    function handleCategoryHold(e) {
+        if (e.keyCode !== App.KEY.LEFT) {
+            if (categoryHold) {
+                clearTimeout(categoryHold.timer);
+                categoryHold.cancelled = true;
+            }
+            return false;
+        }
+        if (categoryHold) {
+            e.preventDefault();
+            return true;
+        }
+        var row = focusedCategoryRow();
+        if (!row || e.repeat) { return false; }
+        e.preventDefault();
+        App.clearBrowseHold();
+        var hold = { row: row, index: App.homeFocus.itemIndex };
+        categoryHold = hold;
+        hold.timer = setTimeout(function () {
+            hold.cancelled = true;
+            if (focusedCategoryRow() !== row || App.homeFocus.itemIndex !== hold.index) { return; }
+            App.openContentList(row.categoryId, hold.index);
+        }, 550);
+        return true;
+    }
+
+    function focusedPoster() {
+        var row, card, f;
+        if (App.uiState === 'search' && !App.searchEditing &&
+            !(App.isShellRailFocused && App.isShellRailFocused())) {
+            f = App.searchShellFocus;
+            row = f && f.zone === 'content' && App.searchRows[f.rowIndex];
+        } else if (App.uiState === 'browse' && !App.liveGuideEntryFocused && !App.sectionGuideEntryFocused &&
+            !(App.isShellRailFocused && App.isShellRailFocused())) {
+            if (App.isHomeDash && App.isHomeDash()) {
+                f = App.homeFocus;
+                row = f && f.zone === 'content' && App.homeRows[f.rowIndex];
+            } else if (App.isPosterBrowse && App.isPosterBrowse()) {
+                card = App.posterSource && App.posterSource[App.focusedIndex];
+            }
+        }
+        if (row) { card = row.items[f.itemIndex]; }
+        if (!card) { return null; }
+        var item = card.item || card;
+        if (card.kind === 'continue' && card.entry) { return card; }
+        return item && (item.kind === 'live' || item.kind === 'vod' || item.kind === 'series') ? item : null;
+    }
+
+    function stillOnPoster(hold) {
+        if (App.uiState !== hold.state) { return false; }
+        var item = focusedPoster();
+        if (!item || item.kind !== hold.item.kind) { return false; }
+        if (item.kind === 'continue') { return item.entry.key === hold.item.entry.key; }
+        return item === hold.item || (item.id != null && item.id === hold.item.id);
+    }
+
+    App.clearBrowseHold = function () {
+        if (!browseHold) { return; }
+        clearTimeout(browseHold.timer);
+        browseHold.cancelled = true;
+    };
+
+    App.resetBrowseHold = function () {
+        App.clearBrowseHold();
+        browseHold = null;
+        if (categoryHold) {
+            clearTimeout(categoryHold.timer);
+            categoryHold = null;
+        }
+    };
+
+    App.onBrowseHoldKeyUp = function (e) {
+        if (e.keyCode === App.KEY.LEFT && categoryHold) {
+            var category = categoryHold;
+            clearTimeout(category.timer);
+            categoryHold = null;
+            e.preventDefault();
+            if (!category.cancelled && focusedCategoryRow() === category.row &&
+                App.homeFocus.itemIndex === category.index) { App.moveHomeFocus(0, -1); }
+            return;
+        }
+        if (e.keyCode !== App.KEY.ENTER || !browseHold) { return; }
+        var hold = browseHold;
+        var activate = !hold.cancelled && stillOnPoster(hold);
+        App.resetBrowseHold();
+        e.preventDefault();
+        if (!activate) { return; }
+        if (App.uiState === 'search') { App.onSearchKeys(e); }
+        else { App.onBrowseKeys(e); }
+    };
+
+    function togglePosterSave(hold) {
+        var item = hold.item;
+        if (item.kind === 'continue') {
+            if (App.removeContinueEntry(item.entry)) { App.renderList(); }
+            return;
+        }
+        var added;
+        if (item.kind === 'live') {
+            added = App.toggleFavoriteChannel(item);
+        } else if (item.kind === 'vod') {
+            if (item.id == null) { return; }
+            added = App.toggleWatchLater(item);
+            App.toast(added ? I18n.t('Ajouté à la liste à regarder') : I18n.t('Retiré de la liste à regarder'));
+        } else {
+            var seriesId = App.seriesIdFromItem(item);
+            var followed = App.getFollowedSeriesEntry(seriesId);
+            var retry = followed && (!followed.seenIds.length || App.hasDismissedSeriesContinue(seriesId));
+            added = retry || App.toggleFollowSeries(item);
+            if (added) { App.addFollowedSeriesToContinue(item); }
+        }
+
+        var shelfChanged = App.listLevel === 'types' ||
+            (App.listLevel === 'categories' && item.kind !== 'series' && App.contentType === item.kind);
+        if (App.uiState === 'browse' && shelfChanged) { App.renderHomeDash(item); }
+        var card = document.activeElement;
+        if (card && stillOnPoster(hold)) {
+            var art = card.querySelector('.home-card-art');
+            if (art) { App.updatePosterSavedBadge(art, item, added); }
+        }
+    }
+
+    function handleBrowseHold(e) {
+        if (e.keyCode !== App.KEY.ENTER) {
+            App.clearBrowseHold();
+            return false;
+        }
+        if (browseHold) {
+            e.preventDefault();
+            return true;
+        }
+        var item = focusedPoster();
+        if (!item) { return false; }
+        e.preventDefault();
+        if (e.repeat) { return true; }
+        var hold = { item: item, state: App.uiState, cancelled: false };
+        browseHold = hold;
+        hold.timer = setTimeout(function () {
+            if (!hold.cancelled && stillOnPoster(hold)) {
+                App.clearBrowseHold();
+                togglePosterSave(hold);
+            }
+        }, 550);
+        return true;
+    }
+
     App.onKeyDown = function (e) {
+        if (handleCategoryHold(e) || handleBrowseHold(e)) { return; }
         if (App.uiState === 'feature') { App.onFeatureKeys(e); return; }
         if (App.uiState === 'wizard') { App.onWizardKeys(e); return; }
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
@@ -14793,10 +15005,6 @@ var App = App || {};
         /* ---- WATCH mode (fullscreen stream only) ---- */
         App.onWatchKeys(e);
     }
-
-    App.clearBrowseHold = function () {
-        /* Kept as a compatibility no-op for surfaces that cancel browse input. */
-    };
 
     App.onBrowseKeys = function (e) {
         if (App.liveGuideEntryFocused && App.isLivePosterBrowse && App.isLivePosterBrowse()) {
@@ -15348,6 +15556,7 @@ var App = App || {};
             if (liveItems[i] && liveItems[i].id) { ids.push(liveItems[i].id); }
         }
         EPG.load(url, ids, function (count) {
+            if (App.refreshLiveProgrammes) { App.refreshLiveProgrammes(); }
             if (App.refreshVisibleGuide) { App.refreshVisibleGuide(); }
             App.toast(I18n.t('Guide TV chargé ({n} chaînes)', { n: count }));
             /* Avoid full menu rebuild — refresh only visible EPG surfaces. */
@@ -15699,10 +15908,14 @@ var App = App || {};
                 if (App.uiState === 'browse' && App.isHomeDash()) {
                     App.updateHomeFocusUi();
                     App.loadVisibleHomeImages();
+                } else if (App.uiState === 'browse' && App.isCategoryPosterGrid()) {
+                    App.renderPosterWindow(false);
                 }
             });
             document.addEventListener('keydown', App.onKeyDown);
+            window.addEventListener('blur', App.resetBrowseHold);
             document.addEventListener('keyup', function (e) {
+                App.onBrowseHoldKeyUp(e);
                 if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||
                     e.keyCode === App.KEY.MEDIA_REWIND || e.keyCode === App.KEY.MEDIA_FF) {
                     if (typeof App.resetScrubHold === 'function') {
@@ -15725,6 +15938,7 @@ var App = App || {};
                 }
             });
             App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS);
+            App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000);
             Storage.hydrate(function () {
                 try {
                     /* Boot: cache si possible ; refresh réseau seulement sans cache. */
@@ -15745,8 +15959,10 @@ var App = App || {};
     App.setBackgroundSuspended = function (hidden) {
         App.backgroundSuspended = hidden;
         if (hidden) {
+            if (App.resetBrowseHold) { App.resetBrowseHold(); }
             if (App.stopResumeSaveLoop) { App.stopResumeSaveLoop(); }
             clearInterval(App.epgRefreshTimer); App.epgRefreshTimer = null;
+            clearInterval(App.liveProgrammeTimer); App.liveProgrammeTimer = null;
             clearTimeout(App._followRefreshTimer);
             App._followGeneration = (App._followGeneration || 0) + 1;
             App._followRefreshBusy = false;
@@ -15759,6 +15975,8 @@ var App = App || {};
             if (App.stopLivePreview) { App.stopLivePreview(); }
         } else {
             if (!App.epgRefreshTimer) { App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS); }
+            if (!App.liveProgrammeTimer) { App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000); }
+            App.refreshLiveProgrammes();
             if (App.uiState === 'search' && App.runSearchFilter) { App.runSearchFilter(true); }
             if (App.scheduleFollowedSeriesRefresh) { App.scheduleFollowedSeriesRefresh({ rebuildHome: true }); }
             if (!EPG.isLoaded || !EPG.isLoaded()) { App.loadEpg(); }

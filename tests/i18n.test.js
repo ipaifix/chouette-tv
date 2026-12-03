@@ -163,7 +163,7 @@ test('placeholders match between French and each translation', () => {
 });
 
 const BARE_FR_UI = [
-    'Maintenant', '☆ Favori', '★ Favori', 'Programme —', 'Actualisation',
+    'Maintenant', 'Favori', 'Programme —', 'Actualisation',
     'Aspect ·', 'Aspect:', 'En direct', 'Sans image'
 ];
 
@@ -202,7 +202,7 @@ test('common unaccented French UI literals stay inside I18n.t()', () => {
             let m;
             while ((m = literal.exec(code))) {
                 const text = m[1];
-                if (!BARE_FR_UI.some((needle) => text.indexOf(needle) >= 0)) { continue; }
+                if (!BARE_FR_UI.some((needle) => text.indexOf(needle) >= 0 && (needle !== 'Favori' || text === needle))) { continue; }
                 if (/I18n\.(?:t|plural)\(\s*$/.test(code.slice(0, m.index))) { continue; }
                 if (/I18n\.plural\([^;]*$/.test(code.slice(0, m.index))) { continue; }
                 offenders.push(f + ':' + (i + 1) + ' ' + text);

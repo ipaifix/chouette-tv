@@ -177,6 +177,9 @@ var App = App || {};
             if (App.contentType === 'series') { return I18n.t('Toutes les séries'); }
             return I18n.t('Toutes les chaînes');
         }
+        if (catId === App.OTHER_CAT_ID) {
+            return App.categories.length ? I18n.t('Sans catégorie') : App.categoryName(null);
+        }
         if (catId === App.RECENT_CAT_ID) { return I18n.t('Derniers ajouts'); }
         for (var i = 0; i < App.categories.length; i++) {
             if (App.categories[i].id === catId) { return App.categories[i].name; }
@@ -353,7 +356,8 @@ var App = App || {};
                 App.listLevel = App.categories.length ? 'categories' : 'content';
             }
         }
-        if (App.activeCategoryId && !App.isRecentCategory(App.activeCategoryId)) {
+        if (App.activeCategoryId && App.activeCategoryId !== App.OTHER_CAT_ID &&
+            !App.isRecentCategory(App.activeCategoryId)) {
             var hasCategory = false;
             for (var c = 0; c < App.categories.length; c++) {
                 if (App.categories[c].id === App.activeCategoryId) {

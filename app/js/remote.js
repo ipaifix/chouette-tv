@@ -17,7 +17,165 @@ var App = App || {};
         }
     }
 
+    var browseHold = null;
+    var categoryHold = null;
+
+    function focusedCategoryRow() {
+        var f = App.homeFocus;
+        if (App.uiState !== 'browse' || App.listLevel !== 'categories' || !f ||
+            f.zone !== 'content' || App.sectionGuideEntryFocused) { return null; }
+        var row = App.homeRows && App.homeRows[f.rowIndex];
+        return row && row.categoryId != null ? row : null;
+    }
+
+    function handleCategoryHold(e) {
+        if (e.keyCode !== App.KEY.LEFT) {
+            if (categoryHold) {
+                clearTimeout(categoryHold.timer);
+                categoryHold.cancelled = true;
+            }
+            return false;
+        }
+        if (categoryHold) {
+            e.preventDefault();
+            return true;
+        }
+        var row = focusedCategoryRow();
+        if (!row || e.repeat) { return false; }
+        e.preventDefault();
+        App.clearBrowseHold();
+        var hold = { row: row, index: App.homeFocus.itemIndex };
+        categoryHold = hold;
+        hold.timer = setTimeout(function () {
+            hold.cancelled = true;
+            if (focusedCategoryRow() !== row || App.homeFocus.itemIndex !== hold.index) { return; }
+            App.openContentList(row.categoryId, hold.index);
+        }, 550);
+        return true;
+    }
+
+    function focusedPoster() {
+        var row, card, f;
+        if (App.uiState === 'search' && !App.searchEditing &&
+            !(App.isShellRailFocused && App.isShellRailFocused())) {
+            f = App.searchShellFocus;
+            row = f && f.zone === 'content' && App.searchRows[f.rowIndex];
+        } else if (App.uiState === 'browse' && !App.liveGuideEntryFocused && !App.sectionGuideEntryFocused &&
+            !(App.isShellRailFocused && App.isShellRailFocused())) {
+            if (App.isHomeDash && App.isHomeDash()) {
+                f = App.homeFocus;
+                row = f && f.zone === 'content' && App.homeRows[f.rowIndex];
+            } else if (App.isPosterBrowse && App.isPosterBrowse()) {
+                card = App.posterSource && App.posterSource[App.focusedIndex];
+            }
+        }
+        if (row) { card = row.items[f.itemIndex]; }
+        if (!card) { return null; }
+        var item = card.item || card;
+        if (card.kind === 'continue' && card.entry) { return card; }
+        return item && (item.kind === 'live' || item.kind === 'vod' || item.kind === 'series') ? item : null;
+    }
+
+    function stillOnPoster(hold) {
+        if (App.uiState !== hold.state) { return false; }
+        var item = focusedPoster();
+        if (!item || item.kind !== hold.item.kind) { return false; }
+        if (item.kind === 'continue') { return item.entry.key === hold.item.entry.key; }
+        return item === hold.item || (item.id != null && item.id === hold.item.id);
+    }
+
+    App.clearBrowseHold = function () {
+        if (!browseHold) { return; }
+        clearTimeout(browseHold.timer);
+        browseHold.cancelled = true;
+    };
+
+    App.resetBrowseHold = function () {
+        App.clearBrowseHold();
+        browseHold = null;
+        if (categoryHold) {
+            clearTimeout(categoryHold.timer);
+            categoryHold = null;
+        }
+    };
+
+    App.onBrowseHoldKeyUp = function (e) {
+        if (e.keyCode === App.KEY.LEFT && categoryHold) {
+            var category = categoryHold;
+            clearTimeout(category.timer);
+            categoryHold = null;
+            e.preventDefault();
+            if (!category.cancelled && focusedCategoryRow() === category.row &&
+                App.homeFocus.itemIndex === category.index) { App.moveHomeFocus(0, -1); }
+            return;
+        }
+        if (e.keyCode !== App.KEY.ENTER || !browseHold) { return; }
+        var hold = browseHold;
+        var activate = !hold.cancelled && stillOnPoster(hold);
+        App.resetBrowseHold();
+        e.preventDefault();
+        if (!activate) { return; }
+        if (App.uiState === 'search') { App.onSearchKeys(e); }
+        else { App.onBrowseKeys(e); }
+    };
+
+    function togglePosterSave(hold) {
+        var item = hold.item;
+        if (item.kind === 'continue') {
+            if (App.removeContinueEntry(item.entry)) { App.renderList(); }
+            return;
+        }
+        var added;
+        if (item.kind === 'live') {
+            added = App.toggleFavoriteChannel(item);
+        } else if (item.kind === 'vod') {
+            if (item.id == null) { return; }
+            added = App.toggleWatchLater(item);
+            App.toast(added ? I18n.t('Ajouté à la liste à regarder') : I18n.t('Retiré de la liste à regarder'));
+        } else {
+            var seriesId = App.seriesIdFromItem(item);
+            var followed = App.getFollowedSeriesEntry(seriesId);
+            var retry = followed && (!followed.seenIds.length || App.hasDismissedSeriesContinue(seriesId));
+            added = retry || App.toggleFollowSeries(item);
+            if (added) { App.addFollowedSeriesToContinue(item); }
+        }
+
+        var shelfChanged = App.listLevel === 'types' ||
+            (App.listLevel === 'categories' && item.kind !== 'series' && App.contentType === item.kind);
+        if (App.uiState === 'browse' && shelfChanged) { App.renderHomeDash(item); }
+        var card = document.activeElement;
+        if (card && stillOnPoster(hold)) {
+            var art = card.querySelector('.home-card-art');
+            if (art) { App.updatePosterSavedBadge(art, item, added); }
+        }
+    }
+
+    function handleBrowseHold(e) {
+        if (e.keyCode !== App.KEY.ENTER) {
+            App.clearBrowseHold();
+            return false;
+        }
+        if (browseHold) {
+            e.preventDefault();
+            return true;
+        }
+        var item = focusedPoster();
+        if (!item) { return false; }
+        e.preventDefault();
+        if (e.repeat) { return true; }
+        var hold = { item: item, state: App.uiState, cancelled: false };
+        browseHold = hold;
+        hold.timer = setTimeout(function () {
+            if (!hold.cancelled && stillOnPoster(hold)) {
+                App.clearBrowseHold();
+                togglePosterSave(hold);
+            }
+        }, 550);
+        return true;
+    }
+
     App.onKeyDown = function (e) {
+        if (handleCategoryHold(e) || handleBrowseHold(e)) { return; }
         if (App.uiState === 'feature') { App.onFeatureKeys(e); return; }
         if (App.uiState === 'wizard') { App.onWizardKeys(e); return; }
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
@@ -50,10 +208,6 @@ var App = App || {};
         /* ---- WATCH mode (fullscreen stream only) ---- */
         App.onWatchKeys(e);
     }
-
-    App.clearBrowseHold = function () {
-        /* Kept as a compatibility no-op for surfaces that cancel browse input. */
-    };
 
     App.onBrowseKeys = function (e) {
         if (App.liveGuideEntryFocused && App.isLivePosterBrowse && App.isLivePosterBrowse()) {

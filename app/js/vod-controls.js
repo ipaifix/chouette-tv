@@ -140,7 +140,6 @@ var App = App || {};
     App.updateVodPlayStatusUi = function () {
         if (!App.$vodPlayStatus) { return; }
         var paused = Player.isPaused();
-        App.$vodPlayStatus.textContent = paused ? '❚❚' : '▶';
         if (paused) { App.$vodPlayStatus.classList.add('is-paused'); }
         else { App.$vodPlayStatus.classList.remove('is-paused'); }
     }
@@ -181,11 +180,9 @@ var App = App || {};
         clearTimeout(App.playFlashTimer);
         App.updateVodPlayStatusUi();
         if (paused) {
-            App.$vodPause.textContent = '❚❚';
             App.$vodPause.classList.remove('is-play');
             App.$vodPause.classList.remove('hidden');
         } else {
-            App.$vodPause.textContent = '▶';
             App.$vodPause.classList.add('is-play');
             App.$vodPause.classList.remove('hidden');
             App.playFlashTimer = setTimeout(function () {

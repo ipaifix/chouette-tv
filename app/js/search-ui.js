@@ -242,10 +242,8 @@ var App = App || {};
         if (App.$searchShellMeta) {
             if (!q) {
                 App.$searchShellMeta.textContent = App.searchRows.length
-                    ? I18n.t('Recherches récentes · OK pour relancer')
-                    : (App.searchEditing
-                        ? I18n.t('Saisissez une chaîne, un film ou une série')
-                        : I18n.t('OK pour commencer la saisie'));
+                    ? I18n.t('Recherches récentes')
+                    : '';
             } else if (!App.searchRows.length) {
                 App.$searchShellMeta.textContent = I18n.t('Aucun résultat');
             } else {
@@ -285,9 +283,11 @@ var App = App || {};
             var until = Math.min(row.items.length, from + size);
             if (row.items.length > size) {
                 head.textContent += ' · ' + (from + 1) + ' — ' + until + ' / ' + row.items.length;
-                function pageButton(label, target, rowIndex) {
+                function pageButton(label, target, rowIndex, icon) {
                     var pager = document.createElement('button');
                     pager.className = 'search-page-button';
+                    pager.type = 'button';
+                    pager.setAttribute('data-ui-icon', icon);
                     pager.textContent = label;
                     pager.addEventListener('click', function () {
                         App.blurSearchInput();
@@ -296,15 +296,15 @@ var App = App || {};
                     });
                     head.appendChild(pager);
                 }
-                if (from > 0) { pageButton(I18n.t('← Précédents'), Math.max(0, from - size), i); }
-                if (until < row.items.length) { pageButton('Suivants →', until, i); }
+                if (from > 0) { pageButton(I18n.t('Précédents'), Math.max(0, from - size), i, 'previous'); }
+                if (until < row.items.length) { pageButton(I18n.t('Suivants'), until, i, 'next'); }
             }
             for (var j = from; j < until; j++) {
                 var model = row.items[j];
                 var content = model.item;
                 var cardData = content ? { kind: model.kind, item: content,
                     title: App.displayCatalogTitle(content.name || ''),
-                    meta: model.kind === 'live' && App.homeMetaForLive ? App.homeMetaForLive(content) : App.catalogTitleCountry(content.name),
+                    meta: model.kind === 'live' ? '' : App.catalogTitleCountry(content.name),
                     logo: content.logo || '' } : model;
                 var card = App.createHomeCard(cardData, i, j);
                 track.appendChild(card);

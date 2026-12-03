@@ -161,6 +161,8 @@ test('xtream categories accept the stream_id/name convention so real servers are
 });
 
 test('incremental xtream load keeps real category names when the category list wins over streams', async () => {
+    let finishVodStreams;
+    const vodProgress = [];
     const { Xtream } = load(['data-jobs', 'xtream'], { Http: { get(url, options, done) {
         const action = new URL(url).searchParams.get('action');
         const payloads = {
@@ -171,11 +173,25 @@ test('incremental xtream load keeps real category names when the category list w
             get_vod_categories: [{ num: '0', name: 'Action', stream_id: '21' }],
             get_series_categories: [{ num: '0', name: 'Drama', stream_id: '1' }]
         };
-        setTimeout(() => done(JSON.stringify(payloads[action] || [])), 0);
+        const respond = () => done(JSON.stringify(payloads[action] || []));
+        if (action === 'get_vod_streams') { finishVodStreams = respond; }
+        else {
+            setTimeout(() => {
+                respond();
+                if (action === 'get_vod_categories') { finishVodStreams(); }
+            }, 0);
+        }
         return () => {};
     } } });
-    const catalog = await new Promise((resolve, reject) => Xtream.load('https://example.invalid', 'u', 'p', { incremental: true }, resolve, reject));
+    const catalog = await new Promise((resolve, reject) => Xtream.load('https://example.invalid', 'u', 'p', {
+        incremental: true,
+        onProgress: value => {
+            if (value.vod.items.length) { vodProgress.push(plain(value.vod.categories)); }
+        }
+    }, resolve, reject));
+    assert.deepEqual(vodProgress, [[{ id: '21', name: 'Action' }]]);
     assert.deepEqual(plain(catalog.vod.categories), [{ id: '21', name: 'Action' }]);
+    assert.deepEqual(plain(catalog.live.categories), [{ id: '21', name: 'Sport' }]);
     assert.deepEqual(plain(catalog.series.categories), [{ id: '1', name: 'Drama' }]);
 });
 

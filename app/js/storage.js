@@ -12,7 +12,7 @@ var Storage = (function () {
         'playlistUrl', 'epgUrl',
         'xtreamServer', 'xtreamUser', 'xtreamPass',
         'resumeMap', 'prefAudioLang', 'prefSubLang',
-        'favChannels', 'favSeries', 'searchHistory', 'followedSeries',
+        'favChannels', 'favSeries', 'searchHistory', 'followedSeries', 'watchLater',
         'profileRegistry', 'profileMigration', 'viewers',
         'menuType', 'menuLevel', 'menuCat', 'menuFocus', 'menuExpanded',
         'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang'
@@ -46,11 +46,11 @@ var Storage = (function () {
         KEYS.playlistUrl, KEYS.epgUrl,
         KEYS.xtreamServer, KEYS.xtreamUser, KEYS.xtreamPass,
         KEYS.resumeMap, KEYS.prefAudioLang, KEYS.prefSubLang,
-        KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries,
+        KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater,
         KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang
     ];
     var PROFILE_KEYS = [KEYS.resumeMap, KEYS.favChannels, KEYS.favSeries,
-        KEYS.searchHistory, KEYS.followedSeries];
+        KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater];
 
     var storeCache = Object.create(null);
     var fileFlushTimer = null;
@@ -187,7 +187,7 @@ var Storage = (function () {
 
     function isScopedKey(key) {
         return key.indexOf(PREFIX_NEW) === 0 &&
-            /^profile\.[0-9a-f]{16}\.(resumeMap|favChannels|favSeries|searchHistory|followedSeries)$/.test(key.substring(PREFIX_NEW.length));
+            /^profile\.[0-9a-f]{16}\.(resumeMap|favChannels|favSeries|searchHistory|followedSeries|watchLater)$/.test(key.substring(PREFIX_NEW.length));
     }
 
     function parseRegistry(raw) {

@@ -113,7 +113,8 @@ var App = App || {};
             App.$infoActionFavorite.className = 'watch-action' +
                 (App.infoFocus === 'favorite' ? ' focused' : '') +
                 (favorite ? ' is-on' : '');
-            App.$infoActionFavorite.textContent = favorite ? I18n.t('★ Favori') : I18n.t('☆ Favori');
+            App.$infoActionFavorite.textContent = I18n.t('Favori');
+            App.$infoActionFavorite.setAttribute('aria-pressed', favorite ? 'true' : 'false');
         }
         if (typeof App.updateAspectActionLabels === 'function') {
             App.updateAspectActionLabels();

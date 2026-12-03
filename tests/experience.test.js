@@ -104,6 +104,59 @@ test('a late followed-series response cannot queue episodes for the next viewer'
     assert.equal(applied, 0);
 });
 
+test('explicit series requests coalesce and discard a response after switching profiles', () => {
+    const h = harness(['follow.js']);
+    const a = h.App;
+    const series = { kind: 'series', seriesId: '1' };
+    const follow = { seriesId: '1', seenIds: [] };
+    const callbacks = [];
+    let scope = 'a';
+    h.Xtream = { getSeriesInfo(base, user, pass, id, onDone) { callbacks.push(onDone); } };
+    Object.assign(a, {
+        xtreamCreds: {},
+        profileScope: () => scope,
+        loadFollowedSeries: () => [follow],
+        applyFollowedSeasons: assert.fail
+    });
+    a.addFollowedSeriesToContinue(series);
+    a.addFollowedSeriesToContinue(series);
+    assert.equal(callbacks.length, 1);
+    scope = 'b';
+    a._followGeneration = 1;
+    callbacks[0]([]);
+});
+
+test('following a series promotes a short existing resume without changing its position', () => {
+    const h = harness(['resume.js', 'follow.js']);
+    const a = h.App;
+    const values = {};
+    h.Storage = { KEYS: { resumeMap: 'resumeMap', followedSeries: 'followedSeries' } };
+    Object.assign(a, {
+        profileScope: () => 'a',
+        getProfileValue: key => values[key],
+        setProfileValue: (key, value) => { values[key] = value; },
+        RESUME_MIN_SEC: 30,
+        RESUME_END_RATIO: 0.95,
+        RESUME_END_MARGIN_SEC: 10,
+        CONTINUE_MAX: 10
+    });
+    const series = { kind: 'series', seriesId: '1', name: 'Série test' };
+    const episode = n => ({
+        kind: 'episode', id: String(n), seriesId: '1', seriesTitle: series.name,
+        episodeNum: n, season: '1', url: 'https://example.invalid/episode-' + n
+    });
+    a.saveFollowedSeries([{ seriesId: '1', seenIds: [] }]);
+    a.saveResumeMap({
+        'episode:2': a.buildResumePayload(episode(2), 12, 600, false)
+    });
+    assert.equal(a.listContinueEntries('series').length, 0);
+    const result = a.applyFollowedSeasons(series, [{ episodes: [episode(1), episode(2), episode(3)] }]);
+    assert.equal(result.queued, true);
+    assert.equal(a.listContinueEntries('series')[0].id, '2');
+    assert.equal(a.listContinueEntries('series')[0].pos, 12);
+    assert.equal(a.listContinueEntries('series')[0].dur, 600);
+});
+
 function countdown() {
     const h = harness(['vod-controls.js']);
     const a = h.App;
@@ -204,14 +257,15 @@ test('series details prioritize a real resume episode and mount only twenty epis
         playItem(...args) { played = args; } });
     a.showDetails({ kind: 'series', seriesId: '1', name: 'Long series' });
     let buttons = buttonsBelow(a.$featurePanel);
-    assert.equal(buttons[1].textContent, 'Reprendre · S1 E151');
+    assert.equal(buttons[0].textContent, 'Reprendre · S1 E151');
+    assert.equal(buttons[0].classList.contains('focused'), true);
     assert.equal(buttons.filter(b => /^E\d/.test(b.textContent)).length, 20);
-    buttons.find(b => b.textContent === 'Épisodes suivants →').click();
+    buttons.find(b => b.textContent === 'Épisodes suivants').click();
     buttons = buttonsBelow(a.$featurePanel);
     assert.equal(buttons.filter(b => /^E\d/.test(b.textContent)).length, 20);
     assert.ok(buttons.some(b => b.textContent === 'E21'));
     assert.equal(buttons.find(b => b.textContent === 'E21').classList.contains('focused'), true);
-    buttons[1].click(); assert.equal(played[0].id, '151'); assert.equal(played[2].startAt, 80);
+    buttons[0].click(); assert.equal(played[0].id, '151'); assert.equal(played[2].startAt, 80);
     assert.equal(played[2].skipResumePrompt, true); assert.equal(a.$featurePanel.children.length, 0);
 });
 
@@ -279,8 +333,8 @@ test('continue watching can be cleaned from its visible action menu even if cont
         removeContinueEntry() { removed++; return true; }, renderList() { rendered++; } });
     a.showItemActions(null, { entry: { kind: 'vod', id: '404' } });
     const buttons = buttonsBelow(a.$featurePanel);
-    assert.deepEqual(buttons.map(b => b.textContent), ['← Retour', 'Retirer de Continuer à regarder']);
-    buttons[1].click();
+    assert.deepEqual(buttons.map(b => b.textContent), ['Retirer de Continuer à regarder']);
+    buttons[0].click();
     assert.equal(removed, 1);
     assert.equal(rendered, 1);
 });

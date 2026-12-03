@@ -86,7 +86,7 @@ var App = App || {};
     }
 
     App.normalizeResumeEntry = function (raw) {
-        if (!raw || typeof raw !== 'object') { return null; }
+        if (!raw || typeof raw !== 'object' || raw.dismissed) { return null; }
         var queued = !!raw.queued;
         var pos = Number(raw.pos);
         if (!isFinite(pos) || pos < 0) { return null; }
@@ -167,6 +167,27 @@ var App = App || {};
         App.saveResumeMap(map);
     };
 
+    App.isContinueDismissed = function (item, restoreBefore) {
+        var key = App.resumeKeyFor(item);
+        var record = key && App.currentResumeMap()[key];
+        return !!(record && record.dismissed && (!restoreBefore || record.at > restoreBefore));
+    };
+
+    App.hasDismissedSeriesContinue = function (seriesId) {
+        if (!seriesId) { return false; }
+        var map = App.currentResumeMap();
+        var follow = App.getFollowedSeriesEntry(seriesId);
+        var dismissed = Object.keys(map).some(function (key) {
+            var record = map[key];
+            return record && record.dismissed && (record.seriesId === seriesId ||
+                (!record.seriesId && follow && key.indexOf('episode:') === 0 &&
+                    follow.seenIds.indexOf(key.substring(8)) >= 0));
+        });
+        return dismissed && !App.listContinueEntries('series').some(function (entry) {
+            return entry.seriesId === seriesId;
+        });
+    };
+
     App.removeContinueEntry = function (entry) {
         if (!entry) { return false; }
         var key = entry.key || '';
@@ -175,10 +196,18 @@ var App = App || {};
             else if (entry.kind === 'episode' && entry.id) { key = 'episode:' + entry.id; }
             else if (entry.url) { key = 'url:' + entry.url; }
         }
-        if (!key || !App.clearResumeKey(key)) {
+        var map = App.loadResumeMap();
+        if (!key || !Object.prototype.hasOwnProperty.call(map, key) || map[key].dismissed) {
             App.toast(I18n.t('Impossible de supprimer'));
             return false;
         }
+        if (entry.kind === 'episode') {
+            // Remember the removal so a background refresh cannot queue the same episode again.
+            map[key] = { dismissed: true, seriesId: String(entry.seriesId || ''), at: Date.now() };
+        } else {
+            delete map[key];
+        }
+        App.saveResumeMap(map);
         App.toast(I18n.t('Retiré de Continuer à regarder'));
         return true;
     }
@@ -299,10 +328,10 @@ var App = App || {};
 
         var map = App.loadResumeMap();
         var existing = App.normalizeResumeEntry(map[key]);
-        if (existing && !existing.done && existing.pos >= App.RESUME_MIN_SEC) {
+        if (existing && !existing.done && existing.pos >= 1) {
             /* Already mid-episode — keep progress, bump recency for Continue watching. */
             existing.at = Date.now();
-            existing.queued = false;
+            existing.queued = existing.pos < App.RESUME_MIN_SEC;
             map[key] = existing;
             App.saveResumeMap(map);
             App.markOtherSeriesEpisodesDone(nextItem);

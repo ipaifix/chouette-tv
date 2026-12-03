@@ -1,0 +1,8 @@
+---
+description: Thème des boutons et interface sans aide à la télécommande
+alwaysApply: true
+---
+
+Dans toute l’application et dans toutes les langues, n’affiche jamais d’aide à la télécommande ni d’instruction indiquant quelle touche utiliser. Cette règle couvre les écrans, menus, bandeaux, infobulles, libellés accessibles, messages d’erreur et superpositions de lecture. Préserve les commandes, les libellés d’action et le focus visible. Vérifie les textes HTML, les chaînes rendues par JavaScript et les traductions lors de chaque modification de l’interface.
+
+Pour tous les menus de l’application, reprends la silhouette en capsule des boutons Accueil, En direct, Films et Séries et les pictogrammes monochromes à contours arrondis du système `data-ui-icon`. Ajoute les nouveaux pictogrammes à ce système et conserve les libellés accessibles.

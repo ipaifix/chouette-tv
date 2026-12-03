@@ -53,6 +53,7 @@ var App = App || {};
             if (liveItems[i] && liveItems[i].id) { ids.push(liveItems[i].id); }
         }
         EPG.load(url, ids, function (count) {
+            if (App.refreshLiveProgrammes) { App.refreshLiveProgrammes(); }
             if (App.refreshVisibleGuide) { App.refreshVisibleGuide(); }
             App.toast(I18n.t('Guide TV chargé ({n} chaînes)', { n: count }));
             /* Avoid full menu rebuild — refresh only visible EPG surfaces. */
@@ -404,10 +405,14 @@ var App = App || {};
                 if (App.uiState === 'browse' && App.isHomeDash()) {
                     App.updateHomeFocusUi();
                     App.loadVisibleHomeImages();
+                } else if (App.uiState === 'browse' && App.isCategoryPosterGrid()) {
+                    App.renderPosterWindow(false);
                 }
             });
             document.addEventListener('keydown', App.onKeyDown);
+            window.addEventListener('blur', App.resetBrowseHold);
             document.addEventListener('keyup', function (e) {
+                App.onBrowseHoldKeyUp(e);
                 if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||
                     e.keyCode === App.KEY.MEDIA_REWIND || e.keyCode === App.KEY.MEDIA_FF) {
                     if (typeof App.resetScrubHold === 'function') {
@@ -430,6 +435,7 @@ var App = App || {};
                 }
             });
             App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS);
+            App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000);
             Storage.hydrate(function () {
                 try {
                     /* Boot: cache si possible ; refresh réseau seulement sans cache. */
@@ -450,8 +456,10 @@ var App = App || {};
     App.setBackgroundSuspended = function (hidden) {
         App.backgroundSuspended = hidden;
         if (hidden) {
+            if (App.resetBrowseHold) { App.resetBrowseHold(); }
             if (App.stopResumeSaveLoop) { App.stopResumeSaveLoop(); }
             clearInterval(App.epgRefreshTimer); App.epgRefreshTimer = null;
+            clearInterval(App.liveProgrammeTimer); App.liveProgrammeTimer = null;
             clearTimeout(App._followRefreshTimer);
             App._followGeneration = (App._followGeneration || 0) + 1;
             App._followRefreshBusy = false;
@@ -464,6 +472,8 @@ var App = App || {};
             if (App.stopLivePreview) { App.stopLivePreview(); }
         } else {
             if (!App.epgRefreshTimer) { App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS); }
+            if (!App.liveProgrammeTimer) { App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000); }
+            App.refreshLiveProgrammes();
             if (App.uiState === 'search' && App.runSearchFilter) { App.runSearchFilter(true); }
             if (App.scheduleFollowedSeriesRefresh) { App.scheduleFollowedSeriesRefresh({ rebuildHome: true }); }
             if (!EPG.isLoaded || !EPG.isLoaded()) { App.loadEpg(); }

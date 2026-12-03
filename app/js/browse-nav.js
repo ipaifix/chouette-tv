@@ -316,7 +316,7 @@ var App = App || {};
         }
 
         /* content */
-        if (mem.categoryId && App.categories.length) {
+        if (mem.categoryId && mem.categoryId !== App.OTHER_CAT_ID && App.categories.length) {
             if (!App.isRecentCategory(mem.categoryId)) {
                 var found = false;
                 for (var i = 0; i < App.categories.length; i++) {

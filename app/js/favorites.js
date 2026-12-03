@@ -8,6 +8,36 @@ var App = App || {};
     var favLiveScope = '';
     var favSeriesScope = '';
 
+    function watchLaterIds() {
+        try {
+            var ids = JSON.parse(App.getProfileValue(Storage.KEYS.watchLater) || '[]');
+            return Array.isArray(ids) ? ids : [];
+        } catch (e) { return []; }
+    }
+
+    App.isWatchLater = function (item) {
+        return item.id != null && watchLaterIds().indexOf(String(item.id)) >= 0;
+    };
+
+    App.toggleWatchLater = function (item) {
+        if (item.id == null) { return false; }
+        var ids = watchLaterIds();
+        var id = String(item.id);
+        var index = ids.indexOf(id);
+        if (index >= 0) { ids.splice(index, 1); }
+        else { ids.unshift(id); }
+        App.setProfileValue(Storage.KEYS.watchLater, JSON.stringify(ids));
+        return index < 0;
+    };
+
+    App.listWatchLater = function () {
+        var ids = watchLaterIds();
+        if (!ids.length) { return []; }
+        var items = Object.create(null);
+        App.catalogItems('vod').forEach(function (item) { items[item.id] = item; });
+        return ids.map(function (id) { return items[id]; }).filter(Boolean);
+    };
+
     App.favoriteKeyFor = function (item) {
         if (!item) { return ''; }
         if (item.streamId) { return 'sid:' + String(item.streamId); }

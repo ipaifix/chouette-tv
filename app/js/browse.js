@@ -52,8 +52,17 @@ var App = App || {};
             }
             return;
         }
+        var knownCategories;
+        if (catId === App.OTHER_CAT_ID) {
+            knownCategories = Object.create(null);
+            (App.categories || []).forEach(function (category) {
+                if (category) { knownCategories[String(category.id)] = true; }
+            });
+        }
         for (var i = 0; i < App.channels.length; i++) {
-            if (!catId || App.channels[i].categoryId === catId) {
+            var item = App.channels[i];
+            if (item && (knownCategories ? !knownCategories[String(item.categoryId == null ? '' : item.categoryId)]
+                : !catId || String(item.categoryId) === String(catId))) {
                 App.visibleIndices.push(i);
             }
         }
@@ -74,9 +83,14 @@ var App = App || {};
         return false;
     }
 
+    App.isCategoryPosterGrid = function () {
+        return App.listLevel === 'content' && App.activeCategoryId != null;
+    };
+
     App.isLivePosterBrowse = function () {
-        return App.isPosterBrowse() && App.contentType === 'live';
-    }
+        return App.isPosterBrowse() && App.contentType === 'live' &&
+            !App.isCategoryPosterGrid();
+    };
 
     App.focusLiveGuideEntry = function () {
         var entry = document.getElementById('live-guide-entry');
@@ -220,7 +234,7 @@ var App = App || {};
         if (!n) { return; }
         var row = {
             kind: 'favorites',
-            label: I18n.t('★ Favoris'),
+            label: I18n.t('Favoris'),
             count: n
         };
         var insertAt = 0;
@@ -517,32 +531,27 @@ var App = App || {};
         li.appendChild(art);
         li.appendChild(title);
 
-        var metaText = '';
-        if (isLive && typeof App.homeMetaForLive === 'function') {
-            metaText = App.homeMetaForLive(item) || '';
-        } else if (!isLive && typeof App.homeMetaForCatalogItem === 'function') {
-            metaText = App.homeMetaForCatalogItem(item) || '';
-        }
-        if (metaText) {
-            var meta = document.createElement('div');
-            meta.className = 'home-card-meta';
-            meta.textContent = metaText;
-            li.appendChild(meta);
+        if (isLive && App.appendLiveProgramme) {
+            App.appendLiveProgramme(li, item);
+        } else if (!isLive && App.homeMetaForCatalogItem) {
+            var metaText = App.homeMetaForCatalogItem(item);
+            if (metaText) {
+                var meta = document.createElement('div');
+                meta.className = 'home-card-meta';
+                meta.textContent = metaText;
+                li.appendChild(meta);
+            }
         }
 
         if (item && item.kind === 'series' && App.isFavoriteSeries(item)) {
             li.className += ' is-fav';
             var favBadge = document.createElement('span');
             favBadge.className = 'poster-fav';
-            favBadge.textContent = '★';
+            favBadge.setAttribute('data-ui-icon', 'favorite');
+            favBadge.setAttribute('aria-hidden', 'true');
             art.appendChild(favBadge);
-        } else if (isLive && App.isFavoriteChannel && App.isFavoriteChannel(item)) {
-            li.className += ' is-fav';
-            var favLive = document.createElement('span');
-            favLive.className = 'poster-fav';
-            favLive.textContent = '★';
-            art.appendChild(favLive);
         }
+        if (App.updatePosterSavedBadge) { App.updatePosterSavedBadge(art, item); }
 
         if (item && item.kind === 'vod') {
             App.appendWatchProgress(li, App.getResumeEntry(item));
@@ -578,6 +587,7 @@ var App = App || {};
 
     /* How many full poster rows fit in #channel-items at 1080p. */
     App.posterCols = function () {
+        if (App.isCategoryPosterGrid()) { return 10; }
         return App.isLivePosterBrowse() ? 5 : (App.POSTER_COLS || 7);
     };
 
@@ -585,14 +595,14 @@ var App = App || {};
         var cols = App.posterCols();
         var w = App.$items && App.$items.clientWidth ? App.$items.clientWidth : 1824;
         var cellW = w / cols;
-        var artRatio = 1.5;
+        var artRatio = App.isCategoryPosterGrid() && App.contentType === 'live' ? 1 : 1.5;
         /* art + title (~22) + optional meta (~18) + padding */
         return Math.ceil(cellW * artRatio + (App.isLivePosterBrowse() ? 48 : 34));
     }
 
     App.getPosterWindowRows = function () {
         /* Live floating-rail: always keep a peek above + focus + peek below. */
-        if (App.isLivePosterBrowse && App.isLivePosterBrowse()) { return 3; }
+        if (App.isLivePosterBrowse()) { return 3; }
         var fallback = App.POSTER_WINDOW_ROWS || 2;
         var h = App.$items && App.$items.clientHeight ? App.$items.clientHeight : 0;
         var rowH = App.estimatePosterRowHeight();
@@ -649,7 +659,7 @@ var App = App || {};
         var titleEl = App.$posterFocusTitle;
         var subEl = App.$posterFocusSub;
         if (!meta || !titleEl || !subEl) { return; }
-        if (!App.isPosterBrowse || !App.isPosterBrowse()) {
+        if (!App.isPosterBrowse() || App.isCategoryPosterGrid()) {
             meta.classList.add('hidden');
             return;
         }
@@ -675,13 +685,6 @@ var App = App || {};
             sub = App.homeMetaForLive(item) || '';
         } else if (typeof App.homeMetaForCatalogItem === 'function') {
             sub = App.homeMetaForCatalogItem(item) || '';
-        }
-        if (!sub) {
-            sub = App.contentType === 'live'
-                ? I18n.t('OK pour regarder')
-                : I18n.t('OK pour lire');
-        } else if (App.contentType === 'live') {
-            sub = sub + ' · ' + I18n.t('OK pour regarder');
         }
         subEl.textContent = sub;
         meta.classList.remove('hidden');
@@ -749,7 +752,7 @@ var App = App || {};
         }
 
         var startIdx = startRow * cols;
-        var endRow = live ? focusRow + 2 : startRow + winRows;
+        var endRow = live ? focusRow + 2 : startRow + winRows + (App.isCategoryPosterGrid() ? 1 : 0);
         var endIdx = Math.min(n, endRow * cols);
         for (var i = startIdx; i < endIdx; i++) {
             var entry = App.posterSource[i];
@@ -924,7 +927,8 @@ var App = App || {};
                 App.$list.classList.remove('is-home');
                 App.$list.classList.remove('is-live-preview');
                 App.$list.classList.add('is-poster');
-                if (App.isLivePosterBrowse && App.isLivePosterBrowse()) {
+                App.$list.classList.toggle('is-category-grid', App.isCategoryPosterGrid());
+                if (App.isLivePosterBrowse()) {
                     App.$list.classList.add('is-poster-live');
                 } else {
                     App.$list.classList.remove('is-poster-live');
@@ -941,29 +945,18 @@ var App = App || {};
                 if (App.$listSub) {
                     App.rebuildPosterSource();
                     var subCount = App.posterSource.length;
-                    if (App.listLevel === 'favorites') {
-                        App.$listSub.textContent = App.contentType === 'series'
-                            ? I18n.t('{count} · OK ouvrir les options', { count: App.countLabel(subCount, I18n.t('série'), I18n.t('séries')) })
-                            : I18n.t('{count} · OK regarder', { count: App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes')) });
-                    } else if (App.contentType === 'live') {
-                        App.$listSub.textContent = I18n.t('{count} · OK regarder',
-                            { count: App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes')) });
+                    if (App.contentType === 'live') {
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes'));
                     } else if (App.contentType === 'series') {
-                        App.$listSub.textContent = I18n.t('{count} · OK ouvrir la fiche',
-                            { count: App.countLabel(subCount, I18n.t('série'), I18n.t('séries')) });
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('série'), I18n.t('séries'));
                     } else {
-                        App.$listSub.textContent = I18n.t('{count} · OK pour lire',
-                            { count: App.countLabel(subCount, I18n.t('film'), I18n.t('films')) });
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('film'), I18n.t('films'));
                     }
-                }
-                if (App.$listKeys) {
-                    App.$listKeys.textContent =
-                        I18n.t('▲▼◀▶ naviguer · OK ouvrir · BACK retour');
                 }
                 App.posterWindowStart = 0;
                 App.renderPosterWindow(true);
             } else {
-                App.$list.classList.remove('is-poster');
+                App.$list.classList.remove('is-poster', 'is-category-grid');
                 App.$list.classList.remove('is-poster-live');
 
             if (App.listLevel === 'types') {
@@ -979,9 +972,6 @@ var App = App || {};
                 if (App.$listSub) {
                     App.$listSub.textContent = I18n.t('Choisis TV, Films ou Séries');
                 }
-                if (App.$listKeys) {
-                    App.$listKeys.textContent = I18n.t('▲▼ naviguer · OK ouvrir · BACK quitter');
-                }
             } else {
                 App.homeBrandFocused = false;
                 if (App.$listBrand) { App.$listBrand.classList.remove('is-focused'); }
@@ -994,17 +984,17 @@ var App = App || {};
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Continuer à regarder'); }
                     if (App.$listSub) {
                         App.$listSub.textContent = App.continueFilter === 'vod'
-                            ? I18n.t('Films en cours · OK pour les options')
+                            ? I18n.t('Films en cours')
                             : (App.continueFilter === 'series'
-                                ? I18n.t('Séries en cours · OK pour les options')
+                                ? I18n.t('Séries en cours')
                                 : I18n.t('Reprendre ou retirer un contenu avec le menu Options'));
                     }
                 } else if (App.listLevel === 'favorites') {
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Favoris'); }
                     if (App.$listSub) {
                         App.$listSub.textContent = App.contentType === 'series'
-                            ? I18n.t('Séries favorites · OK pour ouvrir la fiche')
-                            : I18n.t('Chaînes favorites · OK pour les options');
+                            ? I18n.t('Séries favorites')
+                            : I18n.t('Chaînes favorites');
                     }
                 } else if (App.listLevel === 'categories') {
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Catégories'); }
@@ -1022,32 +1012,10 @@ var App = App || {};
                     if (App.$listTitle) {
                         App.$listTitle.textContent = App.activeSeason ? App.activeSeason.name : I18n.t('Épisodes');
                     }
-                    if (App.$listSub) { App.$listSub.textContent = I18n.t('OK pour lire · plein écran'); }
+                    if (App.$listSub) { App.$listSub.textContent = ''; }
                 } else {
                     if (App.$listTitle) { App.$listTitle.textContent = App.categoryName(App.activeCategoryId); }
-                    if (App.$listSub) {
-                        App.$listSub.textContent = App.contentType === 'live'
-                            ? I18n.t('OK pour regarder ou gérer le favori')
-                            : (App.contentType === 'series'
-                                ? I18n.t('OK pour ouvrir la série')
-                                : I18n.t('OK pour lire · plein écran'));
-                    }
-                }
-                if (App.$listKeys) {
-                    if (App.listLevel === 'content' && App.contentType === 'live') {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ aperçu · OK options · BACK remonter');
-                    } else if (App.listLevel === 'favorites') {
-                        App.$listKeys.textContent = App.contentType === 'series'
-                            ? I18n.t('▲▼ naviguer · OK ouvrir la fiche · BACK remonter')
-                            : I18n.t('▲▼ aperçu · OK options · BACK remonter');
-                    } else if (App.listLevel === 'continue') {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ naviguer · OK options · BACK remonter');
-                    } else {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ naviguer · OK ouvrir · BACK remonter');
-                    }
+                    if (App.$listSub) { App.$listSub.textContent = ''; }
                 }
             }
 
@@ -1111,6 +1079,7 @@ var App = App || {};
             li.appendChild(cMeta);
         } else if (row.kind === 'favorites') {
             li.className = 'is-favorite';
+            li.setAttribute('data-ui-icon', 'favorite');
             li.appendChild(document.createTextNode(row.label || I18n.t('Favoris')));
             var fMeta = document.createElement('span');
             fMeta.className = 'item-meta';
@@ -1126,7 +1095,8 @@ var App = App || {};
             li.className = 'is-channel is-fav';
             var starF = document.createElement('span');
             starF.className = 'fav-star';
-            starF.textContent = '★ ';
+            starF.setAttribute('data-ui-icon', 'favorite');
+            starF.setAttribute('aria-hidden', 'true');
             li.appendChild(starF);
             li.appendChild(document.createTextNode(row.label || I18n.t('Chaîne')));
         } else if (row.kind === 'settings' || row.kind === 'exit') {
@@ -1156,7 +1126,8 @@ var App = App || {};
             li.className = 'is-header';
             var mark = document.createElement('span');
             mark.className = 'group-mark';
-            mark.textContent = open ? '▼ ' : '▶ ';
+            mark.setAttribute('data-ui-icon', open ? 'down' : 'next');
+            mark.setAttribute('aria-hidden', 'true');
             li.appendChild(mark);
             li.appendChild(document.createTextNode(row.label || ''));
         } else if (row.kind === 'episode') {
@@ -1175,7 +1146,8 @@ var App = App || {};
                 li.className += ' is-fav';
                 var starS = document.createElement('span');
                 starS.className = 'fav-star';
-                starS.textContent = '★ ';
+                starS.setAttribute('data-ui-icon', 'favorite');
+                starS.setAttribute('aria-hidden', 'true');
                 li.appendChild(starS);
             }
             li.appendChild(document.createTextNode(
@@ -1193,7 +1165,8 @@ var App = App || {};
                 li.className += ' is-fav';
                 var star = document.createElement('span');
                 star.className = 'fav-star';
-                star.textContent = '★ ';
+                star.setAttribute('data-ui-icon', 'favorite');
+                star.setAttribute('aria-hidden', 'true');
                 li.appendChild(star);
             }
             if (item.kind === 'live' && item.id && EPG.hasData(item.id)) {

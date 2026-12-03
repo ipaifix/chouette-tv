@@ -5,6 +5,7 @@ var App = App || {};
 
     var followCache = null; /* { list: [] } */
     var followScope = '';
+    var continueRequests = Object.create(null);
 
     function parseFollowedList(raw) {
         if (!raw) { return []; }
@@ -139,25 +140,31 @@ var App = App || {};
         return ids;
     };
 
-    /* Next episode after the last fully watched one. Null if still in progress. */
-    App.findFollowContinueEpisode = function (seasons, seriesId) {
+    /* Prefer a started episode, otherwise take the next playable one after the last completed. */
+    App.findFollowContinueEpisode = function (seasons, seriesId, restoreBefore) {
         var eps = App.flattenSeriesEpisodes(seasons);
         if (!eps.length) { return null; }
         var lastDoneIdx = -1;
-        var inProgress = false;
+        var started = null;
         var i;
         var rec;
         for (i = 0; i < eps.length; i++) {
             rec = typeof App.getResumeEntry === 'function' ? App.getResumeEntry(eps[i]) : null;
             if (rec && rec.done) {
                 lastDoneIdx = i;
-            } else if (rec && !rec.done && (rec.queued || rec.pos >= 1)) {
-                inProgress = true;
+            } else if (rec && !rec.done) {
+                if (rec.queued || rec.pos >= App.RESUME_MIN_SEC) { return null; }
+                if (rec.pos >= 1 && eps[i].url && (!started || rec.at > started.at)) {
+                    started = { item: eps[i], at: rec.at };
+                }
             }
         }
-        if (inProgress) { return null; }
-        if (lastDoneIdx + 1 < eps.length) { return eps[lastDoneIdx + 1]; }
-        return null;
+        var next = started && started.item;
+        for (i = lastDoneIdx + 1; !next && i < eps.length; i++) {
+            if (eps[i].url) { next = eps[i]; }
+        }
+        if (!next || (App.isContinueDismissed && App.isContinueDismissed(next, restoreBefore))) { return null; }
+        return next;
     };
 
     App.updateFollowedSeenIds = function (seriesId, seenIds, extra) {
@@ -193,7 +200,7 @@ var App = App || {};
                 if (!prevMap[ids[i]]) { isNew = true; break; }
             }
         }
-        var next = App.findFollowContinueEpisode(seasons, sid);
+        var next = App.findFollowContinueEpisode(seasons, sid, opts.restoreBefore);
         var queued = false;
         if (next && next.url && typeof App.queueNextEpisodeResume === 'function') {
             if (typeof App.enrichEpisodeMeta === 'function') { App.enrichEpisodeMeta(next); }
@@ -201,8 +208,7 @@ var App = App || {};
                 next.seriesTitle = seriesItem.name;
             }
             if (!next.seriesId) { next.seriesId = sid; }
-            App.queueNextEpisodeResume(next);
-            queued = true;
+            queued = App.queueNextEpisodeResume(next);
         }
         App.updateFollowedSeenIds(sid, ids, {
             name: (seriesItem && seriesItem.name) || (entry && entry.name) || ''
@@ -271,6 +277,35 @@ var App = App || {};
         return on;
     };
 
+    App.addFollowedSeriesToContinue = function (item) {
+        var sid = App.seriesIdFromItem(item);
+        var follow = App.getFollowedSeriesEntry(sid);
+        var creds = App.xtreamCreds;
+        if (!follow || !creds || App.backgroundSuspended) { return; }
+        var scope = App.profileScope();
+        var generation = App._followGeneration || 0;
+        var pending = continueRequests[sid];
+        if (pending && pending.follow === follow && pending.generation === generation) { return; }
+        var request = { follow: follow, generation: generation };
+        continueRequests[sid] = request;
+        var started = Date.now();
+        function isCurrent() {
+            if (continueRequests[sid] !== request) { return false; }
+            delete continueRequests[sid];
+            return generation === (App._followGeneration || 0) && App.profileScope() === scope &&
+                App.getFollowedSeriesEntry(sid) === follow;
+        }
+        Xtream.getSeriesInfo(creds.base, creds.username, creds.password, sid, function (seasons) {
+            if (!isCurrent()) { return; }
+            var result = App.applyFollowedSeasons(item, seasons, { restoreBefore: started });
+            if (result.queued && App.uiState === 'browse' && App.isHomeDash()) {
+                App.renderHomeDash(true);
+            }
+        }, function () {
+            if (isCurrent()) { App.toast(I18n.t('Impossible de charger l’épisode à reprendre')); }
+        });
+    };
+
     App.refreshFollowedSeries = function (opts) {
         if (App.backgroundSuspended) { return; }
         opts = opts || {};
@@ -309,7 +344,7 @@ var App = App || {};
             if (opts.rebuildHome && App.uiState === 'browse' &&
                 typeof App.isHomeDash === 'function' && App.isHomeDash() &&
                 typeof App.renderHomeDash === 'function') {
-                App.renderHomeDash();
+                App.renderHomeDash(true);
             }
             if (App._followRefreshAgain) {
                 var again = App._followRefreshAgain;

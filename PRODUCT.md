@@ -62,7 +62,7 @@ Constraints and non-goals:
 
 - Public product name and assets: **Chouette TV**, configured by `branding/public.json` and `branding/chouette/`.
 - White-label builds use ignored `private/` config and assets via `tools/build-variant.js`; private commercial identity must not be committed.
-- Voice in UI: practical French source strings with EN/NL tables; remote hints use short TV-oriented phrasing.
+- Voice in UI: practical French source strings with EN/NL tables. The interface omits remote-control instructions in every language.
 - Settings and Profiles information architecture must remain usable under white-label identity (name/logo swap), not Chouette-only copy or layout.
 - Visual craft bar (category standard): sit alongside **Plex**, **Netflix**, and **Apple TV** — dense, polished 10-foot media UI (clear focus, poster rails, quiet chrome). No ironic “anti-streaming” costume; conventions played straight.
 

@@ -116,22 +116,36 @@ var App = App || {};
             ? App.catalogTitleCountry(raw) : '';
     };
 
-    App.homeNowPlayingForLive = function (ch) {
-        if (!ch) { return ''; }
-        if (ch.id && typeof EPG !== 'undefined') {
+    App.homeMetaForLive = function (ch) {
+        if (ch && ch.id && typeof EPG !== 'undefined') {
             var nn = EPG.nowNext(ch.id);
             if (nn && nn.now && nn.now.title) { return String(nn.now.title); }
         }
         return '';
     };
 
-    /* Now-playing from EPG, else country code from "|FR| …". */
-    App.homeMetaForLive = function (ch) {
-        if (!ch) { return ''; }
-        var nowPlaying = App.homeNowPlayingForLive(ch);
-        if (nowPlaying) { return nowPlaying; }
-        return typeof App.catalogTitleCountry === 'function'
-            ? App.catalogTitleCountry(ch.name) : '';
+    App.appendLiveProgramme = function (card, channel) {
+        if (!channel || !channel.id) { return; }
+        var meta = document.createElement('div');
+        meta.className = 'home-card-meta';
+        meta.setAttribute('data-programme-channel', channel.id);
+        meta.textContent = App.homeMetaForLive(channel);
+        card.appendChild(meta);
+    };
+
+    App.refreshLiveProgrammes = function () {
+        var roots = [App.$homeRows, App.$searchShellRows, App.$items];
+        for (var i = 0; i < roots.length; i++) {
+            if (!roots[i]) { continue; }
+            var nodes = roots[i].querySelectorAll('[data-programme-channel]');
+            for (var j = 0; j < nodes.length; j++) {
+                var title = App.homeMetaForLive({ id: nodes[j].getAttribute('data-programme-channel') });
+                if (!title && nodes[j].classList.contains('home-card-title')) {
+                    title = I18n.t('Programme indisponible');
+                }
+                if (nodes[j].textContent !== title) { nodes[j].textContent = title; }
+            }
+        }
     };
 
     App.homeMetaForCatalogItem = function (item) {
@@ -149,46 +163,47 @@ var App = App || {};
         var rows = [];
         var i;
 
-        var continues = App.listContinueEntries
-            ? App.listContinueEntries(null).slice(0, max) : [];
-        if (continues.length) {
-            var cItems = [];
-            for (i = 0; i < continues.length; i++) {
-                var e = continues[i];
-                cItems.push({
-                    kind: 'continue',
-                    entry: e,
-                    title: App.continueItemLabel(e),
-                    meta: App.homeMetaForContinue(e),
-                    logo: App.homeLogoForContinue(e)
-                });
-            }
-            rows.push({
-                id: 'continue',
-                title: I18n.t('Continuer à regarder'),
-                items: cItems
+        var personalItems = [];
+        var favs = App.listFavoriteChannels
+            ? App.listFavoriteChannels().slice(0, max) : [];
+        for (i = 0; i < favs.length; i++) {
+            var ch = favs[i];
+            personalItems.push({
+                kind: 'live',
+                item: ch,
+                title: App.homeMetaForLive(ch) || I18n.t('Programme indisponible'),
+                meta: '',
+                programmeAsTitle: true,
+                logo: ch.logo || ''
             });
         }
 
-        var favs = App.listFavoriteChannels
-            ? App.listFavoriteChannels().slice(0, max) : [];
-        if (favs.length) {
-            var fItems = [];
-            for (i = 0; i < favs.length; i++) {
-                var ch = favs[i];
-                fItems.push({
-                    kind: 'live',
-                    item: ch,
-                    title: App.homeNowPlayingForLive(ch) || I18n.t('Programme indisponible'),
-                    meta: '',
-                    logo: ch.logo || ''
-                });
-            }
-            rows.push({
-                id: 'fav-live',
-                title: I18n.t('TV favoris'),
-                items: fItems
+        var saved = App.listWatchLater ? App.listWatchLater().slice(0, max) : [];
+        for (i = 0; i < saved.length; i++) {
+            var film = saved[i];
+            personalItems.push({
+                kind: 'vod',
+                item: film,
+                title: App.displayCatalogTitle(film.name || I18n.t('Film')),
+                meta: I18n.t('À regarder plus tard'),
+                logo: film.logo || ''
             });
+        }
+
+        var continues = App.listContinueEntries
+            ? App.listContinueEntries(null).slice(0, max) : [];
+        for (i = 0; i < continues.length; i++) {
+            var entry = continues[i];
+            personalItems.push({
+                kind: 'continue',
+                entry: entry,
+                title: App.continueItemLabel(entry),
+                meta: App.homeMetaForContinue(entry),
+                logo: App.homeLogoForContinue(entry)
+            });
+        }
+        if (personalItems.length) {
+            rows.push({ id: 'my-list', title: I18n.t('Ma liste'), items: personalItems });
         }
 
         var recentSeries = App.listRecentForType
@@ -243,12 +258,12 @@ var App = App || {};
                         title: App.displayCatalogTitle(item.name), logo: item.logo || '', meta: I18n.t('Série suivie') });
                 }
             });
-            if (followedItems.length) { rows.splice(continues.length ? 1 : 0, 0,
+            if (followedItems.length) { rows.splice(personalItems.length ? 1 : 0, 0,
                 { id: 'followed', title: I18n.t('Mes séries suivies'), items: followedItems }); }
         }
         if (App.personalizedAdditions) {
             var picks = App.personalizedAdditions(max);
-            if (picks.length) { rows.splice(continues.length ? 1 : 0, 0,
+            if (picks.length) { rows.splice(personalItems.length ? 1 : 0, 0,
                 { id: 'for-you', title: I18n.t('Ajouts dans vos catégories'), items: picks }); }
         }
         if (App.currentViewer && rows.length) {
@@ -285,6 +300,13 @@ var App = App || {};
                     }) });
             }
         }
+        if (type === 'vod' && App.listWatchLater) {
+            var saved = App.listWatchLater();
+            if (saved.length) {
+                rows.push({ id: 'watch-later', title: I18n.t('À regarder plus tard'),
+                    items: saved.map(card) });
+            }
+        }
         var groups = Object.create(null);
         var categories = App.categories || [];
         for (i = 0; i < categories.length; i++) {
@@ -306,13 +328,13 @@ var App = App || {};
             var contents = groups[String(category.id)] || [];
             if (contents.length) {
                 rows.push({ id: 'category:' + String(category.id), title: category.name,
-                    items: contents });
+                    categoryId: category.id, items: contents });
             }
         }
         if (uncategorized.length) {
             rows.push({ id: 'other', title: categories.length
                 ? I18n.t('Sans catégorie') : App.categoryName(null),
-                items: uncategorized });
+                categoryId: App.OTHER_CAT_ID, items: uncategorized });
         }
         App.homeRows = rows;
     };
@@ -320,7 +342,7 @@ var App = App || {};
     App.sectionCardForItem = function (item) {
         return { kind: App.contentType, item: item,
             title: App.displayCatalogTitle(item.name || ''),
-            meta: App.homeMetaForCatalogItem(item),
+            meta: App.contentType === 'live' ? '' : App.homeMetaForCatalogItem(item),
             logo: item.logo || '' };
     };
 
@@ -376,7 +398,7 @@ var App = App || {};
         if (App.$listCol) { App.$listCol.classList.add('hidden'); }
         if (App.$list) {
             App.$list.classList.add('is-home');
-            App.$list.classList.remove('is-poster');
+            App.$list.classList.remove('is-poster', 'is-category-grid');
             App.$list.classList.remove('is-poster-live');
             App.$list.classList.remove('is-live-preview');
             App.$list.classList.remove('is-shell-settings');
@@ -439,6 +461,7 @@ var App = App || {};
                 logo.height = 52;
                 btn.appendChild(logo);
             } else {
+                btn.setAttribute('data-ui-icon', rail[r].id);
                 btn.textContent = rail[r].label;
             }
             host.appendChild(btn);
@@ -505,7 +528,6 @@ var App = App || {};
         } else if (typeof App.updateListClasses === 'function') {
             App.updateListClasses();
         }
-        App.updateShellKeysHint();
         if (!App.isHomeDash() && typeof App.updateBrowseContextHeader === 'function') {
             App.updateBrowseContextHeader();
         }
@@ -533,10 +555,26 @@ var App = App || {};
         } else if (typeof App.updateListClasses === 'function') {
             App.updateListClasses();
         }
-        App.updateShellKeysHint();
         if (typeof App.scheduleLivePreview === 'function') {
             App.scheduleLivePreview();
         }
+    };
+
+    App.updatePosterSavedBadge = function (art, item, animate) {
+        if (!item) { return; }
+        var saved = item.kind === 'live' && App.isFavoriteChannel && App.isFavoriteChannel(item) ||
+            item.kind === 'vod' && App.isWatchLater && App.isWatchLater(item) ||
+            item.kind === 'series' && App.isFollowedSeries && App.isFollowedSeries(item);
+        var badge = art.querySelector('.poster-saved');
+        if (saved && !badge) {
+            badge = document.createElement('span');
+            badge.className = 'poster-saved';
+            badge.setAttribute('aria-hidden', 'true');
+            art.appendChild(badge);
+        } else if (!saved && badge) {
+            art.removeChild(badge);
+        }
+        if (saved && animate) { badge.classList.add('is-new'); }
     };
 
     App.createHomeCard = function (item, rowIndex, itemIndex) {
@@ -610,9 +648,14 @@ var App = App || {};
         title.className = 'home-card-title';
         title.textContent = item.title || '';
 
+        App.updatePosterSavedBadge(art, item.item);
         card.appendChild(art);
         card.appendChild(title);
-        if (item.meta) {
+        if (item.kind === 'live' && item.programmeAsTitle && item.item && item.item.id) {
+            title.setAttribute('data-programme-channel', item.item.id);
+        } else if (item.kind === 'live') {
+            App.appendLiveProgramme(card, item.item);
+        } else if (item.meta) {
             var meta = document.createElement('div');
             meta.className = 'home-card-meta';
             meta.textContent = item.meta;
@@ -804,13 +847,50 @@ var App = App || {};
         }
     };
 
-    App.renderHomeDash = function () {
+    App.renderHomeDash = function (keepFocus) {
         if (!App.$homeRows) { return; }
         var sectionRows = App.listLevel === 'categories';
+        var previousRow = keepFocus && App.homeFocus && App.homeRows[App.homeFocus.rowIndex];
+        var previousCard = previousRow && previousRow.items[App.homeFocus.itemIndex];
+        var keepItem = keepFocus === true ? previousCard && (previousCard.item || previousCard) : keepFocus;
         App.releaseHomeArtwork(App.$homeRows);
         App.beginResumeSnap();
         try {
             App.buildHomeRows();
+            if (previousRow && previousRow.id === 'watch-later' &&
+                keepItem && !App.isWatchLater(keepItem)) {
+                var savedRowIndex = 0;
+                while (savedRowIndex < App.homeRows.length &&
+                    App.homeRows[savedRowIndex].id !== 'watch-later') { savedRowIndex++; }
+                if (savedRowIndex < App.homeRows.length) {
+                    App.homeFocus.rowIndex = savedRowIndex;
+                    // The existing clamp picks the previous card if the last one was removed.
+                } else {
+                    App.homeFocus.zone = 'rail';
+                    App.homeFocus.railIndex = App.homeRailIndexForType('vod');
+                }
+            } else if (previousRow) {
+                var oldRowId = previousRow.id;
+                var match = -1;
+                for (var r = 0; r < App.homeRows.length; r++) {
+                    var items = App.homeRows[r].items;
+                    var itemIndex = 0;
+                    while (itemIndex < items.length) {
+                        var candidate = items[itemIndex];
+                        if ((candidate.item || candidate) === keepItem ||
+                            (previousCard && previousCard.entry && candidate.entry &&
+                                candidate.entry.kind === previousCard.entry.kind &&
+                                candidate.entry.id === previousCard.entry.id)) { break; }
+                        itemIndex++;
+                    }
+                    if (itemIndex === items.length) { continue; }
+                    if (match < 0 || App.homeRows[r].id === oldRowId) {
+                        App.homeFocus.rowIndex = match = r;
+                        App.homeFocus.itemIndex = itemIndex;
+                    }
+                    if (App.homeRows[r].id === oldRowId) { break; }
+                }
+            }
             if (!App.homeFocus || App.listLevel === 'types') {
                 /* Keep zone; sync rail to Accueil when landing home. */
                 App.homeFocus = App.homeFocus || {};
@@ -947,12 +1027,6 @@ var App = App || {};
         }
     };
 
-    App.updateShellKeysHint = function () {
-        /* Hints télécommande retirés — navigation volontairement sans bandeau d’aide. */
-    };
-
-    App.updateHomeKeysHint = function () {};
-
     App.snapHomeRowToTop = function (section, rowIndex) {
         if (!section || !App.$homeRows) { return; }
         var target = 0;
@@ -1085,7 +1159,6 @@ var App = App || {};
         App.clampHomeFocus();
         App.updateRailFocusUi();
         App.updateHomeContentFocusUi();
-        App.updateShellKeysHint();
     };
 
     App.focusSectionGuideEntry = function () {
@@ -1112,7 +1185,6 @@ var App = App || {};
                 } else if (typeof App.updateListClasses === 'function') {
                     App.updateListClasses();
                 }
-                App.updateShellKeysHint();
             });
         } else {
             App.updateRailFocusUi();
@@ -1121,7 +1193,6 @@ var App = App || {};
             } else if (typeof App.updateListClasses === 'function') {
                 App.updateListClasses();
             }
-            App.updateShellKeysHint();
         }
     };
 

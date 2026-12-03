@@ -121,9 +121,6 @@ var App = App || {};
 
     function renderLangStep(body) {
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Bienvenue'); }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('◀▶ naviguer · OK choisir · BACK quitter');
-        }
         node('p', I18n.t('Choisissez la langue de l’interface.'), 'wizard-intro', body);
         var langs = ['fr', 'en', 'nl'];
         var row = node('div', null, 'wizard-actions wizard-actions-row', body);
@@ -152,9 +149,6 @@ var App = App || {};
 
     function renderKindStep(body) {
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Votre source'); }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK choisir · BACK retour');
-        }
         node('p', I18n.t('Comment souhaitez-vous connecter vos chaînes ?'), 'wizard-intro', body);
         var row = node('div', null, 'wizard-actions wizard-actions-stack', body);
 
@@ -186,9 +180,6 @@ var App = App || {};
             App.$wizardTitle.textContent = kind === 'm3u'
                 ? I18n.t('Playlist M3U')
                 : I18n.t('Compte IPTV (Xtream)');
-        }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
         }
 
         if (kind === 'xtream') {
@@ -247,9 +238,6 @@ var App = App || {};
 
     function renderProfileStep(body) {
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Votre profil'); }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
-        }
         node('p', I18n.t('Choisissez le nom affiché pour ce profil sur l’appareil.'),
             'wizard-intro', body);
         if (!App.wizardDraft.profileName) {
@@ -275,9 +263,6 @@ var App = App || {};
 
     function renderAddNameStep(body) {
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Ajouter un profil'); }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('▲▼ naviguer · OK éditer · BACK retour');
-        }
         node('p', I18n.t('Choisissez le nom affiché pour ce profil sur l’appareil.'),
             'wizard-intro', body);
         if (!App.wizardDraft.profileName) {
@@ -310,9 +295,6 @@ var App = App || {};
         var adding = App.wizardMode === 'add-profile';
         if (App.$wizardTitle) {
             App.$wizardTitle.textContent = adding ? I18n.t('Ajouter un profil') : I18n.t('Votre profil');
-        }
-        if (App.$wizardHint) {
-            App.$wizardHint.textContent = I18n.t('◀▶ avatar · ↓ bouton · ↑ avatars · OK choisir · BACK retour');
         }
         node('p', I18n.t('Choisissez un avatar pour ce profil.'), 'wizard-intro', body);
         if (!App.wizardDraft.avatar) { App.wizardDraft.avatar = 'neutral'; }

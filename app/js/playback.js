@@ -359,7 +359,7 @@ var App = App || {};
                 }
             }
         } else if (state === 'blocked') {
-            App.toast(I18n.t('Lecture automatique bloquée — cliquez ou appuyez sur une touche'), true);
+            App.toast(I18n.t('Lecture automatique bloquée'), true);
         } else if (state === 'ended') {
             if (App.isSeekablePlaying()) {
                 App._endedResumeKey = App.resumeKeyFor(App.playingItem()) || '';
@@ -377,7 +377,7 @@ var App = App || {};
             }
         } else if (state === 'error') {
             if (!App.livePreviewActive) {
-                App.toast(I18n.t('Lecture impossible : {reason} — CH+/- pour changer de chaîne',
+                App.toast(I18n.t('Lecture impossible : {reason}',
                     { reason: detail || I18n.t('cause inconnue') }));
             }
             App.stopResumeSaveLoop();

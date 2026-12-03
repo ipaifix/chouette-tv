@@ -19,7 +19,7 @@
     </aside>
     <div id="browse-pane">
       <section id="home-main" class="hidden" aria-label="Accueil" data-i18n-attr="aria-label">
-        <button id="section-guide-entry" class="hidden" type="button" tabindex="-1" data-i18n>Guide TV</button>
+        <button id="section-guide-entry" data-ui-icon="guide" class="hidden" type="button" tabindex="-1" data-i18n>Guide TV</button>
         <div id="home-rows"></div>
       </section>
       <section id="search-main" class="hidden" aria-label="Recherche" data-i18n-attr="aria-label">
@@ -33,9 +33,8 @@
         <header id="channel-list-head">
           <div id="channel-list-mode" data-i18n>Accueil</div>
           <div id="channel-list-title">Chouette TV</div>
-          <button id="live-guide-entry" type="button" tabindex="-1" data-i18n>Guide TV</button>
+          <button id="live-guide-entry" data-ui-icon="guide" type="button" tabindex="-1" data-i18n>Guide TV</button>
           <div id="channel-list-sub" data-i18n>Choisissez TV, Films ou Séries</div>
-          <div class="hidden" aria-hidden="true" id="channel-list-keys"></div>
         </header>
         <ul id="channel-items" aria-label="Contenus" data-i18n-attr="aria-label"></ul>
         <div id="poster-focus-meta" class="hidden" aria-live="polite">
@@ -52,7 +51,6 @@
     </div>
     <div id="channel-list-brand" class="hidden" tabindex="-1" role="button" aria-label="Actualiser le catalogue Chouette TV" data-i18n-attr="aria-label" data-i18n-src-aria-label="Actualiser le catalogue {app}">
       <img id="channel-list-logo" src="icon-117.png" width="160" height="160" alt="Chouette TV">
-      <p id="channel-list-brand-hint" class="channel-list-brand-hint" data-i18n>Sélectionnez le logo pour actualiser</p>
     </div>
     <div id="home-refresh-overlay" class="hidden" aria-hidden="true">
       <div class="home-refresh-spinner" aria-label="Chargement" data-i18n-attr="aria-label"><span></span><span></span><span></span></div>
@@ -62,7 +60,6 @@
   <section id="setup-wizard" class="hidden" aria-labelledby="wizard-title">
     <div id="wizard-panel">
       <div id="wizard-title"></div>
-      <div id="wizard-hint"></div>
       <div id="wizard-body"></div>
     </div>
   </section>
@@ -70,10 +67,9 @@
   <section id="settings" class="hidden" aria-labelledby="settings-title">
     <div id="settings-panel">
       <div id="settings-title">Réglages</div>
-      <div id="settings-hint">▲▼ naviguer · OK ouvrir · BACK fermer</div>
       <div id="settings-hub">
         <div class="settings-hub-actions" id="settings-hub-actions">
-          <button id="setting-refresh" type="button" data-i18n>Actualiser la source enregistrée</button>
+          <button id="setting-refresh" data-ui-icon="refresh" type="button" data-i18n>Actualiser la source enregistrée</button>
         </div>
       </div>
       <div id="settings-source" class="hidden">
@@ -103,7 +99,7 @@
         <input readonly placeholder="https://example.invalid/guide.xml" id="setting-epg" type="text">
         <p id="source-status" class="settings-note"></p>
         <div class="btn-row">
-          <button id="setting-save" type="button" data-i18n>Enregistrer et recharger</button>
+          <button id="setting-save" data-ui-icon="check" type="button" data-i18n>Enregistrer et recharger</button>
         </div>
       </div>
       <div id="settings-language" class="hidden">
@@ -116,8 +112,8 @@
         <div class="settings-section" data-i18n>Avatar</div>
         <div class="profile-avatar-grid" id="settings-profile-avatars"></div>
         <div class="btn-row">
-          <button id="setting-profile-rename" type="button" data-i18n>Enregistrer</button>
-          <button id="setting-profile-create" type="button" data-i18n>Ajouter un profil</button>
+          <button id="setting-profile-rename" data-ui-icon="check" type="button" data-i18n>Enregistrer</button>
+          <button id="setting-profile-create" data-ui-icon="add" type="button" data-i18n>Ajouter un profil</button>
         </div>
       </div>
       <button id="setting-lang" type="button" class="hidden" tabindex="-1" aria-hidden="true">Language</button>
@@ -130,7 +126,7 @@
   <section id="exit-confirm" class="hidden" role="dialog" aria-labelledby="exit-msg">
     <div id="exit-box">
       <div id="exit-msg" data-i18n data-i18n-src="Quitter {app} ?">Quitter Chouette TV ?</div>
-      <div class="btn-row"><button id="exit-yes" type="button" data-i18n>Oui</button><button id="exit-no" type="button" data-i18n>Non</button></div>
+      <div class="btn-row"><button id="exit-yes" data-ui-icon="check" type="button" data-i18n>Oui</button><button id="exit-no" data-ui-icon="close" type="button" data-i18n>Non</button></div>
     </div>
   </section>
   <section id="epg-panel" class="hidden" aria-labelledby="epg-panel-title">
@@ -141,20 +137,18 @@
     <div class="stream-quality hidden" aria-hidden="true" id="info-quality"></div>
     <div id="epg-now"></div><div id="epg-next"></div>
     <div id="info-actions">
-      <div class="watch-action focused" id="info-action-aspect" data-i18n>Aspect</div>
-      <div class="watch-action" id="info-action-subs" data-i18n>Audio &amp; sous-titres</div>
-      <div class="watch-action" id="info-action-favorite" role="button" data-i18n>☆ Favori</div>
+      <div class="watch-action focused" id="info-action-aspect" data-ui-icon="aspect" data-i18n>Aspect</div>
+      <div class="watch-action" id="info-action-subs" data-ui-icon="tracks" data-i18n>Audio &amp; sous-titres</div>
+      <div class="watch-action" id="info-action-favorite" data-ui-icon="favorite" role="button" data-i18n>Favori</div>
     </div>
-    <div id="info-hint" data-i18n>◀▶ boutons · OK activer · ▼ guide · BACK fermer</div>
   </section>
   <section id="live-favorite-popup" class="hidden">
     <div role="dialog" aria-modal="true" aria-labelledby="live-favorite-title" id="live-favorite-dialog">
       <div id="live-favorite-title" data-i18n>Favoris</div><div id="live-favorite-message"></div>
       <div class="live-favorite-actions">
-        <button class="focused" id="live-favorite-confirm" type="button" data-i18n>Ajouter aux favoris</button>
-        <button id="live-favorite-cancel" type="button" data-i18n>Annuler</button>
+        <button class="focused" id="live-favorite-confirm" data-ui-icon="favorite" type="button" data-i18n>Ajouter aux favoris</button>
+        <button id="live-favorite-cancel" data-ui-icon="close" type="button" data-i18n>Annuler</button>
       </div>
-      <div id="live-favorite-hint" data-i18n>◀▶ choisir · OK confirmer · BACK annuler</div>
     </div>
   </section>
   <section id="vod-controls" class="hidden" aria-label="Commandes de lecture" data-i18n-attr="aria-label">
@@ -165,33 +159,30 @@
       <span id="vod-time-dur">0:00</span>
     </div>
     <div id="vod-actions">
-      <div class="watch-action" aria-hidden="true" id="vod-play-status">▶</div>
-      <div class="watch-action" id="vod-action-aspect" data-i18n>Aspect</div>
-      <div class="watch-action" id="vod-action-subs" data-i18n>Audio &amp; sous-titres</div>
-      <div class="watch-action hidden" id="vod-action-follow" data-i18n>Suivre</div>
+      <div class="watch-action" aria-hidden="true" id="vod-play-status" data-ui-icon="play"></div>
+      <div class="watch-action" id="vod-action-aspect" data-ui-icon="aspect" data-i18n>Aspect</div>
+      <div class="watch-action" id="vod-action-subs" data-ui-icon="tracks" data-i18n>Audio &amp; sous-titres</div>
+      <div class="watch-action hidden" id="vod-action-follow" data-ui-icon="add" data-i18n>Suivre</div>
     </div>
-    <div id="vod-controls-hint" data-i18n>▲▼ timeline ↔ boutons · ◀▶ avance · OK activer · Play/Pause · BACK fermer</div>
   </section>
-  <div class="hidden" id="vod-pause-indicator">❚❚</div>
+  <div class="hidden" id="vod-pause-indicator" data-ui-icon="pause" aria-hidden="true"></div>
   <section id="tracks-panel" class="hidden" aria-labelledby="tracks-title">
     <div id="tracks-box">
       <div id="tracks-title" data-i18n>Audio et sous-titres</div>
-      <div id="tracks-hint" data-i18n>▲▼ naviguer · OK sélectionner · BACK fermer</div>
       <ul id="tracks-items"></ul>
     </div>
   </section>
   <section id="resume-dialog" class="hidden" role="dialog" aria-labelledby="resume-msg">
     <div id="resume-box">
       <div id="resume-msg" data-i18n>Reprendre la lecture ?</div><div id="resume-sub"></div>
-      <div class="btn-row"><button id="resume-yes" type="button" data-i18n>Reprendre</button><button id="resume-no" type="button" data-i18n>Depuis le début</button></div>
+      <div class="btn-row"><button id="resume-yes" data-ui-icon="play" type="button" data-i18n>Reprendre</button><button id="resume-no" data-ui-icon="previous" type="button" data-i18n>Depuis le début</button></div>
     </div>
   </section>
   <section id="next-episode-prompt" class="hidden" aria-label="Épisode suivant" data-i18n-attr="aria-label">
     <div id="next-episode-box">
       <div id="next-episode-sub"></div>
       <button class="focused" id="next-episode-btn" type="button" data-i18n>Épisode suivant</button>
-      <button id="next-episode-cancel" type="button" data-i18n>Annuler</button>
-      <div id="next-episode-hint" data-i18n>OK lancer · BACK fermer</div>
+      <button id="next-episode-cancel" data-ui-icon="close" type="button" data-i18n>Annuler</button>
     </div>
   </section>
   <div class="hidden" role="status" id="toast"></div>

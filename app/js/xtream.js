@@ -388,6 +388,7 @@ var Xtream = (function () {
     function loadIncremental(base, user, pass, opts, onDone, onError) {
         var cancelled = false, active = 0, completed = 0, next = 0;
         var cancellations = [], failed = [], success = 0, finished = false;
+        var categoryData = { live: [], vod: [], series: [] };
         var cat = { live: { items: [], categories: [] }, vod: { items: [], categories: [] },
             series: { items: [], categories: [] }, base: base, username: user, password: pass,
             epgUrl: epgUrl(base, user, pass), partialTypes: failed };
@@ -407,7 +408,7 @@ var Xtream = (function () {
             if (completed === jobs.length) {
                 finished = true;
                 ['live', 'vod', 'series'].forEach(function (type) {
-                    cat[type].categories = buildCategories(cat[type].categories, cat[type].items, cat[type]._categoryCounts);
+                    cat[type].categories = buildCategories(categoryData[type], cat[type].items, cat[type]._categoryCounts);
                 });
                 if (!success) { onError(I18n.t('Xtream : aucun contenu disponible')); }
                 else { onDone(cat); }
@@ -418,13 +419,13 @@ var Xtream = (function () {
             var type = job[0], categories = job[2];
             function settle(items, error) {
                 if (cancelled) { return; }
-                if (categories) { cat[type].categories = items || []; }
+                if (categories) { categoryData[type] = items || []; }
                 else {
                     cat[type].items = items || [];
                     if (error) { failed.push(type); }
                     else {
                         if (items.length) { success++; }
-                        cat[type].categories = buildCategories([], items, cat[type]._categoryCounts);
+                        cat[type].categories = buildCategories(categoryData[type], items, cat[type]._categoryCounts);
                         if (items.length && opts.onProgress) { opts.onProgress(cat); }
                     }
                 }
@@ -539,7 +540,7 @@ var Xtream = (function () {
                 var episodes = [];
                 for (var e = 0; e < eps.length; e++) {
                     var ep = eps[e];
-                    if (!ep || ep.id == null) { continue; }
+                    if (!ep || ep.id == null || String(ep.id).trim() === '') { continue; }
                     var ext = ep.container_extension || 'mp4';
                     var epNum = ep.episode_num != null ? ep.episode_num : (e + 1);
                     var title = ep.title || ep.name || ('Episode ' + epNum);
@@ -560,6 +561,9 @@ var Xtream = (function () {
                     });
                 }
                 if (!episodes.length) { continue; }
+                episodes.sort(function (a, b) {
+                    return (parseInt(a.episodeNum, 10) || 0) - (parseInt(b.episodeNum, 10) || 0);
+                });
                 seasons.push({
                     season: String(seasonKey),
                     name: seasonNames[seasonKey] || ('Season ' + seasonKey),

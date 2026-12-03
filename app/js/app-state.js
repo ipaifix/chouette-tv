@@ -142,7 +142,6 @@ var App = App || {};
         '$posterFocusTitle': 'poster-focus-title',
         '$posterFocusSub': 'poster-focus-sub',
         '$listMode': 'channel-list-mode',
-        '$listKeys': 'channel-list-keys',
         '$items': 'channel-items',
         '$browseDim': 'browse-dim',
         '$livePreview': 'live-preview',
@@ -169,7 +168,6 @@ var App = App || {};
         '$searchShellRows': 'search-shell-rows',
         '$settings': 'settings',
         '$settingsTitle': 'settings-title',
-        '$settingsHint': 'settings-hint',
         '$settingsHub': 'settings-hub',
         '$settingsHubActions': 'settings-hub-actions',
         '$settingsSource': 'settings-source',
@@ -197,7 +195,6 @@ var App = App || {};
         '$settingPrivacy': 'setting-privacy',
         '$setupWizard': 'setup-wizard',
         '$wizardTitle': 'wizard-title',
-        '$wizardHint': 'wizard-hint',
         '$wizardBody': 'wizard-body',
         '$exit': 'exit-confirm',
         '$exitYes': 'exit-yes',
@@ -238,7 +235,6 @@ var App = App || {};
         document.getElementById('search-query');
     App.$searchScope = null;
     App.$searchScopeValue = null;
-    App.$searchScopeHint = null;
     App.$searchResultsMeta = App.$searchShellMeta;
     App.$searchResults = null;
     App.searchEditing = false;
@@ -308,6 +304,7 @@ var App = App || {};
     App.CONTINUE_MAX = 18;
     App.FOLLOW_MAX = 40;
     App.RECENT_MAX = 50;
+    App.OTHER_CAT_ID = '__uncategorized__';
     App.RECENT_CAT_ID = '__recent__';
     App.POSTER_COLS = 7;
     App.POSTER_WINDOW_ROWS = 2; /* fallback; runtime uses getPosterWindowRows() */

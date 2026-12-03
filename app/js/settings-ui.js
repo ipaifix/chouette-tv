@@ -74,10 +74,11 @@ var App = App || {};
         if (App.$settingsProfile) { App.$settingsProfile.classList.toggle('hidden', view !== 'profile'); }
     }
 
-    function hubButton(label, action) {
+    function hubButton(label, action, icon) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'feature-button settings-hub-button';
+        btn.setAttribute('data-ui-icon', icon);
         btn.textContent = label;
         btn.addEventListener('click', action);
         return btn;
@@ -87,17 +88,17 @@ var App = App || {};
         var host = App.$settingsHubActions;
         if (!host) { return; }
         host.textContent = '';
-        host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }));
-        host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }));
-        host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }));
-        host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }));
+        host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }, 'live'));
+        host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }, 'language'));
+        host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }, 'profile'));
+        host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }, 'privacy'));
         if (App.$settingRefresh) {
             App.$settingRefresh.className = 'feature-button settings-hub-button';
             App.$settingRefresh.textContent = App.settingsRefreshBusy
                 ? I18n.t('Actualisation…') : I18n.t('Actualiser la source enregistrée');
             host.appendChild(App.$settingRefresh);
         }
-        host.appendChild(hubButton(I18n.t('Quitter'), function () { App.showExit(); }));
+        host.appendChild(hubButton(I18n.t('Quitter'), function () { App.showExit(); }, 'exit'));
     };
 
     App.renderSettingsLanguage = function () {
@@ -193,35 +194,23 @@ var App = App || {};
                 focusIndex = App.settingsFocus;
             }
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Source IPTV'); }
-            if (App.$settingsHint) {
-                App.$settingsHint.textContent = I18n.t('OK saisir · BACK terminer la saisie · BACK hors saisie : quitter sans enregistrer');
-            }
         } else if (id === 'language') {
             App.settingsView = 'language';
             focusIndex = App.renderSettingsLanguage() || 0;
             showSettingsPane('language');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langue'); }
-            if (App.$settingsHint) {
-                App.$settingsHint.textContent = I18n.t('▲▼◀▶ naviguer · OK valider · BACK retour');
-            }
         } else if (id === 'profile') {
             if (App.settingsView !== 'profile') { App._profileDraftAvatar = null; }
             App.settingsView = 'profile';
             focusIndex = App.renderSettingsProfile() || 0;
             showSettingsPane('profile');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Profils'); }
-            if (App.$settingsHint) {
-                App.$settingsHint.textContent = I18n.t('▲▼◀▶ naviguer · OK valider · BACK retour');
-            }
         } else {
             focusIndex = hubFocus;
             App.settingsView = 'hub';
             App.renderSettingsHub();
             showSettingsPane('hub');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Réglages'); }
-            if (App.$settingsHint) {
-                App.$settingsHint.textContent = I18n.t('▲▼ naviguer · OK ouvrir · BACK fermer');
-            }
         }
         if (typeof I18n !== 'undefined' && I18n.applyDom && App.$settings) {
             I18n.applyDom(App.$settings);

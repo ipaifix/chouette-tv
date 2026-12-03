@@ -10,8 +10,25 @@ const browsers = require('playwright');
 
 async function main() {
     const root = path.resolve(__dirname, '../app');
+    let seriesInfoRequests = 0;
     const server = http.createServer((req, res) => {
         const url = new URL(req.url, 'http://localhost');
+        if (url.pathname === '/player_api.php' && url.searchParams.get('action') === 'get_series_info') {
+            assert.equal(url.searchParams.get('series_id'), 'series-1');
+            const request = ++seriesInfoRequests;
+            setTimeout(() => {
+                res.writeHead(request === 1 ? 503 : 200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify(request === 1 ? {} : {
+                    info: { name: 'Demo Series' },
+                    episodes: { '1': [
+                        { id: 'later-fixture', title: 'Second', episode_num: 2 },
+                        { id: '', title: 'Invalid', episode_num: 0 },
+                        { id: 'queued-fixture', title: 'First', episode_num: 1 }
+                    ] }
+                }));
+            }, 200);
+            return;
+        }
         if (url.pathname === '/$WEBAPIS/webapis/webapis.js') {
             res.writeHead(200, { 'Content-Type': 'application/javascript' });
             res.end('/* Samsung library is absent in desktop browsers. */');
@@ -67,9 +84,9 @@ async function main() {
 
         await page.evaluate(base => {
             const cat = {
-                live: { categories: [{ id: 'france', name: 'France FHD' }, { id: 'tv', name: 'TV' }], items: Array.from({ length: 12 }, (_, i) => ({
-                    kind: 'live', name: i === 0 ? 'Demo Live' : 'Channel ' + (i + 1),
-                    id: 'live-' + (i + 1), categoryId: i < 6 ? 'france' : 'tv', url: base + '/fixture-' + (i + 1) + '.ts',
+                live: { categories: [{ id: 'france', name: 'France FHD' }, { id: 'tv', name: 'TV' }], items: Array.from({ length: 28 }, (_, i) => ({
+                    kind: 'live', name: i === 0 ? '|FR| Demo Live' : 'Channel ' + (i + 1),
+                    id: 'live-' + (i + 1), categoryId: i < 22 ? 'france' : 'tv', url: base + '/fixture-' + (i + 1) + '.ts',
                     logo: base + '/icon-117.png'
                 })) },
                 vod: { categories: [{ id: 'films', name: 'Films' }], items: [{ kind: 'vod', name: 'Demo Film', id: 'film-1', categoryId: 'films', url: base + '/fixture.mp4', logo: base + '/icon-117.png' }] },
@@ -155,6 +172,18 @@ async function main() {
         );
         await liveFocus(0, 0);
         assert.deepEqual(await page.locator('#home-rows .home-row-title').allInnerTexts(), ['France FHD', 'TV']);
+        const programme = page.locator('#home-rows [data-programme-channel="live-1"]');
+        assert.equal(await programme.textContent(), '');
+        await page.evaluate(() => {
+            const nowNext = EPG.nowNext;
+            EPG.nowNext = id => id === 'live-1' ? { now: { title: 'Journal du soir' } } : nowNext(id);
+            App.refreshLiveProgrammes();
+            EPG.nowNext = nowNext;
+        });
+        assert.equal(await programme.textContent(), 'Journal du soir');
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.item), '0');
+        await page.evaluate(() => App.refreshLiveProgrammes());
+        assert.equal(await programme.textContent(), '');
         const oldCard = await page.locator('#home-rows .home-card[data-row="1"][data-item="0"]').elementHandle();
         await page.keyboard.press('ArrowDown');
         await liveFocus(1, 0);
@@ -185,6 +214,145 @@ async function main() {
         assert.deepEqual(clippedTabs, []);
         await page.setViewportSize({ width: 1920, height: 1080 });
         console.log('PASS live category rows, guide focus and compact menu');
+
+        await page.keyboard.press('ArrowRight');
+        await liveFocus(0, 1);
+        await page.keyboard.press('ArrowLeft');
+        await liveFocus(0, 0);
+        await page.keyboard.press('ArrowRight');
+        await liveFocus(0, 1);
+        await page.keyboard.down('ArrowLeft');
+        await page.waitForFunction(() => App.listLevel === 'content');
+        await page.keyboard.down('ArrowLeft');
+        await page.keyboard.up('ArrowLeft');
+        assert.equal(await page.locator('#home-rail-nav').isVisible(), true);
+        assert.equal(await page.locator('#home-rows').isVisible(), false);
+        assert.equal(await page.locator('#channel-list-title').textContent(), 'France FHD');
+        assert.deepEqual(await page.evaluate(() => [App.posterSource.length, App.focusedIndex]), [22, 1]);
+        for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+            await page.setViewportSize({ width, height });
+            await page.waitForFunction(() => {
+                const grid = document.getElementById('channel-items');
+                const first = grid.querySelector('[data-index="0"]');
+                const second = grid.querySelector('[data-index="' + App.posterCols() + '"]');
+                if (!first || !second) { return false; }
+                const bounds = grid.getBoundingClientRect();
+                const row = second.getBoundingClientRect();
+                return row.top > first.getBoundingClientRect().top &&
+                    row.bottom <= bounds.bottom && getComputedStyle(second).opacity === '1';
+            });
+        }
+        await page.keyboard.press('ArrowDown');
+        await page.locator('#channel-items .focused[data-index="11"]').waitFor();
+        await page.keyboard.press('ArrowDown');
+        await page.locator('#channel-items .focused[data-index="21"]').waitFor();
+        await page.keyboard.press('ArrowUp');
+        await page.locator('#channel-items .focused[data-index="11"]').waitFor();
+        await page.keyboard.press('ArrowUp');
+        await page.locator('#channel-items .focused[data-index="1"]').waitFor();
+        await page.keyboard.press('Escape');
+        await liveFocus(0, 1);
+        await page.keyboard.press('ArrowLeft');
+        await liveFocus(0, 0);
+        console.log('PASS long Left opens the category grid and Back restores the shelf focus');
+
+        async function holdPosterOK(card, added) {
+            await page.keyboard.down('Enter');
+            const badge = card.locator('.poster-saved');
+            await badge.waitFor({ state: added ? 'visible' : 'hidden' });
+            await page.keyboard.down('Enter');
+            await page.keyboard.up('Enter');
+            assert.equal(await badge.isVisible(), added);
+            assert.equal(await page.locator('#feature-panel').isVisible(), false);
+            if (added) { assert.ok(await badge.evaluate(el => el.classList.contains('is-new'))); }
+        }
+
+        for (const tab of ['live', 'vod', 'series']) {
+            await page.locator('[data-rail-id="' + tab + '"]').click();
+            const first = page.locator('#home-rows .home-card.focused');
+            const title = await first.locator('.home-card-title').textContent();
+            const previousCreds = tab === 'series' ? await page.evaluate(base => {
+                const creds = App.xtreamCreds;
+                App.xtreamCreds = { base, username: 'demo', password: 'demo' };
+                return creds;
+            }, origin) : null;
+            await holdPosterOK(first, true);
+            if (tab === 'series') {
+                await page.getByText('Impossible de charger l’épisode à reprendre', { exact: true }).waitFor();
+                assert.equal(await page.evaluate(() => App.isFollowedSeries(App.catalogItems('series')[0])), true);
+                await page.keyboard.down('Enter');
+                await page.waitForFunction(() => App.homeRows.some(row => row.id === 'continue'));
+                await page.keyboard.up('Enter');
+                assert.equal(seriesInfoRequests, 2);
+                assert.equal(await page.evaluate(() => App.listContinueEntries('series')[0].id), 'queued-fixture');
+                await page.waitForFunction(() => {
+                    const firstRow = document.querySelector('#home-rows .home-row');
+                    const title = firstRow.querySelector('.home-row-title');
+                    const image = firstRow.querySelector('img');
+                    return title.textContent === 'Continuer à regarder' && image &&
+                        image.complete && image.naturalWidth > 0;
+                });
+            }
+            if (tab === 'vod') {
+                assert.ok((await page.locator('#home-rows .home-row-title').allTextContents()).includes('À regarder plus tard'));
+                assert.equal(await page.evaluate(() => JSON.parse(App.getProfileValue(Storage.KEYS.watchLater))[0]), 'film-1');
+            }
+            assert.equal(await first.locator('.home-card-title').textContent(), title);
+            assert.ok(await first.evaluate(card => document.activeElement === card));
+            if (tab === 'series') {
+                await page.keyboard.press('ArrowUp');
+                await page.waitForFunction(() => App.homeRows[App.homeFocus.rowIndex].id === 'continue');
+                await page.keyboard.down('Enter');
+                await page.waitForFunction(() => !App.homeRows.some(row => row.id === 'continue'));
+                await page.keyboard.up('Enter');
+                assert.equal(await page.evaluate(() => {
+                    const series = App.catalogItems('series')[0];
+                    const episode = { kind: 'episode', id: 'queued-fixture', seriesId: series.seriesId, url: 'fixture.mp4' };
+                    return App.isFollowedSeries(series) && !App.applyFollowedSeasons(series, [{ episodes: [episode] }]).queued;
+                }), true);
+                assert.equal(await first.locator('.home-card-title').textContent(), title);
+                await page.keyboard.down('Enter');
+                await page.waitForFunction(() => App.homeRows.some(row => row.id === 'continue'));
+                await page.keyboard.up('Enter');
+                assert.equal(await page.evaluate(() => App.isFollowedSeries(App.catalogItems('series')[0])), true);
+                assert.equal(await first.locator('.home-card-title').textContent(), title);
+            }
+            await holdPosterOK(first, false);
+            if (tab === 'series') {
+                await page.evaluate(creds => {
+                    App.xtreamCreds = creds;
+                    App.clearResumeKey('episode:queued-fixture');
+                    App.renderHomeDash(true);
+                }, previousCreds);
+            }
+        }
+        console.log('PASS long OK saves live and movies, retries Xtream series after HTTP 503, and removes/restores the fetched episode');
+
+        await page.locator('[data-rail-id="vod"]').click();
+        await page.evaluate(() => {
+            const movies = App.catalogItems('vod');
+            const original = movies[0];
+            movies.push({ ...original, id: 'film-other', name: 'Autre film' });
+            App.setProfileValue(Storage.KEYS.watchLater, JSON.stringify([original.id, 'film-other']));
+            App.homeFocus.zone = 'content';
+            App.homeFocus.rowIndex = 0;
+            App.homeFocus.itemIndex = 0;
+            App.renderHomeDash();
+        });
+        const savedFilms = page.locator('#home-rows .home-row').filter({
+            has: page.getByText('À regarder plus tard', { exact: true })
+        });
+        await page.waitForFunction(() => App.homeRows[App.homeFocus.rowIndex].id === 'watch-later');
+        await page.keyboard.down('Enter');
+        await savedFilms.locator('.home-card.focused').getByText('Autre film', { exact: true }).waitFor();
+        await page.keyboard.up('Enter');
+        assert.equal(await savedFilms.locator('.home-card').count(), 1);
+        await page.keyboard.down('Enter');
+        await savedFilms.waitFor({ state: 'hidden' });
+        await page.keyboard.up('Enter');
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), 'vod');
+        await page.evaluate(() => { App.catalogItems('vod').pop(); });
+        console.log('PASS removing saved films focuses the next saved film, then the Films tab');
 
         for (const [width, height] of [[1920, 1080], [1280, 720], [7680, 4320]]) {
             await page.setViewportSize({ width, height });
@@ -252,11 +420,12 @@ async function main() {
             assert.equal(layout.overflow, 0);
             const scale = Math.max(1, height / 1080);
             assert.ok(Math.abs(layout.rootSize - 16 * scale) < 0.03, `root font at ${width}×${height}`);
-            assert.ok(Math.abs(layout.cardWidth - (height <= 800 ? 160 : 210) * scale) < 1, `catalogue cards at ${width}×${height}`);
+            const cardWidth = height >= 2160 ? 160 : height >= 1440 ? 184 : height <= 800 ? 160 : 210;
+            assert.ok(Math.abs(layout.cardWidth - cardWidth * scale) < 1, `catalogue cards at ${width}×${height}`);
             assert.ok(layout.rows >= 2);
         }
         await page.setViewportSize({ width: 1920, height: 1080 });
-        console.log('PASS intermediate HD, QHD, 4K, 5K and 8K scale the catalogue without overflow');
+        console.log('PASS intermediate HD, QHD, 4K, 5K and 8K adapt catalogue density without overflow');
 
         await page.evaluate(() => {
             App.toggleFavoriteChannel(App.catalogItems('live')[1]);
@@ -288,6 +457,27 @@ async function main() {
         assert.deepEqual(await page.locator('#home-rows .home-row-title').allInnerTexts(),
             ['Favoris', 'Continuer à regarder', 'Séries']);
         console.log('PASS favorites and resume rows lead their catalogue sections');
+
+        await page.evaluate(() => App.toggleWatchLater(App.catalogItems('vod')[0]));
+        await page.locator('[data-rail-id="home"]').click();
+        assert.deepEqual(await page.evaluate(() => App.homeRows[0].items.map(card => card.kind)),
+            ['live', 'vod', 'continue', 'continue']);
+        assert.match(await page.locator('#home-rows .home-row-title').first().textContent(), /Ma liste$/);
+        const homeFilm = page.locator('#home-rows [data-row="0"][data-item="1"] .home-card-art');
+        const homePoster = await homeFilm.boundingBox();
+        const favoritePoster = await page.locator('#home-rows .home-card[data-row="0"][data-item="0"] .home-card-art').boundingBox();
+        assert.ok(Math.abs(homePoster.y - favoritePoster.y) < 1);
+        await page.locator('[data-rail-id="vod"]').click();
+        await page.evaluate(() => App.openContentList(App.categories[0].id, 0));
+        const categoryPoster = await page.locator('#channel-items [data-index="0"] .poster-art').boundingBox();
+        assert.ok(Math.abs(homePoster.width - categoryPoster.width) < 3);
+        assert.ok(Math.abs(homePoster.height - categoryPoster.height) < 4);
+        await page.evaluate(() => {
+            App.toggleWatchLater(App.catalogItems('vod')[0]);
+            App.onListBack();
+        });
+        console.log('PASS home combines personal items into one row with category-sized posters');
+
 
 
         await page.locator('[data-rail-id="vod"]').click();
@@ -410,6 +600,23 @@ async function main() {
         await key('Escape');
         assert.equal(await activeSetting().innerText(), 'Profils');
         await key('Escape');
+        await page.locator('[data-rail-id="settings"]').click();
+        const controls = await page.evaluate(() => {
+            const selectors = [
+                '[data-rail-id="home"]', '[data-rail-id="live"]', '[data-rail-id="vod"]', '[data-rail-id="series"]',
+                '#settings-hub-actions .settings-hub-button', '#setting-refresh', '#info-action-favorite', '#resume-yes'
+            ];
+            return selectors.map(selector => {
+                const button = document.querySelector(selector);
+                const icon = getComputedStyle(button, '::before');
+                return { radius: getComputedStyle(button).borderRadius, mask: icon.maskImage };
+            });
+        });
+        for (const control of controls) {
+            assert.equal(control.radius, controls[0].radius);
+            assert.match(control.mask, /data:image/);
+        }
+        await page.keyboard.press('Escape');
         console.log('PASS remote settings navigation, editing, avatar draft and return focus');
 
         await page.evaluate(() => App.showSearch());
@@ -423,6 +630,12 @@ async function main() {
         });
         await page.keyboard.press('Enter');
         assert.equal(await page.evaluate(() => App.searchShellFocus.zone), 'content');
+        const searchCard = page.locator('#search-shell-rows .home-card.focused');
+        const searchTitle = await searchCard.locator('.home-card-title').textContent();
+        await holdPosterOK(searchCard, true);
+        await holdPosterOK(searchCard, false);
+        assert.equal(await searchCard.locator('.home-card-title').textContent(), searchTitle);
+        assert.ok(await searchCard.evaluate(card => document.activeElement === card));
         console.log('PASS keyboard search → all three types → loaded posters → navigation');
 
         await page.evaluate(() => App.showLiveGuide());
