@@ -884,6 +884,7 @@ var App = App || {};
                 }
             } else if (previousRow) {
                 var oldRowId = previousRow.id;
+                var focusKey = keepFocus === true && App.catalogFocusKey(keepItem);
                 var match = -1;
                 for (var r = 0; r < App.homeRows.length; r++) {
                     var items = App.homeRows[r].items;
@@ -891,6 +892,7 @@ var App = App || {};
                     while (itemIndex < items.length) {
                         var candidate = items[itemIndex];
                         if ((candidate.item || candidate) === keepItem ||
+                            (focusKey && App.catalogFocusKey(candidate.item || candidate) === focusKey) ||
                             (previousCard && previousCard.entry && candidate.entry &&
                                 candidate.entry.kind === previousCard.entry.kind &&
                                 candidate.entry.id === previousCard.entry.id)) { break; }
@@ -1478,10 +1480,13 @@ var App = App || {};
         if (App.sectionGuideEntryFocused) {
             if (e.keyCode === App.KEY.UP || e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
                 App.focusShellRail(App.currentShellRailIndex());
-            } else if (e.keyCode === App.KEY.DOWN) {
+            } else if (e.keyCode === App.KEY.DOWN || e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
                 App.sectionGuideEntryFocused = false;
                 App.$sectionGuideEntry.classList.remove('focused');
                 App.updateHomeFocusUi();
+                if (e.keyCode !== App.KEY.DOWN) {
+                    App.moveHomeFocus(0, e.keyCode === App.KEY.LEFT ? -1 : 1);
+                }
             } else if (e.keyCode === App.KEY.ENTER) {
                 App.sectionGuideEntryFocused = false;
                 App.showLiveGuide();

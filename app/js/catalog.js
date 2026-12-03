@@ -51,6 +51,13 @@ var App = App || {};
         return App.bucketFor(type).items;
     }
 
+    App.catalogFocusKey = function (item) {
+        if (!item) { return ''; }
+        if (item.kind === 'vod') { return App.resumeKeyFor(item); }
+        var key = item.kind === 'series' ? App.favoriteSeriesKeyFor(item) : App.favoriteKeyFor(item);
+        return key ? item.kind + ':' + key : '';
+    };
+
     /*
      * Playlist titles often look like "|FR| TF1 FHD".
      * Split leading |CODE| for display; keep raw name for matching/favorites.
@@ -324,6 +331,7 @@ var App = App || {};
      */
     App.applyCatalogSoft = function (cat) {
         var playing = App.playingItem();
+        var previousCategory = App.activeCategoryId;
         cat = App.normalizeCatalog(cat);
         App.catalog = {
             live: cat.live,
@@ -393,7 +401,9 @@ var App = App || {};
             }
         }
         if (App.uiState === 'browse' && typeof App.renderList === 'function') {
-            try { App.renderList(); } catch (eRender) {}
+            try {
+                App.renderList(keepType === previousType && App.activeCategoryId === previousCategory);
+            } catch (eRender) {}
         }
         if (App.headerEpgUrl && App.headerEpgUrl !== prevEpg && typeof App.loadEpg === 'function') {
             App.loadEpg();

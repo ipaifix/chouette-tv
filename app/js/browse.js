@@ -119,13 +119,17 @@ var App = App || {};
     };
 
     /* Flat list of cards for the poster grid (skips M3U group headers). */
-    App.rebuildPosterSource = function () {
+    App.rebuildPosterSource = function (keepCatalogFocus) {
         if (!App._posterSourceDirty && App.posterSource && App.posterSource.length >= 0 &&
             App._posterSourceLevel === App.listLevel &&
             App._posterSourceType === App.contentType &&
             App._posterSourceCat === App.activeCategoryId) {
             return;
         }
+        var previous = keepCatalogFocus && App._posterSourceLevel === App.listLevel &&
+            App._posterSourceType === App.contentType && App._posterSourceCat === App.activeCategoryId &&
+            App.posterSource && App.posterSource[App.focusedIndex];
+        var focusKey = previous && App.catalogFocusKey(previous.item);
         App.posterSource = [];
         var i;
         if (App.listLevel === 'favorites') {
@@ -153,15 +157,23 @@ var App = App || {};
                 });
             }
         }
+        if (focusKey) {
+            for (i = 0; i < App.posterSource.length; i++) {
+                if (App.catalogFocusKey(App.posterSource[i].item) === focusKey) {
+                    App.focusedIndex = i;
+                    break;
+                }
+            }
+        }
         App._posterSourceDirty = false;
         App._posterSourceLevel = App.listLevel;
         App._posterSourceType = App.contentType;
         App._posterSourceCat = App.activeCategoryId;
     }
 
-    App.browseRowCount = function () {
+    App.browseRowCount = function (keepCatalogFocus) {
         if (App.isPosterBrowse()) {
-            App.rebuildPosterSource();
+            App.rebuildPosterSource(keepCatalogFocus);
             return App.posterSource.length;
         }
         return App.listRows.length;
@@ -877,11 +889,11 @@ var App = App || {};
         } catch (e) {}
     }
 
-    App.renderList = function () {
+    App.renderList = function (keepCatalogFocus) {
         if (!App.$list) { return; }
         if (App.usesBrowseShell && App.usesBrowseShell()) {
             if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
-                App.renderHomeDash();
+                App.renderHomeDash(keepCatalogFocus === true);
                 return;
             }
             if (typeof App.showCataloguePane === 'function') {
@@ -897,7 +909,7 @@ var App = App || {};
                     ? App.currentShellRailIndex() : 0;
             }
         } else if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
-            App.renderHomeDash();
+            App.renderHomeDash(keepCatalogFocus === true);
             return;
         } else if (typeof App.hideBrowseShell === 'function') {
             App.hideBrowseShell();
@@ -911,7 +923,7 @@ var App = App || {};
                 App.ensurePlayingGroupExpanded();
             }
             App.buildListRows();
-            var rowCount = App.browseRowCount();
+            var rowCount = App.browseRowCount(keepCatalogFocus === true);
             if (App.focusedIndex < 0) { App.focusedIndex = 0; }
             if (rowCount === 0) {
                 App.focusedIndex = 0;

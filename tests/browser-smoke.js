@@ -220,6 +220,32 @@ async function main() {
         await page.waitForFunction(() => document.activeElement.dataset.railId === 'live');
         await page.keyboard.press('ArrowDown');
         await liveFocus(0, 0);
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.activeElement.id === 'section-guide-entry');
+        await page.keyboard.press('ArrowLeft');
+        await liveFocus(0, 0);
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowRight');
+        await liveFocus(0, 1);
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowLeft');
+        await liveFocus(0, 0);
+
+        async function reorderLiveCatalog(reordered) {
+            await page.evaluate(reordered => {
+                const catalog = App.normalizeCatalog(App.catalog);
+                const items = catalog.live.items.map(item => ({ ...item }));
+                [items[0], items[1]] = [items[1], items[0]];
+                catalog.live.items = items;
+                if (reordered !== (items[0].id === 'live-2')) { throw Error('Unexpected fixture order'); }
+                App.applyCatalogSoft(catalog);
+            }, reordered);
+        }
+        await reorderLiveCatalog(true);
+        await liveFocus(0, 1);
+        assert.match(await page.locator('#home-rows .home-card.focused').innerText(), /Demo Live/);
+        await reorderLiveCatalog(false);
+        await liveFocus(0, 0);
         await page.setViewportSize({ width: 960, height: 540 });
         await page.waitForFunction(() => matchMedia('(max-width: 1150px)').matches);
         const clippedTabs = await page.locator('#home-rail-nav').evaluate(nav => {
@@ -266,11 +292,35 @@ async function main() {
         await page.locator('#channel-items .focused[data-index="11"]').waitFor();
         await page.keyboard.press('ArrowUp');
         await page.locator('#channel-items .focused[data-index="1"]').waitFor();
+        await reorderLiveCatalog(true);
+        const posterFocus = page.locator('#channel-items .focused[data-index="0"]');
+        await posterFocus.waitFor();
+        assert.equal(await posterFocus.evaluate(card => document.activeElement === card), true);
+        assert.equal(await page.evaluate(() => App.posterSource[App.focusedIndex].item.id), 'live-2');
+        await reorderLiveCatalog(false);
+        await page.locator('#channel-items .focused[data-index="1"]').waitFor();
         await page.keyboard.press('Escape');
         await liveFocus(0, 1);
         await page.keyboard.press('ArrowLeft');
         await liveFocus(0, 0);
         console.log('PASS long Left opens the category grid and Back restores the shelf focus');
+
+        await page.evaluate(() => App.openContentList(null, 0));
+        const gridGuide = page.locator('#live-guide-entry');
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.activeElement.id === 'live-guide-entry');
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForFunction(() => document.activeElement.dataset.index === '0');
+        await gridGuide.focus();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction(() => document.activeElement.dataset.index === '1');
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.activeElement.id === 'live-guide-entry');
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForFunction(() => document.activeElement.dataset.index === '0');
+        await page.evaluate(() => App.enterType('live'));
+        await liveFocus(0, 0);
+        console.log('PASS Guide arrows and catalogue refresh preserve visible poster focus');
 
         async function holdPosterOK(card, added) {
             await page.keyboard.down('Enter');

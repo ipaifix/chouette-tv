@@ -219,9 +219,12 @@ var App = App || {};
             if (e.keyCode === App.KEY.UP) {
                 App.liveGuideEntryFocused = false;
                 App.focusShellRail();
-            } else if (e.keyCode === App.KEY.DOWN) {
+            } else if (e.keyCode === App.KEY.DOWN || e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
                 App.liveGuideEntryFocused = false;
                 App.updateListClasses();
+                if (e.keyCode !== App.KEY.DOWN) {
+                    App.movePosterFocus(0, e.keyCode === App.KEY.LEFT ? -1 : 1);
+                }
             } else if (e.keyCode === App.KEY.ENTER) {
                 App.liveGuideEntryFocused = false;
                 App.showLiveGuide();

@@ -4092,6 +4092,13 @@ var App = App || {};
         return App.bucketFor(type).items;
     }
 
+    App.catalogFocusKey = function (item) {
+        if (!item) { return ''; }
+        if (item.kind === 'vod') { return App.resumeKeyFor(item); }
+        var key = item.kind === 'series' ? App.favoriteSeriesKeyFor(item) : App.favoriteKeyFor(item);
+        return key ? item.kind + ':' + key : '';
+    };
+
     /*
      * Playlist titles often look like "|FR| TF1 FHD".
      * Split leading |CODE| for display; keep raw name for matching/favorites.
@@ -4365,6 +4372,7 @@ var App = App || {};
      */
     App.applyCatalogSoft = function (cat) {
         var playing = App.playingItem();
+        var previousCategory = App.activeCategoryId;
         cat = App.normalizeCatalog(cat);
         App.catalog = {
             live: cat.live,
@@ -4434,7 +4442,9 @@ var App = App || {};
             }
         }
         if (App.uiState === 'browse' && typeof App.renderList === 'function') {
-            try { App.renderList(); } catch (eRender) {}
+            try {
+                App.renderList(keepType === previousType && App.activeCategoryId === previousCategory);
+            } catch (eRender) {}
         }
         if (App.headerEpgUrl && App.headerEpgUrl !== prevEpg && typeof App.loadEpg === 'function') {
             App.loadEpg();
@@ -5112,13 +5122,17 @@ var App = App || {};
     };
 
     /* Flat list of cards for the poster grid (skips M3U group headers). */
-    App.rebuildPosterSource = function () {
+    App.rebuildPosterSource = function (keepCatalogFocus) {
         if (!App._posterSourceDirty && App.posterSource && App.posterSource.length >= 0 &&
             App._posterSourceLevel === App.listLevel &&
             App._posterSourceType === App.contentType &&
             App._posterSourceCat === App.activeCategoryId) {
             return;
         }
+        var previous = keepCatalogFocus && App._posterSourceLevel === App.listLevel &&
+            App._posterSourceType === App.contentType && App._posterSourceCat === App.activeCategoryId &&
+            App.posterSource && App.posterSource[App.focusedIndex];
+        var focusKey = previous && App.catalogFocusKey(previous.item);
         App.posterSource = [];
         var i;
         if (App.listLevel === 'favorites') {
@@ -5146,15 +5160,23 @@ var App = App || {};
                 });
             }
         }
+        if (focusKey) {
+            for (i = 0; i < App.posterSource.length; i++) {
+                if (App.catalogFocusKey(App.posterSource[i].item) === focusKey) {
+                    App.focusedIndex = i;
+                    break;
+                }
+            }
+        }
         App._posterSourceDirty = false;
         App._posterSourceLevel = App.listLevel;
         App._posterSourceType = App.contentType;
         App._posterSourceCat = App.activeCategoryId;
     }
 
-    App.browseRowCount = function () {
+    App.browseRowCount = function (keepCatalogFocus) {
         if (App.isPosterBrowse()) {
-            App.rebuildPosterSource();
+            App.rebuildPosterSource(keepCatalogFocus);
             return App.posterSource.length;
         }
         return App.listRows.length;
@@ -5870,11 +5892,11 @@ var App = App || {};
         } catch (e) {}
     }
 
-    App.renderList = function () {
+    App.renderList = function (keepCatalogFocus) {
         if (!App.$list) { return; }
         if (App.usesBrowseShell && App.usesBrowseShell()) {
             if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
-                App.renderHomeDash();
+                App.renderHomeDash(keepCatalogFocus === true);
                 return;
             }
             if (typeof App.showCataloguePane === 'function') {
@@ -5890,7 +5912,7 @@ var App = App || {};
                     ? App.currentShellRailIndex() : 0;
             }
         } else if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
-            App.renderHomeDash();
+            App.renderHomeDash(keepCatalogFocus === true);
             return;
         } else if (typeof App.hideBrowseShell === 'function') {
             App.hideBrowseShell();
@@ -5904,7 +5926,7 @@ var App = App || {};
                 App.ensurePlayingGroupExpanded();
             }
             App.buildListRows();
-            var rowCount = App.browseRowCount();
+            var rowCount = App.browseRowCount(keepCatalogFocus === true);
             if (App.focusedIndex < 0) { App.focusedIndex = 0; }
             if (rowCount === 0) {
                 App.focusedIndex = 0;
@@ -7299,6 +7321,7 @@ var App = App || {};
                 }
             } else if (previousRow) {
                 var oldRowId = previousRow.id;
+                var focusKey = keepFocus === true && App.catalogFocusKey(keepItem);
                 var match = -1;
                 for (var r = 0; r < App.homeRows.length; r++) {
                     var items = App.homeRows[r].items;
@@ -7306,6 +7329,7 @@ var App = App || {};
                     while (itemIndex < items.length) {
                         var candidate = items[itemIndex];
                         if ((candidate.item || candidate) === keepItem ||
+                            (focusKey && App.catalogFocusKey(candidate.item || candidate) === focusKey) ||
                             (previousCard && previousCard.entry && candidate.entry &&
                                 candidate.entry.kind === previousCard.entry.kind &&
                                 candidate.entry.id === previousCard.entry.id)) { break; }
@@ -7893,10 +7917,13 @@ var App = App || {};
         if (App.sectionGuideEntryFocused) {
             if (e.keyCode === App.KEY.UP || e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
                 App.focusShellRail(App.currentShellRailIndex());
-            } else if (e.keyCode === App.KEY.DOWN) {
+            } else if (e.keyCode === App.KEY.DOWN || e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
                 App.sectionGuideEntryFocused = false;
                 App.$sectionGuideEntry.classList.remove('focused');
                 App.updateHomeFocusUi();
+                if (e.keyCode !== App.KEY.DOWN) {
+                    App.moveHomeFocus(0, e.keyCode === App.KEY.LEFT ? -1 : 1);
+                }
             } else if (e.keyCode === App.KEY.ENTER) {
                 App.sectionGuideEntryFocused = false;
                 App.showLiveGuide();
@@ -15061,9 +15088,12 @@ var App = App || {};
             if (e.keyCode === App.KEY.UP) {
                 App.liveGuideEntryFocused = false;
                 App.focusShellRail();
-            } else if (e.keyCode === App.KEY.DOWN) {
+            } else if (e.keyCode === App.KEY.DOWN || e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
                 App.liveGuideEntryFocused = false;
                 App.updateListClasses();
+                if (e.keyCode !== App.KEY.DOWN) {
+                    App.movePosterFocus(0, e.keyCode === App.KEY.LEFT ? -1 : 1);
+                }
             } else if (e.keyCode === App.KEY.ENTER) {
                 App.liveGuideEntryFocused = false;
                 App.showLiveGuide();
