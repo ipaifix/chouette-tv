@@ -38,7 +38,7 @@ La barre mesure 88 px de haut. La marge de 64 px descend à 24 px dans les vues 
 
 ## Components
 
-Le focus est un contour blanc sur les affiches et les avatars, et un fond blanc sur les boutons d’action. Les boutons de commande reprennent la forme en capsule de la navigation principale. Les pictogrammes utilisent les mêmes contours monochromes, avec des extrémités arrondies et la couleur du libellé. Le profil actif reste indiqué dans le sélecteur. Les cartes sans illustration utilisent un nom lisible. Les réglages s’ouvrent sous les onglets, avec une colonne de commandes et des champs alignés sur le même bord.
+Le focus est un contour blanc sur les affiches et les avatars, et un fond blanc sur les boutons d’action. Les boutons de commande et les champs de saisie reprennent la forme en capsule de la navigation principale. Les champs ont un fond sombre et un contour blanc au focus. Le fond devient clair pendant la saisie. Les pictogrammes utilisent les mêmes contours monochromes, avec des extrémités arrondies et la couleur du libellé. Le profil actif reste indiqué dans le sélecteur. Les cartes sans illustration utilisent un nom lisible. Les réglages s’ouvrent sous les onglets, avec une colonne de commandes et des champs alignés sur le même bord.
 
 ## Do's and Don'ts
 
