@@ -176,7 +176,12 @@ var App = App || {};
 
     App.onKeyDown = function (e) {
         if (handleCategoryHold(e) || handleBrowseHold(e)) { return; }
-        if (App.uiState === 'feature') { App.onFeatureKeys(e); return; }
+        if (App.uiState === 'feature') {
+            if (App.isShellGuide && App.isShellGuide() && App.isShellRailFocused()) {
+                App.onShellRailKeys(e);
+            } else { App.onFeatureKeys(e); }
+            return;
+        }
         if (App.uiState === 'wizard') { App.onWizardKeys(e); return; }
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
         if (App.uiState === 'resume') { App.onResumeKeys(e); return; }
@@ -619,7 +624,7 @@ var App = App || {};
             }
         });
         if (best >= 0) { App.setSettingsFocus(best); }
-        else if (key === App.KEY.UP && App.settingsView === 'hub' && App.usesBrowseShell()) {
+        else if (key === App.KEY.UP && App.usesBrowseShell()) {
             App.focusShellRail(App.currentShellRailIndex());
             App.updateSettingsFocusClasses();
         }

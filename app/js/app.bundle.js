@@ -6431,6 +6431,10 @@ var App = App || {};
         return App.usesBrowseShell() && App.homeFocus && App.homeFocus.zone === 'rail';
     };
 
+    function shellGuideOpen() {
+        return App.isShellGuide && App.isShellGuide();
+    }
+
     App.homeRailIndexForHome = function () {
         var rail = App.HOME_RAIL || [];
         for (var i = 0; i < rail.length; i++) {
@@ -6449,6 +6453,7 @@ var App = App || {};
 
     /* Index rail « section courante » (actif visuel, pas forcément focus). */
     App.currentShellRailIndex = function () {
+        if (shellGuideOpen()) { return App.homeRailIndexForType('live'); }
         if (App.uiState === 'settings') {
             var railS = App.HOME_RAIL || [];
             for (var s = 0; s < railS.length; s++) {
@@ -6919,7 +6924,7 @@ var App = App || {};
             if (focused) { focusTarget = el; }
         }
         var shellState = App.uiState === 'browse' || App.uiState === 'search' ||
-            App.uiState === 'settings';
+            App.uiState === 'settings' || shellGuideOpen();
         if (shellState && focusTarget && document.activeElement !== focusTarget) {
             focusTarget.focus();
         }
@@ -6938,6 +6943,10 @@ var App = App || {};
         App.homeFocus.railIndex = idx;
         App.clampHomeFocus();
         App.updateRailFocusUi();
+        if (shellGuideOpen()) {
+            App.clearGuideFocus();
+            return;
+        }
         if (App.isHomeDash()) {
             App.updateHomeContentFocusUi();
         } else if (typeof App.updateListClasses === 'function') {
@@ -6957,6 +6966,10 @@ var App = App || {};
         App.homeFocus.railIndex = App.currentShellRailIndex();
         App.clampHomeFocus();
         App.updateRailFocusUi();
+        if (shellGuideOpen()) {
+            App.focusGuideContent();
+            return;
+        }
         if (App.uiState === 'settings' && typeof App.updateSettingsFocusClasses === 'function') {
             App.updateSettingsFocusClasses();
             return;
@@ -7666,6 +7679,14 @@ var App = App || {};
         if (!rail) { return; }
         if (!App.shellRailAvailable(App.homeFocus.railIndex)) { return; }
 
+        if (shellGuideOpen()) {
+            if (rail.type === 'live') {
+                App.focusShellContent();
+                return;
+            }
+            App.closeFeature();
+        }
+
         if (rail.action === 'profile') {
             App.showProfilePicker({ boot: false });
             return;
@@ -7837,7 +7858,9 @@ var App = App || {};
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (App.uiState === 'settings') {
+                if (shellGuideOpen()) {
+                    App.closeFeature();
+                } else if (App.uiState === 'settings') {
                     App.settingsGoBack();
                 } else if (App.uiState === 'search') {
                     App.hideSearch();
@@ -7956,14 +7979,14 @@ var App = App || {};
             if (App.homeFocus && App.homeFocus.zone === 'rail' &&
                 App.homeFocus.railIndex === idx) { return; }
             if (App.uiState !== 'browse' && App.uiState !== 'search' &&
-                App.uiState !== 'settings') { return; }
+                App.uiState !== 'settings' && !shellGuideOpen()) { return; }
             App.focusShellRail(idx);
             if (App.uiState === 'settings') { App.updateSettingsFocusClasses(); }
             if (App.uiState === 'search') { App.updateSearchFocusUi(); }
         });
         host.addEventListener('click', function (e) {
             var shellState = App.uiState === 'browse' || App.uiState === 'search' ||
-                App.uiState === 'settings';
+                App.uiState === 'settings' || shellGuideOpen();
             if (!shellState || (!App.usesBrowseShell() && !App.isHomeDash())) { return; }
             var t = e.target;
             while (t && t !== host &&
@@ -14257,6 +14280,14 @@ var App = App || {};
     var cancelDetails = null;
     var controls = [], focus = 0, returnState = 'browse', generation = 0;
     var guide = null, surfaceType = '';
+    App.isShellGuide = function () {
+        return App.uiState === 'feature' && surfaceType === 'guide' && returnState === 'browse' &&
+            App.usesBrowseShell && App.usesBrowseShell();
+    };
+    App.focusGuideContent = function () { focusAt(focus); };
+    App.clearGuideFocus = function () {
+        controls.forEach(function (el) { el.classList.remove('focused'); });
+    };
     function node(tag, text, cls, parent) {
         var el = document.createElement(tag);
         if (text != null) { el.textContent = text; }
@@ -14320,11 +14351,16 @@ var App = App || {};
             if (score < bestScore) { bestScore = score; best = i; }
         }
         if (best >= 0) { focusAt(best); }
+        else if (key === App.KEY.UP && App.isShellGuide()) { App.focusShellRail(); }
     }
     function control(el, action) {
         var index = controls.length;
         controls.push(el);
         el.addEventListener('focus', function () {
+            if (App.isShellGuide() && App.isShellRailFocused()) {
+                App.homeFocus.zone = 'content';
+                App.updateRailFocusUi();
+            }
             focus = index;
             controls.forEach(function (c, i) { c.classList.toggle('focused', i === index); });
         });
@@ -14351,8 +14387,6 @@ var App = App || {};
         if (!App.$featurePanel) {
             App.$featurePanel = node('section', null, '', document.body);
             App.$featurePanel.id = 'feature-panel';
-            App.$featurePanel.setAttribute('role', 'dialog');
-            App.$featurePanel.setAttribute('aria-modal', 'true');
         }
         generation++;
         surfaceType = type;
@@ -14360,9 +14394,11 @@ var App = App || {};
         focus = 0;
         guide = null;
         App.uiState = 'feature';
-        App.setExclusiveOverlays(type === 'guide' && returnState === 'browse' &&
-            App.usesBrowseShell && App.usesBrowseShell()
-            ? { feature: true, list: true } : { feature: true });
+        var shellGuide = App.isShellGuide();
+        App.setExclusiveOverlays(shellGuide ? { feature: true, list: true } : { feature: true });
+        App.$featurePanel.setAttribute('role', shellGuide ? 'region' : 'dialog');
+        if (shellGuide) { App.$featurePanel.removeAttribute('aria-modal'); }
+        else { App.$featurePanel.setAttribute('aria-modal', 'true'); }
         App.$featurePanel.className = 'feature-panel feature-' + type;
         App.$featurePanel.textContent = '';
         App.$featurePanel.scrollTop = 0;
@@ -14423,7 +14459,8 @@ var App = App || {};
             guide.offset = Math.max(0, Math.min(12, guide.offset + (key === App.KEY.RIGHT ? 2 : -2)));
             App.showLiveGuide(guide);
         } else if (key === 9 && e.shiftKey) {
-            focusAt(focus - 1);
+            if (focus === 0 && App.isShellGuide()) { App.focusShellRail(); }
+            else { focusAt(focus - 1); }
         } else if (key === 9) {
             focusAt(focus + 1);
         } else if (key === App.KEY.UP || key === App.KEY.LEFT ||
@@ -14736,7 +14773,12 @@ var App = App || {};
     };
     App.showLiveGuide = function (state) {
         state = state || { start: 0, offset: 0, favorites: false, now: false };
+        var opening = !App.isShellGuide();
         var host = surface(I18n.t('Guide TV'), 'guide');
+        if (opening && App.isShellGuide()) {
+            App.homeFocus.zone = 'content';
+            App.updateRailFocusUi();
+        }
         guide = state;
         var toolbar = node('div', null, 'feature-actions', host);
         button(I18n.t('Favoris : {state}', { state: state.favorites ? I18n.t('oui') : I18n.t('non') }), function () {
@@ -14783,13 +14825,16 @@ var App = App || {};
         });
         if (state.start > 0) { button(I18n.t('Chaînes précédentes'), function () { state.start = Math.max(0, state.start - pageSize); App.showLiveGuide(state); }, null, 'up'); }
         if (state.start + pageSize < channels.length) { button(I18n.t('Chaînes suivantes'), function () { state.start += pageSize; App.showLiveGuide(state); }, null, 'down'); }
-        focusAt(channels.length ? firstChannelControl : 0);
+        focus = channels.length ? firstChannelControl : 0;
+        if (!App.isShellGuide() || !App.isShellRailFocused()) { focusAt(focus); }
     };
     App.refreshVisibleGuide = function () {
         if (App.uiState !== 'feature' || surfaceType !== 'guide' || !guide) { return; }
         var previousFocus = focus;
         App.showLiveGuide(guide);
-        focusAt(previousFocus);
+        if (App.isShellGuide() && App.isShellRailFocused()) {
+            focus = Math.min(previousFocus, controls.length - 1);
+        } else { focusAt(previousFocus); }
     };
 })(App);
 
@@ -14973,7 +15018,12 @@ var App = App || {};
 
     App.onKeyDown = function (e) {
         if (handleCategoryHold(e) || handleBrowseHold(e)) { return; }
-        if (App.uiState === 'feature') { App.onFeatureKeys(e); return; }
+        if (App.uiState === 'feature') {
+            if (App.isShellGuide && App.isShellGuide() && App.isShellRailFocused()) {
+                App.onShellRailKeys(e);
+            } else { App.onFeatureKeys(e); }
+            return;
+        }
         if (App.uiState === 'wizard') { App.onWizardKeys(e); return; }
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
         if (App.uiState === 'resume') { App.onResumeKeys(e); return; }
@@ -15416,7 +15466,7 @@ var App = App || {};
             }
         });
         if (best >= 0) { App.setSettingsFocus(best); }
-        else if (key === App.KEY.UP && App.settingsView === 'hub' && App.usesBrowseShell()) {
+        else if (key === App.KEY.UP && App.usesBrowseShell()) {
             App.focusShellRail(App.currentShellRailIndex());
             App.updateSettingsFocusClasses();
         }

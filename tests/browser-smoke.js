@@ -196,6 +196,22 @@ async function main() {
         await page.waitForFunction(() => App.uiState === 'feature' &&
             document.querySelector('#feature-panel').classList.contains('feature-guide'));
         assert.equal(await page.locator('#section-guide-entry').isVisible(), true);
+        assert.equal(await page.locator('.feature-guide').getAttribute('aria-modal'), null);
+        const firstGuideAction = page.locator('.feature-guide .feature-actions button').first();
+        await firstGuideAction.focus();
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.activeElement.dataset.railId === 'live');
+        await page.evaluate(() => App.refreshVisibleGuide());
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), 'live');
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await firstGuideAction.evaluate(el => el === document.activeElement), true);
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowRight');
+        await page.waitForFunction(() => document.activeElement.dataset.railId === 'vod');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => App.uiState === 'browse' && App.contentType === 'vod');
+        await page.locator('[data-rail-id="live"]').click();
+        await page.locator('#section-guide-entry').click();
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => App.uiState === 'browse');
         await page.keyboard.press('ArrowUp');
@@ -526,6 +542,15 @@ async function main() {
         assert.equal(await page.evaluate(() => document.activeElement === App.settingsFocusables[App.settingsFocus]), true);
         await key('Enter');
         assert.equal(await activeSetting().getAttribute('id'), 'source-m3u');
+        const checkSettingsRailReturn = async (view) => {
+            const previousFocus = await activeSetting().elementHandle();
+            await key('ArrowUp');
+            assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), 'settings');
+            await key('ArrowDown');
+            assert.equal(await page.evaluate(() => App.settingsView), view);
+            assert.equal(await previousFocus.evaluate(el => el === document.activeElement), true);
+        };
+        await checkSettingsRailReturn('source');
         assert.match(await page.locator('#source-status').innerText(), /Playlist M3U/);
         await key('ArrowLeft');
         await key('Enter');
@@ -551,6 +576,7 @@ async function main() {
         await key('ArrowRight');
         await key('Enter');
         assert.equal(await activeSetting().innerText(), 'English');
+        await checkSettingsRailReturn('language');
         assert.equal(await activeSetting().getAttribute('aria-pressed'), 'true');
         assert.equal(await page.evaluate(() => document.activeElement === App.settingsFocusables[App.settingsFocus]), true);
         await key('ArrowLeft');
@@ -563,6 +589,8 @@ async function main() {
         await key('Enter');
         await page.keyboard.type('Profil test');
         await key('Escape');
+        await checkSettingsRailReturn('profile');
+        assert.equal(await page.locator('#setting-profile-name').inputValue(), 'Profil test');
         await key('ArrowDown');
         await key('ArrowRight');
         await key('Enter');

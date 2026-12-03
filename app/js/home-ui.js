@@ -16,6 +16,10 @@ var App = App || {};
         return App.usesBrowseShell() && App.homeFocus && App.homeFocus.zone === 'rail';
     };
 
+    function shellGuideOpen() {
+        return App.isShellGuide && App.isShellGuide();
+    }
+
     App.homeRailIndexForHome = function () {
         var rail = App.HOME_RAIL || [];
         for (var i = 0; i < rail.length; i++) {
@@ -34,6 +38,7 @@ var App = App || {};
 
     /* Index rail « section courante » (actif visuel, pas forcément focus). */
     App.currentShellRailIndex = function () {
+        if (shellGuideOpen()) { return App.homeRailIndexForType('live'); }
         if (App.uiState === 'settings') {
             var railS = App.HOME_RAIL || [];
             for (var s = 0; s < railS.length; s++) {
@@ -504,7 +509,7 @@ var App = App || {};
             if (focused) { focusTarget = el; }
         }
         var shellState = App.uiState === 'browse' || App.uiState === 'search' ||
-            App.uiState === 'settings';
+            App.uiState === 'settings' || shellGuideOpen();
         if (shellState && focusTarget && document.activeElement !== focusTarget) {
             focusTarget.focus();
         }
@@ -523,6 +528,10 @@ var App = App || {};
         App.homeFocus.railIndex = idx;
         App.clampHomeFocus();
         App.updateRailFocusUi();
+        if (shellGuideOpen()) {
+            App.clearGuideFocus();
+            return;
+        }
         if (App.isHomeDash()) {
             App.updateHomeContentFocusUi();
         } else if (typeof App.updateListClasses === 'function') {
@@ -542,6 +551,10 @@ var App = App || {};
         App.homeFocus.railIndex = App.currentShellRailIndex();
         App.clampHomeFocus();
         App.updateRailFocusUi();
+        if (shellGuideOpen()) {
+            App.focusGuideContent();
+            return;
+        }
         if (App.uiState === 'settings' && typeof App.updateSettingsFocusClasses === 'function') {
             App.updateSettingsFocusClasses();
             return;
@@ -1251,6 +1264,14 @@ var App = App || {};
         if (!rail) { return; }
         if (!App.shellRailAvailable(App.homeFocus.railIndex)) { return; }
 
+        if (shellGuideOpen()) {
+            if (rail.type === 'live') {
+                App.focusShellContent();
+                return;
+            }
+            App.closeFeature();
+        }
+
         if (rail.action === 'profile') {
             App.showProfilePicker({ boot: false });
             return;
@@ -1422,7 +1443,9 @@ var App = App || {};
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (App.uiState === 'settings') {
+                if (shellGuideOpen()) {
+                    App.closeFeature();
+                } else if (App.uiState === 'settings') {
                     App.settingsGoBack();
                 } else if (App.uiState === 'search') {
                     App.hideSearch();
@@ -1541,14 +1564,14 @@ var App = App || {};
             if (App.homeFocus && App.homeFocus.zone === 'rail' &&
                 App.homeFocus.railIndex === idx) { return; }
             if (App.uiState !== 'browse' && App.uiState !== 'search' &&
-                App.uiState !== 'settings') { return; }
+                App.uiState !== 'settings' && !shellGuideOpen()) { return; }
             App.focusShellRail(idx);
             if (App.uiState === 'settings') { App.updateSettingsFocusClasses(); }
             if (App.uiState === 'search') { App.updateSearchFocusUi(); }
         });
         host.addEventListener('click', function (e) {
             var shellState = App.uiState === 'browse' || App.uiState === 'search' ||
-                App.uiState === 'settings';
+                App.uiState === 'settings' || shellGuideOpen();
             if (!shellState || (!App.usesBrowseShell() && !App.isHomeDash())) { return; }
             var t = e.target;
             while (t && t !== host &&
