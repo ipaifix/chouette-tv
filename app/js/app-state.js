@@ -176,7 +176,6 @@ var App = App || {};
         '$settingsProfile': 'settings-profile',
         '$settingsProfileName': 'setting-profile-name',
         '$settingsProfileAvatars': 'settings-profile-avatars',
-        '$settingsProfileRename': 'setting-profile-rename',
         '$settingsProfileCreate': 'setting-profile-create',
         '$sourceXtream': 'source-xtream',
         '$sourceM3u': 'source-m3u',
@@ -273,7 +272,7 @@ var App = App || {};
                 var avatars = App.$settingsProfileAvatars.querySelectorAll('button');
                 for (var a = 0; a < avatars.length; a++) { raw.push(avatars[a]); }
             }
-            raw.push(App.$settingsProfileRename, App.$settingsProfileCreate);
+            raw.push(App.$settingsProfileCreate);
         } else {
             if (App.$settingsHubActions) {
                 var hub = App.$settingsHubActions.querySelectorAll('button');

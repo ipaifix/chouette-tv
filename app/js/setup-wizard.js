@@ -3,7 +3,6 @@ var App = App || {};
 (function (App) {
     'use strict';
 
-    var lastAvatarFocus = 0;
     App.wizardEditing = false;
     App.wizardFocusables = [];
     App.wizardFocus = 0;
@@ -123,12 +122,13 @@ var App = App || {};
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Bienvenue'); }
         node('p', I18n.t('Choisissez la langue de l’interface.'), 'wizard-intro', body);
         var langs = ['fr', 'en', 'nl'];
+        var current = I18n.lang();
         var row = node('div', null, 'wizard-actions wizard-actions-row', body);
         for (var i = 0; i < langs.length; i++) {
             (function (code) {
                 var btn = node('button', I18n.languageName(code), 'feature-button', row);
                 btn.type = 'button';
-                if (I18n.lang() === code) { btn.classList.add('is-current'); }
+                if (current === code) { btn.classList.add('is-current'); }
                 bindClick(btn, function () {
                     App.wizardStep = 'kind';
                     if (I18n.setLang(code)) {
@@ -145,6 +145,7 @@ var App = App || {};
                 App.wizardFocusables.push(btn);
             })(langs[i]);
         }
+        return langs.indexOf(current);
     }
 
     function renderKindStep(body) {
@@ -169,9 +170,6 @@ var App = App || {};
             App.renderWizardStep();
         });
         App.wizardFocusables.push(m3uBtn);
-
-        node('p', I18n.t('Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.'),
-            'wizard-note', body);
     }
 
     function renderFieldsStep(body) {
@@ -220,8 +218,6 @@ var App = App || {};
                 'https://example.invalid/guide.xml');
             body.appendChild(epg);
             App.wizardFocusables.push(epg);
-            node('p', I18n.t('Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.'),
-                'wizard-note', body);
         }
 
         var actions = node('div', null, 'wizard-actions', body);
@@ -317,24 +313,12 @@ var App = App || {};
                 img.height = 96;
                 bindClick(btn, function () {
                     App.wizardDraft.avatar = avatar.id;
-                    App.renderWizardStep();
+                    if (adding) { App.finishAddProfileWizard(); }
+                    else { App.finishSetupWizard(); }
                 });
                 App.wizardFocusables.push(btn);
             })(list[i]);
         }
-        var actions = node('div', null, 'wizard-actions', body);
-        var finish = node('button',
-            adding ? I18n.t('Ajouter') : I18n.t('Terminer'),
-            'feature-button', actions);
-        finish.type = 'button';
-        bindClick(finish, function () {
-            if (adding) { App.finishAddProfileWizard(); }
-            else {
-                rememberDraftFields();
-                App.finishSetupWizard();
-            }
-        });
-        App.wizardFocusables.push(finish);
     }
 
     App.validateWizardFields = function () {
@@ -423,14 +407,14 @@ var App = App || {};
         App.wizardFocusables = [];
         App.wizardFocus = 0;
         var step = App.wizardStep || 'lang';
+        var focusAt = 0;
         if (step === 'add-name') { renderAddNameStep(App.$wizardBody); }
         else if (step === 'avatar') { renderAvatarStep(App.$wizardBody); }
         else if (step === 'kind') { renderKindStep(App.$wizardBody); }
         else if (step === 'fields') { renderFieldsStep(App.$wizardBody); }
         else if (step === 'profile') { renderProfileStep(App.$wizardBody); }
-        else { renderLangStep(App.$wizardBody); }
+        else { focusAt = renderLangStep(App.$wizardBody); }
         if (typeof I18n !== 'undefined' && I18n.applyDom) { I18n.applyDom(App.$wizardBody); }
-        var focusAt = 0;
         if (step === 'avatar' && App.VIEWER_AVATARS) {
             for (var a = 0; a < App.VIEWER_AVATARS.length; a++) {
                 if (App.VIEWER_AVATARS[a].id === (App.wizardDraft.avatar || 'neutral')) {
@@ -460,7 +444,11 @@ var App = App || {};
         }
         App.setExclusiveOverlays({ wizard: true, dim: true });
         if (App.$setupWizard) { App.$setupWizard.classList.remove('hidden'); }
-        App.renderWizardStep();
+        if (!keepDraft && I18n.useSetupLanguage() && typeof App.applyLanguage === 'function') {
+            App.applyLanguage();
+        } else {
+            App.renderWizardStep();
+        }
     };
 
     App.showAddProfileWizard = function () {
@@ -563,29 +551,12 @@ var App = App || {};
 
     App.onWizardKeys = function (e) {
         if (App.wizardStep === 'avatar') {
-            var finish = App.wizardFocusables.length - 1;
-            var index = App.wizardFocus;
-            switch (e.keyCode) {
-                case App.KEY.LEFT:
-                    if (index < finish) { App.setWizardFocus(index - 1); }
-                    break;
-                case App.KEY.RIGHT:
-                    if (index < finish - 1) { App.setWizardFocus(index + 1); }
-                    break;
-                case App.KEY.DOWN:
-                    if (index < finish) {
-                        lastAvatarFocus = index;
-                        App.setWizardFocus(finish);
-                    }
-                    break;
-                case App.KEY.UP:
-                    if (index === finish && finish > 0) { App.setWizardFocus(lastAvatarFocus); }
-                    break;
-                default:
-                    break;
+            if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
+                App.setWizardFocus(App.wizardFocus + (e.keyCode === App.KEY.LEFT ? -1 : 1));
+                e.preventDefault();
+                return;
             }
-            if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||
-                e.keyCode === App.KEY.UP || e.keyCode === App.KEY.DOWN) {
+            if (e.keyCode === App.KEY.UP || e.keyCode === App.KEY.DOWN) {
                 e.preventDefault();
                 return;
             }

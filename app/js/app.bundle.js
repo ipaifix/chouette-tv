@@ -928,7 +928,7 @@ var Storage = (function () {
 /* ==== i18n.js ==== */
 /* Interface languages. French strings in the code are the lookup keys; English and Dutch come from
  * the tables below, and anything missing falls back to the French source. The language is the saved
- * choice, else the TV language (nl → Dutch, fr → French, anything else → English), else English. */
+ * choice, else the TV language, except in setup where the default is English. */
 var I18n = (function () {
     'use strict';
 
@@ -992,14 +992,11 @@ var I18n = (function () {
             "Choisissez la langue de l’interface.": "Choose the interface language.",
             "Comment souhaitez-vous connecter vos chaînes ?": "How do you want to connect your channels?",
             "Playlist M3U": "M3U playlist",
-            "Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.": "An M3U playlist provides live channels. Movies and series need an Xtream account.",
             "Continuer": "Continue",
-            "Terminer": "Finish",
             "Choisissez le nom affiché pour ce profil sur l’appareil.": "Choose the name shown for this profile on the device.",
             "Nom du profil": "Profile name",
             "Profil « {name} » prêt — chargement du catalogue…": "Profile “{name}” ready — loading catalog…",
             "Guide TV (facultatif)": "TV guide (optional)",
-            "Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.": "One playlist link is enough. The guide is optional: without an address, the playlist’s own guide is used when present.",
             "Source active : {source}": "Active source: {source}",
             "Aucune source enregistrée": "No saved source",
             "Source IPTV": "IPTV source",
@@ -1166,18 +1163,14 @@ var I18n = (function () {
             "Qui regarde ?": "Who’s watching?",
             "Nom du profil": "Profile name",
             "Connexion impossible. Vérifiez la source puis réessayez.": "Connection failed. Check the source and try again.",
-            "Enregistrer": "Save",
             "Ajouter un profil": "Add a profile",
-            "Ajouter": "Add",
             "Avatar": "Avatar",
             "Sans genre": "Neutral",
             "Homme": "Male",
             "Femme": "Female",
             "Enfant": "Child",
-            "Profil enregistré": "Profile saved",
             "Choisissez un nom pour ce profil": "Choose a name for this profile",
             "Choisissez un avatar pour ce profil.": "Choose an avatar for this profile.",
-            "Choisissez le nom et l'avatar de ce profil.": "Choose the name and avatar for this profile.",
             "8 profils maximum": "8 profiles maximum",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "This item is no longer available, but it can be removed from the list.",
             "Chargement des informations…": "Loading information…",
@@ -1232,7 +1225,9 @@ var I18n = (function () {
             "Connexion réseau rétablie": "Network connection restored",
             "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "This player supplies no channels, playlist or subscription. Only use sources you are allowed to access.",
             "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV access details, profiles, favorites, searches and playback positions are stored on this device. Access details are not encrypted by the application. Your provider and image hosts receive your requests and IP address.",
-            "Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr": "No project telemetry. Support: chouette-tv@ouifix.fr",
+            "Aucune télémétrie du projet.": "No project telemetry.",
+            "Profil enregistré": "Profile saved",
+            "Langue enregistrée": "Language saved",
             "Effacer toutes les données…": "Erase all data…",
             "Effacer toutes les données ?": "Erase all data?",
             "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV access details, every profile, favorite, history and cache for this app will be removed. You will need to set up your source again.",
@@ -1298,14 +1293,11 @@ var I18n = (function () {
             "Choisissez la langue de l’interface.": "Kies de taal van de interface.",
             "Comment souhaitez-vous connecter vos chaînes ?": "Hoe wil je je zenders verbinden?",
             "Playlist M3U": "M3U-afspeellijst",
-            "Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.": "Een M3U-afspeellijst biedt live zenders. Films en series vereisen een Xtream-account.",
             "Continuer": "Doorgaan",
-            "Terminer": "Voltooien",
             "Choisissez le nom affiché pour ce profil sur l’appareil.": "Kies de naam die voor dit profiel op het apparaat wordt getoond.",
             "Nom du profil": "Profielnaam",
             "Profil « {name} » prêt — chargement du catalogue…": "Profiel “{name}” klaar — catalogus laden…",
             "Guide TV (facultatif)": "Tv-gids (optioneel)",
-            "Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.": "Eén afspeellijstlink volstaat. De gids is optioneel: zonder adres wordt de gids van de afspeellijst gebruikt als die er is.",
             "Source active : {source}": "Actieve bron: {source}",
             "Aucune source enregistrée": "Geen bron opgeslagen",
             "Source IPTV": "IPTV-bron",
@@ -1472,18 +1464,14 @@ var I18n = (function () {
             "Qui regarde ?": "Wie kijkt er?",
             "Nom du profil": "Profielnaam",
             "Connexion impossible. Vérifiez la source puis réessayez.": "Verbinding mislukt. Controleer de bron en probeer opnieuw.",
-            "Enregistrer": "Opslaan",
             "Ajouter un profil": "Profiel toevoegen",
-            "Ajouter": "Toevoegen",
             "Avatar": "Avatar",
             "Sans genre": "Neutraal",
             "Homme": "Man",
             "Femme": "Vrouw",
             "Enfant": "Kind",
-            "Profil enregistré": "Profiel opgeslagen",
             "Choisissez un nom pour ce profil": "Kies een naam voor dit profiel",
             "Choisissez un avatar pour ce profil.": "Kies een avatar voor dit profiel.",
-            "Choisissez le nom et l'avatar de ce profil.": "Kies de naam en de avatar van dit profiel.",
             "8 profils maximum": "Maximaal 8 profielen",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "Dit item is niet meer beschikbaar, maar kan uit de lijst worden verwijderd.",
             "Chargement des informations…": "Informatie laden…",
@@ -1538,7 +1526,9 @@ var I18n = (function () {
             "Connexion réseau rétablie": "Netwerkverbinding hersteld",
             "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "Deze speler levert geen zenders, afspeellijst of abonnement. Gebruik alleen bronnen die je mag raadplegen.",
             "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV-toegang, profielen, favorieten, zoekopdrachten en afspeelposities worden op dit apparaat opgeslagen. Toegangsgegevens worden niet door de app versleuteld. Je provider en de hosts van afbeeldingen ontvangen je verzoeken en IP-adres.",
-            "Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr": "Geen projecttelemetrie. Support: chouette-tv@ouifix.fr",
+            "Aucune télémétrie du projet.": "Geen projecttelemetrie.",
+            "Profil enregistré": "Profiel opgeslagen",
+            "Langue enregistrée": "Taal opgeslagen",
             "Effacer toutes les données…": "Alle gegevens wissen…",
             "Effacer toutes les données ?": "Alle gegevens wissen?",
             "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV-toegang, alle profielen, favorieten, geschiedenis en caches van deze app worden verwijderd. Je moet je bron opnieuw instellen.",
@@ -1633,6 +1623,14 @@ var I18n = (function () {
         return true;
     }
 
+    function useSetupLanguage() {
+        var saved = savedLang();
+        var language = isSupported(saved) ? saved : 'en';
+        if (current === language) { return false; }
+        current = language;
+        return true;
+    }
+
     function next(l) {
         for (var i = 0; i < SUPPORTED.length; i++) {
             if (SUPPORTED[i] === l) { return SUPPORTED[(i + 1) % SUPPORTED.length]; }
@@ -1678,6 +1676,7 @@ var I18n = (function () {
         plural: plural,
         lang: function () { return current; },
         setLang: setLang,
+        useSetupLanguage: useSetupLanguage,
         next: next,
         languageName: function (l) { return NAMES[l] || l; },
         contentLang: function () { return current; },
@@ -3801,7 +3800,6 @@ var App = App || {};
         '$settingsProfile': 'settings-profile',
         '$settingsProfileName': 'setting-profile-name',
         '$settingsProfileAvatars': 'settings-profile-avatars',
-        '$settingsProfileRename': 'setting-profile-rename',
         '$settingsProfileCreate': 'setting-profile-create',
         '$sourceXtream': 'source-xtream',
         '$sourceM3u': 'source-m3u',
@@ -3898,7 +3896,7 @@ var App = App || {};
                 var avatars = App.$settingsProfileAvatars.querySelectorAll('button');
                 for (var a = 0; a < avatars.length; a++) { raw.push(avatars[a]); }
             }
-            raw.push(App.$settingsProfileRename, App.$settingsProfileCreate);
+            raw.push(App.$settingsProfileCreate);
         } else {
             if (App.$settingsHubActions) {
                 var hub = App.$settingsHubActions.querySelectorAll('button');
@@ -9892,7 +9890,26 @@ var App = App || {};
         try { el.select(); } catch (e) {}
     };
 
+    function saveProfileChanges(changes) {
+        App.updateViewer(changes);
+        Storage.flush();
+        App.toast(I18n.t('Profil enregistré'));
+    }
+
+    function saveProfileName() {
+        var input = App.$settingsProfileName;
+        if (App.uiState !== 'settings' || App.settingsView !== 'profile' ||
+            !input || !App.currentViewer || !App.updateViewer) { return; }
+        var viewer = App.currentViewer();
+        var name = input.value.trim().slice(0, 24) || viewer.name;
+        input.value = name;
+        if (name !== viewer.name) {
+            saveProfileChanges({ name: name });
+        }
+    }
+
     App.blurSettingsInputs = function () {
+        if (App.settingsEditing) { saveProfileName(); }
         App.settingsEditing = false;
         for (var i = 0; i < App.settingsFocusables.length; i++) {
             var el = App.settingsFocusables[i];
@@ -9983,6 +10000,7 @@ var App = App || {};
                     if (I18n.lang() !== code && I18n.setLang(code)) {
                         Storage.flush();
                         App.applyLanguage();
+                        App.toast(I18n.t('Langue enregistrée'));
                     }
                     /* Stay on the language screen; refresh labels and keep the choice focused. */
                     App.openSettingsDestination('language');
@@ -10061,7 +10079,6 @@ var App = App || {};
             showSettingsPane('language');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langue'); }
         } else if (id === 'profile') {
-            if (App.settingsView !== 'profile') { App._profileDraftAvatar = null; }
             App.settingsView = 'profile';
             focusIndex = App.renderSettingsProfile() || 0;
             showSettingsPane('profile');
@@ -10083,10 +10100,7 @@ var App = App || {};
     App.renderSettingsProfile = function () {
         var host = App.$settingsProfileAvatars;
         var viewer = typeof App.currentViewer === 'function' ? App.currentViewer() : null;
-        if (App._profileDraftAvatar == null) {
-            App._profileDraftAvatar = (viewer && viewer.avatar) || 'neutral';
-        }
-        var currentAvatar = App._profileDraftAvatar || 'neutral';
+        var currentAvatar = (viewer && viewer.avatar) || 'neutral';
         if (host && App.VIEWER_AVATARS) {
             host.textContent = '';
             for (var i = 0; i < App.VIEWER_AVATARS.length; i++) {
@@ -10107,7 +10121,10 @@ var App = App || {};
                     img.height = 96;
                     btn.appendChild(img);
                     btn.addEventListener('click', function () {
-                        App._profileDraftAvatar = avatar.id;
+                        if (App.settingsEditing) { App.blurSettingsInputs(); }
+                        if (App.updateViewer && App.currentViewer().avatar !== avatar.id) {
+                            saveProfileChanges({ avatar: avatar.id });
+                        }
                         var buttons = host.querySelectorAll('button');
                         for (var j = 0; j < buttons.length; j++) {
                             buttons[j].classList.toggle('is-current', buttons[j] === btn);
@@ -10121,9 +10138,6 @@ var App = App || {};
         }
         if (App.$settingsProfileName && viewer && !App.settingsEditing) {
             App.$settingsProfileName.value = viewer.name || '';
-        }
-        if (App.$settingsProfileRename) {
-            App.$settingsProfileRename.textContent = I18n.t('Enregistrer');
         }
         if (App.$settingsProfileCreate) {
             App.$settingsProfileCreate.textContent = I18n.t('Ajouter un profil');
@@ -10139,8 +10153,6 @@ var App = App || {};
         }
         if (App.settingsView === 'source' || App.settingsView === 'language' ||
             App.settingsView === 'profile') {
-            App._profileDraftAvatar = null;
-            if (typeof App.updateRailBrand === 'function') { App.updateRailBrand(); }
             App.openSettingsDestination('hub');
             return;
         }
@@ -10397,28 +10409,13 @@ var App = App || {};
     if (App.$settingRefresh && App.$settingRefresh.addEventListener) {
         App.$settingRefresh.addEventListener('click', App.refreshCatalogFromSettings);
     }
-    if (App.$settingsProfileRename && App.$settingsProfileRename.addEventListener) {
-        App.$settingsProfileRename.addEventListener('click', function () {
-            var name = App.$settingsProfileName
-                ? String(App.$settingsProfileName.value || '').trim().slice(0, 24) : '';
-            if (!name) {
-                App.toast(I18n.t('Choisissez un nom pour ce profil'));
-                App.setSettingsFocus(App.settingsFocusables.indexOf(App.$settingsProfileName));
-                return;
-            }
-            if (typeof App.updateViewer !== 'function') { return; }
-            App.updateViewer({
-                name: name,
-                avatar: App._profileDraftAvatar || 'neutral'
-            });
-            if (typeof App.renderRail === 'function') { App.renderRail(); }
-            App.toast(I18n.t('Profil enregistré'));
-            App.openSettingsDestination('profile');
-        });
+    if (App.$settingsProfileName && App.$settingsProfileName.addEventListener) {
+        App.$settingsProfileName.addEventListener('blur', saveProfileName);
     }
     if (App.$settingsProfileCreate && App.$settingsProfileCreate.addEventListener) {
         App.$settingsProfileCreate.addEventListener('click', function () {
             if (typeof App.showAddProfileWizard === 'function') {
+                App.blurSettingsInputs();
                 App.showAddProfileWizard();
             }
         });
@@ -10543,7 +10540,6 @@ var App = App || {};
 (function (App) {
     'use strict';
 
-    var lastAvatarFocus = 0;
     App.wizardEditing = false;
     App.wizardFocusables = [];
     App.wizardFocus = 0;
@@ -10663,12 +10659,13 @@ var App = App || {};
         if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Bienvenue'); }
         node('p', I18n.t('Choisissez la langue de l’interface.'), 'wizard-intro', body);
         var langs = ['fr', 'en', 'nl'];
+        var current = I18n.lang();
         var row = node('div', null, 'wizard-actions wizard-actions-row', body);
         for (var i = 0; i < langs.length; i++) {
             (function (code) {
                 var btn = node('button', I18n.languageName(code), 'feature-button', row);
                 btn.type = 'button';
-                if (I18n.lang() === code) { btn.classList.add('is-current'); }
+                if (current === code) { btn.classList.add('is-current'); }
                 bindClick(btn, function () {
                     App.wizardStep = 'kind';
                     if (I18n.setLang(code)) {
@@ -10685,6 +10682,7 @@ var App = App || {};
                 App.wizardFocusables.push(btn);
             })(langs[i]);
         }
+        return langs.indexOf(current);
     }
 
     function renderKindStep(body) {
@@ -10709,9 +10707,6 @@ var App = App || {};
             App.renderWizardStep();
         });
         App.wizardFocusables.push(m3uBtn);
-
-        node('p', I18n.t('Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.'),
-            'wizard-note', body);
     }
 
     function renderFieldsStep(body) {
@@ -10760,8 +10755,6 @@ var App = App || {};
                 'https://example.invalid/guide.xml');
             body.appendChild(epg);
             App.wizardFocusables.push(epg);
-            node('p', I18n.t('Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.'),
-                'wizard-note', body);
         }
 
         var actions = node('div', null, 'wizard-actions', body);
@@ -10857,24 +10850,12 @@ var App = App || {};
                 img.height = 96;
                 bindClick(btn, function () {
                     App.wizardDraft.avatar = avatar.id;
-                    App.renderWizardStep();
+                    if (adding) { App.finishAddProfileWizard(); }
+                    else { App.finishSetupWizard(); }
                 });
                 App.wizardFocusables.push(btn);
             })(list[i]);
         }
-        var actions = node('div', null, 'wizard-actions', body);
-        var finish = node('button',
-            adding ? I18n.t('Ajouter') : I18n.t('Terminer'),
-            'feature-button', actions);
-        finish.type = 'button';
-        bindClick(finish, function () {
-            if (adding) { App.finishAddProfileWizard(); }
-            else {
-                rememberDraftFields();
-                App.finishSetupWizard();
-            }
-        });
-        App.wizardFocusables.push(finish);
     }
 
     App.validateWizardFields = function () {
@@ -10963,14 +10944,14 @@ var App = App || {};
         App.wizardFocusables = [];
         App.wizardFocus = 0;
         var step = App.wizardStep || 'lang';
+        var focusAt = 0;
         if (step === 'add-name') { renderAddNameStep(App.$wizardBody); }
         else if (step === 'avatar') { renderAvatarStep(App.$wizardBody); }
         else if (step === 'kind') { renderKindStep(App.$wizardBody); }
         else if (step === 'fields') { renderFieldsStep(App.$wizardBody); }
         else if (step === 'profile') { renderProfileStep(App.$wizardBody); }
-        else { renderLangStep(App.$wizardBody); }
+        else { focusAt = renderLangStep(App.$wizardBody); }
         if (typeof I18n !== 'undefined' && I18n.applyDom) { I18n.applyDom(App.$wizardBody); }
-        var focusAt = 0;
         if (step === 'avatar' && App.VIEWER_AVATARS) {
             for (var a = 0; a < App.VIEWER_AVATARS.length; a++) {
                 if (App.VIEWER_AVATARS[a].id === (App.wizardDraft.avatar || 'neutral')) {
@@ -11000,7 +10981,11 @@ var App = App || {};
         }
         App.setExclusiveOverlays({ wizard: true, dim: true });
         if (App.$setupWizard) { App.$setupWizard.classList.remove('hidden'); }
-        App.renderWizardStep();
+        if (!keepDraft && I18n.useSetupLanguage() && typeof App.applyLanguage === 'function') {
+            App.applyLanguage();
+        } else {
+            App.renderWizardStep();
+        }
     };
 
     App.showAddProfileWizard = function () {
@@ -11103,29 +11088,12 @@ var App = App || {};
 
     App.onWizardKeys = function (e) {
         if (App.wizardStep === 'avatar') {
-            var finish = App.wizardFocusables.length - 1;
-            var index = App.wizardFocus;
-            switch (e.keyCode) {
-                case App.KEY.LEFT:
-                    if (index < finish) { App.setWizardFocus(index - 1); }
-                    break;
-                case App.KEY.RIGHT:
-                    if (index < finish - 1) { App.setWizardFocus(index + 1); }
-                    break;
-                case App.KEY.DOWN:
-                    if (index < finish) {
-                        lastAvatarFocus = index;
-                        App.setWizardFocus(finish);
-                    }
-                    break;
-                case App.KEY.UP:
-                    if (index === finish && finish > 0) { App.setWizardFocus(lastAvatarFocus); }
-                    break;
-                default:
-                    break;
+            if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
+                App.setWizardFocus(App.wizardFocus + (e.keyCode === App.KEY.LEFT ? -1 : 1));
+                e.preventDefault();
+                return;
             }
-            if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||
-                e.keyCode === App.KEY.UP || e.keyCode === App.KEY.DOWN) {
+            if (e.keyCode === App.KEY.UP || e.keyCode === App.KEY.DOWN) {
                 e.preventDefault();
                 return;
             }
@@ -14479,9 +14447,14 @@ var App = App || {};
         var host = surface(I18n.t('Données et confidentialité'), 'privacy');
         node('p', I18n.t('Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.'), 'feature-muted', host);
         node('p', I18n.t('Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.'), 'feature-muted', host);
-        node('p', I18n.t('Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr'), 'feature-muted', host);
+        node('p', I18n.t('Aucune télémétrie du projet.'), 'feature-muted', host);
+        var project = node('a', 'github.com/ipaifix/chouette-tv', 'privacy-link', host);
+        project.href = 'https://github.com/ipaifix/chouette-tv';
+        project.target = '_blank';
+        project.rel = 'noopener noreferrer';
+        control(project);
         button(I18n.t('Effacer toutes les données…'), function () { App.showDataResetConfirmation(); }, host);
-        focusAt(0);
+        focusAt(1);
     };
 
     App.showDataResetConfirmation = function () {

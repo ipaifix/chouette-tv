@@ -202,9 +202,14 @@ var App = App || {};
         var host = surface(I18n.t('Données et confidentialité'), 'privacy');
         node('p', I18n.t('Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.'), 'feature-muted', host);
         node('p', I18n.t('Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.'), 'feature-muted', host);
-        node('p', I18n.t('Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr'), 'feature-muted', host);
+        node('p', I18n.t('Aucune télémétrie du projet.'), 'feature-muted', host);
+        var project = node('a', 'github.com/ipaifix/chouette-tv', 'privacy-link', host);
+        project.href = 'https://github.com/ipaifix/chouette-tv';
+        project.target = '_blank';
+        project.rel = 'noopener noreferrer';
+        control(project);
         button(I18n.t('Effacer toutes les données…'), function () { App.showDataResetConfirmation(); }, host);
-        focusAt(0);
+        focusAt(1);
     };
 
     App.showDataResetConfirmation = function () {

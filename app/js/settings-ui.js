@@ -31,7 +31,26 @@ var App = App || {};
         try { el.select(); } catch (e) {}
     };
 
+    function saveProfileChanges(changes) {
+        App.updateViewer(changes);
+        Storage.flush();
+        App.toast(I18n.t('Profil enregistré'));
+    }
+
+    function saveProfileName() {
+        var input = App.$settingsProfileName;
+        if (App.uiState !== 'settings' || App.settingsView !== 'profile' ||
+            !input || !App.currentViewer || !App.updateViewer) { return; }
+        var viewer = App.currentViewer();
+        var name = input.value.trim().slice(0, 24) || viewer.name;
+        input.value = name;
+        if (name !== viewer.name) {
+            saveProfileChanges({ name: name });
+        }
+    }
+
     App.blurSettingsInputs = function () {
+        if (App.settingsEditing) { saveProfileName(); }
         App.settingsEditing = false;
         for (var i = 0; i < App.settingsFocusables.length; i++) {
             var el = App.settingsFocusables[i];
@@ -122,6 +141,7 @@ var App = App || {};
                     if (I18n.lang() !== code && I18n.setLang(code)) {
                         Storage.flush();
                         App.applyLanguage();
+                        App.toast(I18n.t('Langue enregistrée'));
                     }
                     /* Stay on the language screen; refresh labels and keep the choice focused. */
                     App.openSettingsDestination('language');
@@ -200,7 +220,6 @@ var App = App || {};
             showSettingsPane('language');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langue'); }
         } else if (id === 'profile') {
-            if (App.settingsView !== 'profile') { App._profileDraftAvatar = null; }
             App.settingsView = 'profile';
             focusIndex = App.renderSettingsProfile() || 0;
             showSettingsPane('profile');
@@ -222,10 +241,7 @@ var App = App || {};
     App.renderSettingsProfile = function () {
         var host = App.$settingsProfileAvatars;
         var viewer = typeof App.currentViewer === 'function' ? App.currentViewer() : null;
-        if (App._profileDraftAvatar == null) {
-            App._profileDraftAvatar = (viewer && viewer.avatar) || 'neutral';
-        }
-        var currentAvatar = App._profileDraftAvatar || 'neutral';
+        var currentAvatar = (viewer && viewer.avatar) || 'neutral';
         if (host && App.VIEWER_AVATARS) {
             host.textContent = '';
             for (var i = 0; i < App.VIEWER_AVATARS.length; i++) {
@@ -246,7 +262,10 @@ var App = App || {};
                     img.height = 96;
                     btn.appendChild(img);
                     btn.addEventListener('click', function () {
-                        App._profileDraftAvatar = avatar.id;
+                        if (App.settingsEditing) { App.blurSettingsInputs(); }
+                        if (App.updateViewer && App.currentViewer().avatar !== avatar.id) {
+                            saveProfileChanges({ avatar: avatar.id });
+                        }
                         var buttons = host.querySelectorAll('button');
                         for (var j = 0; j < buttons.length; j++) {
                             buttons[j].classList.toggle('is-current', buttons[j] === btn);
@@ -260,9 +279,6 @@ var App = App || {};
         }
         if (App.$settingsProfileName && viewer && !App.settingsEditing) {
             App.$settingsProfileName.value = viewer.name || '';
-        }
-        if (App.$settingsProfileRename) {
-            App.$settingsProfileRename.textContent = I18n.t('Enregistrer');
         }
         if (App.$settingsProfileCreate) {
             App.$settingsProfileCreate.textContent = I18n.t('Ajouter un profil');
@@ -278,8 +294,6 @@ var App = App || {};
         }
         if (App.settingsView === 'source' || App.settingsView === 'language' ||
             App.settingsView === 'profile') {
-            App._profileDraftAvatar = null;
-            if (typeof App.updateRailBrand === 'function') { App.updateRailBrand(); }
             App.openSettingsDestination('hub');
             return;
         }
@@ -536,28 +550,13 @@ var App = App || {};
     if (App.$settingRefresh && App.$settingRefresh.addEventListener) {
         App.$settingRefresh.addEventListener('click', App.refreshCatalogFromSettings);
     }
-    if (App.$settingsProfileRename && App.$settingsProfileRename.addEventListener) {
-        App.$settingsProfileRename.addEventListener('click', function () {
-            var name = App.$settingsProfileName
-                ? String(App.$settingsProfileName.value || '').trim().slice(0, 24) : '';
-            if (!name) {
-                App.toast(I18n.t('Choisissez un nom pour ce profil'));
-                App.setSettingsFocus(App.settingsFocusables.indexOf(App.$settingsProfileName));
-                return;
-            }
-            if (typeof App.updateViewer !== 'function') { return; }
-            App.updateViewer({
-                name: name,
-                avatar: App._profileDraftAvatar || 'neutral'
-            });
-            if (typeof App.renderRail === 'function') { App.renderRail(); }
-            App.toast(I18n.t('Profil enregistré'));
-            App.openSettingsDestination('profile');
-        });
+    if (App.$settingsProfileName && App.$settingsProfileName.addEventListener) {
+        App.$settingsProfileName.addEventListener('blur', saveProfileName);
     }
     if (App.$settingsProfileCreate && App.$settingsProfileCreate.addEventListener) {
         App.$settingsProfileCreate.addEventListener('click', function () {
             if (typeof App.showAddProfileWizard === 'function') {
+                App.blurSettingsInputs();
                 App.showAddProfileWizard();
             }
         });

@@ -74,8 +74,8 @@
       </div>
       <div id="settings-source" class="hidden">
         <div class="btn-row">
-          <button id="source-xtream" type="button" data-i18n>Compte IPTV (Xtream)</button>
-          <button id="source-m3u" type="button" data-i18n>Playlist M3U</button>
+          <button id="source-xtream" data-ui-icon="live" type="button" data-i18n>Compte IPTV (Xtream)</button>
+          <button id="source-m3u" data-ui-icon="guide" type="button" data-i18n>Playlist M3U</button>
         </div>
         <div id="source-account-fields">
           <label for="setting-xtream-server" data-i18n>Adresse du serveur</label>
@@ -106,13 +106,11 @@
         <div class="wizard-actions wizard-actions-row" id="settings-lang-actions"></div>
       </div>
       <div id="settings-profile" class="hidden">
-        <p class="settings-intro" data-i18n>Choisissez le nom et l'avatar de ce profil.</p>
         <label for="setting-profile-name" data-i18n>Nom du profil</label>
         <input readonly id="setting-profile-name" maxlength="24" type="text" data-i18n-attr="placeholder" placeholder="Nom du profil">
         <div class="settings-section" data-i18n>Avatar</div>
         <div class="profile-avatar-grid" id="settings-profile-avatars"></div>
-        <div class="btn-row">
-          <button id="setting-profile-rename" data-ui-icon="check" type="button" data-i18n>Enregistrer</button>
+        <div class="settings-profile-actions">
           <button id="setting-profile-create" data-ui-icon="add" type="button" data-i18n>Ajouter un profil</button>
         </div>
       </div>

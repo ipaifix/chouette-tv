@@ -78,6 +78,16 @@ test('detection: saved choice, then the TV language, then English', () => {
     assert.equal(load({ navigator: {} }).I18n.lang(), 'en');
 });
 
+test('setup defaults to English without saving it and honors an explicit choice', () => {
+    const { I18n, saved } = load({ navigator: { language: 'fr-FR' } });
+    assert.equal(I18n.useSetupLanguage(), true);
+    assert.equal(I18n.lang(), 'en');
+    assert.equal(saved['chouette-tv.uiLang'], undefined);
+    I18n.setLang('nl');
+    assert.equal(I18n.useSetupLanguage(), false);
+    assert.equal(I18n.lang(), 'nl');
+});
+
 test('setLang saves supported languages only, and cycles fr → en → nl → fr', () => {
     const { I18n, saved } = load({ navigator: { language: 'fr' } });
     assert.equal(I18n.setLang('nl'), true);

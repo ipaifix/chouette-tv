@@ -1,6 +1,6 @@
 /* Interface languages. French strings in the code are the lookup keys; English and Dutch come from
  * the tables below, and anything missing falls back to the French source. The language is the saved
- * choice, else the TV language (nl → Dutch, fr → French, anything else → English), else English. */
+ * choice, else the TV language, except in setup where the default is English. */
 var I18n = (function () {
     'use strict';
 
@@ -64,14 +64,11 @@ var I18n = (function () {
             "Choisissez la langue de l’interface.": "Choose the interface language.",
             "Comment souhaitez-vous connecter vos chaînes ?": "How do you want to connect your channels?",
             "Playlist M3U": "M3U playlist",
-            "Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.": "An M3U playlist provides live channels. Movies and series need an Xtream account.",
             "Continuer": "Continue",
-            "Terminer": "Finish",
             "Choisissez le nom affiché pour ce profil sur l’appareil.": "Choose the name shown for this profile on the device.",
             "Nom du profil": "Profile name",
             "Profil « {name} » prêt — chargement du catalogue…": "Profile “{name}” ready — loading catalog…",
             "Guide TV (facultatif)": "TV guide (optional)",
-            "Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.": "One playlist link is enough. The guide is optional: without an address, the playlist’s own guide is used when present.",
             "Source active : {source}": "Active source: {source}",
             "Aucune source enregistrée": "No saved source",
             "Source IPTV": "IPTV source",
@@ -238,18 +235,14 @@ var I18n = (function () {
             "Qui regarde ?": "Who’s watching?",
             "Nom du profil": "Profile name",
             "Connexion impossible. Vérifiez la source puis réessayez.": "Connection failed. Check the source and try again.",
-            "Enregistrer": "Save",
             "Ajouter un profil": "Add a profile",
-            "Ajouter": "Add",
             "Avatar": "Avatar",
             "Sans genre": "Neutral",
             "Homme": "Male",
             "Femme": "Female",
             "Enfant": "Child",
-            "Profil enregistré": "Profile saved",
             "Choisissez un nom pour ce profil": "Choose a name for this profile",
             "Choisissez un avatar pour ce profil.": "Choose an avatar for this profile.",
-            "Choisissez le nom et l'avatar de ce profil.": "Choose the name and avatar for this profile.",
             "8 profils maximum": "8 profiles maximum",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "This item is no longer available, but it can be removed from the list.",
             "Chargement des informations…": "Loading information…",
@@ -304,7 +297,9 @@ var I18n = (function () {
             "Connexion réseau rétablie": "Network connection restored",
             "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "This player supplies no channels, playlist or subscription. Only use sources you are allowed to access.",
             "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV access details, profiles, favorites, searches and playback positions are stored on this device. Access details are not encrypted by the application. Your provider and image hosts receive your requests and IP address.",
-            "Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr": "No project telemetry. Support: chouette-tv@ouifix.fr",
+            "Aucune télémétrie du projet.": "No project telemetry.",
+            "Profil enregistré": "Profile saved",
+            "Langue enregistrée": "Language saved",
             "Effacer toutes les données…": "Erase all data…",
             "Effacer toutes les données ?": "Erase all data?",
             "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV access details, every profile, favorite, history and cache for this app will be removed. You will need to set up your source again.",
@@ -370,14 +365,11 @@ var I18n = (function () {
             "Choisissez la langue de l’interface.": "Kies de taal van de interface.",
             "Comment souhaitez-vous connecter vos chaînes ?": "Hoe wil je je zenders verbinden?",
             "Playlist M3U": "M3U-afspeellijst",
-            "Une playlist M3U fournit les chaînes en direct. Films et séries nécessitent un compte Xtream.": "Een M3U-afspeellijst biedt live zenders. Films en series vereisen een Xtream-account.",
             "Continuer": "Doorgaan",
-            "Terminer": "Voltooien",
             "Choisissez le nom affiché pour ce profil sur l’appareil.": "Kies de naam die voor dit profiel op het apparaat wordt getoond.",
             "Nom du profil": "Profielnaam",
             "Profil « {name} » prêt — chargement du catalogue…": "Profiel “{name}” klaar — catalogus laden…",
             "Guide TV (facultatif)": "Tv-gids (optioneel)",
-            "Un seul lien playlist suffit. Le guide est optionnel : sans adresse, celui fourni par la playlist est utilisé s’il existe.": "Eén afspeellijstlink volstaat. De gids is optioneel: zonder adres wordt de gids van de afspeellijst gebruikt als die er is.",
             "Source active : {source}": "Actieve bron: {source}",
             "Aucune source enregistrée": "Geen bron opgeslagen",
             "Source IPTV": "IPTV-bron",
@@ -544,18 +536,14 @@ var I18n = (function () {
             "Qui regarde ?": "Wie kijkt er?",
             "Nom du profil": "Profielnaam",
             "Connexion impossible. Vérifiez la source puis réessayez.": "Verbinding mislukt. Controleer de bron en probeer opnieuw.",
-            "Enregistrer": "Opslaan",
             "Ajouter un profil": "Profiel toevoegen",
-            "Ajouter": "Toevoegen",
             "Avatar": "Avatar",
             "Sans genre": "Neutraal",
             "Homme": "Man",
             "Femme": "Vrouw",
             "Enfant": "Kind",
-            "Profil enregistré": "Profiel opgeslagen",
             "Choisissez un nom pour ce profil": "Kies een naam voor dit profiel",
             "Choisissez un avatar pour ce profil.": "Kies een avatar voor dit profiel.",
-            "Choisissez le nom et l'avatar de ce profil.": "Kies de naam en de avatar van dit profiel.",
             "8 profils maximum": "Maximaal 8 profielen",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "Dit item is niet meer beschikbaar, maar kan uit de lijst worden verwijderd.",
             "Chargement des informations…": "Informatie laden…",
@@ -610,7 +598,9 @@ var I18n = (function () {
             "Connexion réseau rétablie": "Netwerkverbinding hersteld",
             "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "Deze speler levert geen zenders, afspeellijst of abonnement. Gebruik alleen bronnen die je mag raadplegen.",
             "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV-toegang, profielen, favorieten, zoekopdrachten en afspeelposities worden op dit apparaat opgeslagen. Toegangsgegevens worden niet door de app versleuteld. Je provider en de hosts van afbeeldingen ontvangen je verzoeken en IP-adres.",
-            "Aucune télémétrie du projet. Support : chouette-tv@ouifix.fr": "Geen projecttelemetrie. Support: chouette-tv@ouifix.fr",
+            "Aucune télémétrie du projet.": "Geen projecttelemetrie.",
+            "Profil enregistré": "Profiel opgeslagen",
+            "Langue enregistrée": "Taal opgeslagen",
             "Effacer toutes les données…": "Alle gegevens wissen…",
             "Effacer toutes les données ?": "Alle gegevens wissen?",
             "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV-toegang, alle profielen, favorieten, geschiedenis en caches van deze app worden verwijderd. Je moet je bron opnieuw instellen.",
@@ -705,6 +695,14 @@ var I18n = (function () {
         return true;
     }
 
+    function useSetupLanguage() {
+        var saved = savedLang();
+        var language = isSupported(saved) ? saved : 'en';
+        if (current === language) { return false; }
+        current = language;
+        return true;
+    }
+
     function next(l) {
         for (var i = 0; i < SUPPORTED.length; i++) {
             if (SUPPORTED[i] === l) { return SUPPORTED[(i + 1) % SUPPORTED.length]; }
@@ -750,6 +748,7 @@ var I18n = (function () {
         plural: plural,
         lang: function () { return current; },
         setLang: setLang,
+        useSetupLanguage: useSetupLanguage,
         next: next,
         languageName: function (l) { return NAMES[l] || l; },
         contentLang: function () { return current; },

@@ -63,6 +63,8 @@ async function main() {
         await page.goto(origin);
         await page.waitForFunction(() => App.uiState === 'wizard');
         assert.equal(await page.locator('#setup-wizard').isVisible(), true);
+        assert.equal(await page.locator('#wizard-title').innerText(), 'Welcome');
+        assert.equal(await page.locator('#wizard-body .focused.is-current').innerText(), 'English');
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => App.uiState === 'exit');
         assert.equal(await page.locator('#exit-confirm').isVisible(), true);
@@ -70,6 +72,10 @@ async function main() {
         await page.waitForFunction(() => App.uiState === 'wizard');
         assert.equal(await page.locator('#setup-wizard').isVisible(), true);
         console.log('PASS first launch → wizard → BACK → quit confirmation → wizard');
+
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => App.wizardStep === 'kind' && I18n.lang() === 'fr');
 
         await page.evaluate(() => {
             App.showSettings();
@@ -643,6 +649,11 @@ async function main() {
 
         await page.evaluate(() => App.showSettings());
         const activeSetting = () => page.locator('#settings .focused:visible');
+        const settingsGap = await page.locator('#settings-hub-actions').evaluate(host => {
+            const [a, b] = host.children;
+            return b.getBoundingClientRect().top - a.getBoundingClientRect().bottom;
+        });
+        assert.ok(settingsGap > 15, `settings gap: ${settingsGap}px`);
         const key = name => page.keyboard.press(name);
         await key('ArrowUp');
         assert.equal(await page.evaluate(() => document.activeElement.classList.contains('home-rail-btn')), true);
@@ -698,6 +709,7 @@ async function main() {
         await key('Enter');
         await page.keyboard.type('Profil test');
         await key('Escape');
+        assert.equal(await page.locator('#toast').innerText(), 'Profil enregistré');
         await checkSettingsRailReturn('profile');
         assert.equal(await page.locator('#setting-profile-name').inputValue(), 'Profil test');
         await key('ArrowDown');
@@ -715,24 +727,42 @@ async function main() {
         await key('ArrowRight');
         const avatar = await wizardFocus.getAttribute('aria-label');
         await key('ArrowDown');
-        assert.equal(await wizardFocus.innerText(), 'Ajouter');
-        await key('ArrowLeft');
-        await key('ArrowDown');
-        assert.equal(await wizardFocus.innerText(), 'Ajouter');
-        await key('ArrowUp');
         assert.equal(await wizardFocus.getAttribute('aria-label'), avatar);
-        assert.equal(await page.evaluate(() => App.wizardDraft.avatar), 'neutral');
+        assert.equal(await page.locator('#wizard-body button:not(.profile-avatar-btn)').count(), 0);
         await key('Escape');
         await key('Escape');
         assert.equal(await activeSetting().getAttribute('id'), 'setting-profile-create');
         assert.equal(await page.locator('#setting-profile-name').inputValue(), 'Profil test');
         assert.equal(await page.locator('#settings-profile-avatars button').nth(1).getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.evaluate(() => App.currentViewer().name), 'Profil test');
+        assert.equal(await page.evaluate(() => App.currentViewer().avatar), 'masc');
         await page.locator('#setting-profile-name').click();
         await page.locator('#setting-profile-name').fill('');
         await key('Escape');
-        await page.locator('#setting-profile-rename').click();
         assert.equal(await activeSetting().getAttribute('id'), 'setting-profile-name');
-        assert.equal(await page.getByText('Choisissez un nom pour ce profil', { exact: true }).isVisible(), true);
+        assert.equal(await page.locator('#setting-profile-name').inputValue(), 'Profil test');
+        const existingViewer = await page.evaluate(() => {
+            const viewers = App.loadViewers();
+            viewers.list = viewers.list.filter(viewer => viewer.name !== 'Jo');
+            Storage.set(Storage.KEYS.viewers, JSON.stringify(viewers));
+            return viewers.active;
+        });
+        await page.locator('#setting-profile-create').click();
+        await key('Enter');
+        await page.keyboard.type('Nouveau profil');
+        await key('Enter');
+        await key('Enter');
+        await key('ArrowRight');
+        await key('Enter');
+        assert.deepEqual(await page.evaluate(() => {
+            const viewer = App.currentViewer();
+            return [App.uiState, viewer.name, viewer.avatar];
+        }), ['browse', 'Nouveau profil', 'masc']);
+        await page.evaluate(id => {
+            App.switchViewer(id);
+            App.showSettings();
+            App.openSettingsDestination('profile');
+        }, existingViewer);
         if (process.env.SETTINGS_SCREENSHOT) { await page.screenshot({ path: process.env.SETTINGS_SCREENSHOT }); }
         await key('Escape');
         assert.equal(await activeSetting().innerText(), 'Profils');
@@ -754,7 +784,7 @@ async function main() {
             assert.match(control.mask, /data:image/);
         }
         await page.keyboard.press('Escape');
-        console.log('PASS remote settings navigation, editing, avatar draft and return focus');
+        console.log('PASS remote settings navigation, profile autosave and wizard return focus');
 
         await page.evaluate(() => App.showSearch());
         await page.keyboard.type('Demo');
@@ -859,7 +889,15 @@ async function main() {
         await back();
         console.log('PASS saved-source refresh from Settings, accessible loading state and no duplicate request');
         await page.getByRole('button', { name: 'Données et confidentialité' }).click();
-        assert.ok((await page.locator('#feature-panel').innerText()).includes('chouette-tv@ouifix.fr'));
+        const privacyLink = page.getByRole('link', { name: 'github.com/ipaifix/chouette-tv' });
+        assert.equal(await privacyLink.getAttribute('href'), 'https://github.com/ipaifix/chouette-tv');
+        assert.doesNotMatch(await page.locator('#feature-panel').innerText(), /@/);
+        const privacyGap = await privacyLink.evaluate(link =>
+            link.nextElementSibling.getBoundingClientRect().top - link.getBoundingClientRect().bottom);
+        assert.ok(privacyGap > 31, `privacy action gap: ${privacyGap}px`);
+        await key('ArrowUp');
+        assert.equal(await privacyLink.evaluate(link => document.activeElement === link), true);
+        await key('ArrowDown');
         if (process.env.AUDIT_SCREENSHOT_DIR) {
             fs.mkdirSync(process.env.AUDIT_SCREENSHOT_DIR, { recursive: true });
             await page.screenshot({ path: path.join(process.env.AUDIT_SCREENSHOT_DIR, 'privacy.png') });
