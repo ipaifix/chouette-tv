@@ -12,55 +12,50 @@ Chouette TV includes **no channels, playlists, subscriptions or source accounts*
 
 ## Features
 
-- **Your own sources:** Xtream Codes accounts or M3U/M3U8 playlists with category support.
-- **Live TV and guide:** channel browsing, favourites, now/next information and a paginated EPG timeline. Use the source's guide or configure an EPG URL.
-- **Movies and series:** search, source-provided details, playback resume, followed series and optional automatic next episodes.
-- **Local profiles:** separate viewing history and audio/subtitle preferences.
-- **TV controls:** directional navigation, channel switching, aspect ratio, audio tracks, subtitles and playback controls.
-- **Custom branding:** another name and artwork from the same application sources, with private configuration outside Git.
+- **Your own sources.** Connect an Xtream Codes account or an M3U/M3U8 playlist through the first-run wizard.
+- **Live TV and guide.** Browse category rows, see current and upcoming programmes, and find favourites at the top of the guide.
+- **Movies and series.** Search across the catalogue, browse details and seasons, resume playback, and follow series.
+- **Local profiles.** Keep viewing history, favourites and track preferences separate. Name and avatar changes save automatically.
+- **TV playback controls.** Switch channels within the current category, seek, change aspect ratio, or select audio and subtitles.
+- **Custom branding.** Build from the same sources with your own identity and keep private assets outside Git.
 
 ## Install on a Samsung TV
 
-To install from the catalog if listed, or from a Chouette TV `.wgt` file, follow the [Apps2Samsung instructions](docs/INSTALLATION.md#install-with-apps2samsung).
+Get the unsigned Samsung Tizen WGT from [GitHub Releases](https://github.com/ipaifix/chouette-tv/releases). In Apps2Samsung, choose **Custom WGT/TPK** and select the file. Apps2Samsung signs the package for your TV. See the [Apps2Samsung instructions](docs/INSTALLATION.md#install-with-apps2samsung).
 
-To build from source, follow the [VS Code installation guide](docs/INSTALLATION.md#install-from-source-with-vs-code). It covers the Samsung Tizen TV extension, Developer Mode, connecting the TV, creating a Samsung certificate, signing and running the app.
-
-The repository contains source code. The build tool prepares an unsigned Tizen project; signing and installation require your own certificate and TV connection. Playback formats and compatibility depend on the TV model and firmware.
+The [source installation guide](docs/INSTALLATION.md#install-from-source-with-vs-code) covers the Samsung Tizen TV extension, Developer Mode, certificates, signing and deployment from VS Code. Playback formats and compatibility depend on the TV model and firmware.
 
 ## Screenshots
 
-Browser captures of the actual interface at 1920 × 1080, using `node tests/preview.js --gallery`. The demo contains 20 channels, 24 films and 18 series, with fictional titles and original geometric placeholder artwork. No provider catalogue, third-party posters or real video is included. Grids show the visible portion of each catalogue; use the remote to browse further.
+The 1920 × 1080 captures show the current interface with fictional channels, programmes, films and series. The [screenshots guide](docs/screenshots/README.md) explains how to reproduce them with the local demo.
 
-**All channels** — the live catalogue with current programme information.
+**Live TV** with the guide entry and favourites.
 
-![Live TV catalogue with fictional channels](docs/screenshots/live-tv.png)
+![Live TV category rows with fictional channels](docs/screenshots/live-tv.png)
 
-**All movies** — shown at the top of this page.
+**Movies** with a watch-later row and category posters, shown at the top of this page.
 
-**All series** — the series catalogue, with remote-control focus.
+**Series** with favourite series and category rows.
 
-![Series catalogue with fictional titles and demonstration artwork](docs/screenshots/series.png)
+![Series category rows with fictional titles and demonstration artwork](docs/screenshots/series.png)
 
-<details>
-<summary>TV guide — programme timeline and filters</summary>
+**TV guide** with favourites, filters and a programme timeline.
 
 ![TV guide with fictional channels and programmes](docs/screenshots/tv-guide.png)
 
-</details>
-
 ## Remote controls
 
-- **Browse:** arrows to navigate, OK to open or play, Back to go up a level.
-- **While watching:** OK opens playback controls; arrows and OK select aspect ratio, audio/subtitles or favourites.
-- **Live TV:** CH+/CH− switches channels.
-- **Movies and episodes:** pause/seek controls; Back closes controls, then returns to browsing.
-- **Guide:** Left/Right changes the time window, Up/Down changes the channel, OK starts live playback.
+- **Browse.** When focus moves across Home, Live TV, Movies or Series, the catalogue updates immediately. Down enters the catalogue. In Search, Up returns to the navigation bar.
+- **While watching.** OK opens playback controls. Use the controls for aspect ratio, audio, subtitles and live favourites.
+- **Live TV.** CH+/CH− switches channels within the current category or favourites list. The Guide TV action opens the guide on the current channel.
+- **Movies and episodes.** Use the media keys to pause or resume. Back closes the controls, then returns to browsing.
+- **Guide.** Use the filters to narrow the channel list. Left/Right moves through the schedule when a channel is focused. OK starts that channel.
 
 Automatic next episodes are off by default and configurable per profile. Catch-up/replay is not included.
 
 ## Sources and local data
 
-Xtream takes priority over a playlist. The app displays a compatible saved catalogue at startup, or loads from the source when no cache is available. **Réglages → Actualiser le catalogue** refreshes it manually. Failed requests preserve available data where possible; unavailable Xtream sections can leave a partial catalogue.
+Xtream takes priority over a playlist. The app displays a compatible saved catalogue at startup, or loads from the source when no cache is available. **Réglages → Actualiser la source enregistrée** refreshes it manually. Failed requests preserve available data where possible; unavailable Xtream sections can leave a partial catalogue.
 
 Settings, credentials, profiles and viewing data stay on the device. **Credentials are not encrypted by the application**. Files now use app-private storage. **Réglages → Données et confidentialité** provides a confirmed data-erasure action, including known shared files from older development versions. Uninstall behaviour still requires validation on target TVs. See [privacy](docs/PRIVACY.md) (French). No Chouette TV account or project telemetry service is included.
 
@@ -92,7 +87,7 @@ To explore without a provider:
 node tests/preview.js
 ```
 
-Open the printed local URL and use that URL as the Xtream server with fictional credentials `demo` / `demo`. The demo provides local metadata and artwork without playable video.
+Open the printed local URL and use that URL as the Xtream server with fictional credentials `demo` / `demo`. The demo provides local metadata, artwork and generated clips for browser testing.
 
 ## Testing and limitations
 
