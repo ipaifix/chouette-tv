@@ -199,7 +199,7 @@ test('guide filters favorites and current shows without discarding channels lack
     const channels = [{ id: '1', url: 'one' }, { id: '2', url: 'two' }, { id: '3', url: 'three' }];
     h.EPG = { nowNext: id => id === '1' ? { now: {} } : null };
     a.catalogItems = () => channels; a.listFavoriteChannels = () => [channels[1]]; a.isGroupHeader = () => false;
-    assert.equal(a.guideChannels(false, false).length, 3);
+    assert.deepEqual(Array.from(a.guideChannels(false, false), ch => ch.id), ['2', '1', '3']);
     assert.equal(a.guideChannels(false, true)[0].id, '1');
     assert.equal(a.guideChannels(true, false)[0].id, '2');
     assert.equal(a.guideChannels(true, true).length, 0);
@@ -289,7 +289,8 @@ test('an open guide is repainted after import without changing its channel page 
     h.EPG = { fmtTime: () => '12:00', schedule: () => populated ? [{ start: Date.now() + 7200000, stop: Date.now() + 7260000, title: 'Fresh programme' }] : [], nowNext: () => null };
     Object.assign(a, { uiState: 'browse', clearBrowseHold() {}, blurSearchInput() {}, blurSettingsInputs() {},
         setExclusiveOverlays() {}, displayCatalogTitle: value => value, isGroupHeader: () => false,
-        catalogItems: () => Array.from({ length: 20 }, (_, i) => ({ id: String(i), name: 'TV ' + i, url: 'live' })) });
+        listFavoriteChannels: () => [],
+        catalogItems: () => Array.from({ length: 20 }, (_, i) => ({ id: String(i), name: 'TV ' + i, url: 'live-' + i })) });
     a.showLiveGuide({ start: 8, offset: 2, favorites: false, now: false });
     populated = true; a.refreshVisibleGuide();
     const buttons = buttonsBelow(a.$featurePanel);
@@ -352,8 +353,8 @@ test('selecting a live channel starts playback instead of opening an options men
     assert.doesNotMatch(browse, /showItemActions\(favItem/);
     assert.doesNotMatch(browse, /showItemActions\(chItem/);
     assert.doesNotMatch(home, /showItemActions\(live/);
-    assert.match(browse, /App\.playItem\(favItem, 'live'\)/);
-    assert.match(home, /App\.playItem\(live, 'live'\)/);
+    assert.match(browse, /App\.playItem\(favItem, 'live', \{ liveFavorites: true \}\)/);
+    assert.match(home, /App\.playItem\(live, 'live', \{ liveFavorites: row.id === 'favorites' \|\| row.id === 'my-list' \}\)/);
     assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../app/js/experience-ui.js'), 'utf8'),
         /item\.kind === 'live' \? 'Regarder'/);
 });

@@ -151,7 +151,6 @@ var App = App || {};
         '$livePreviewEpg': 'live-preview-epg',
         '$infoBar': 'info-bar',
         '$infoName': 'info-name',
-        '$infoMode': 'info-mode',
         '$infoQuality': 'info-quality',
         '$epgNow': 'epg-now',
         '$epgNext': 'epg-next',
@@ -161,7 +160,8 @@ var App = App || {};
         '$toast': 'toast',
         '$subtitleOverlay': 'subtitle-overlay',
         '$tracksPanel': 'tracks-panel',
-        '$tracksItems': 'tracks-items',
+        '$tracksAudio': 'tracks-audio',
+        '$tracksText': 'tracks-text',
         '$search': 'search',
         '$searchMain': 'search-main',
         '$searchShellMeta': 'search-shell-meta',
@@ -211,11 +211,11 @@ var App = App || {};
         '$vodActionAspect': 'vod-action-aspect',
         '$vodActionSubs': 'vod-action-subs',
         '$vodActionFollow': 'vod-action-follow',
-        '$vodPlayStatus': 'vod-play-status',
         '$vodPause': 'vod-pause-indicator',
         '$infoActionAspect': 'info-action-aspect',
         '$infoActionSubs': 'info-action-subs',
         '$infoActionFavorite': 'info-action-favorite',
+        '$infoActionGuide': 'info-action-guide',
         '$liveFavoritePopup': 'live-favorite-popup',
         '$liveFavoriteMessage': 'live-favorite-message',
         '$liveFavoriteConfirm': 'live-favorite-confirm',
@@ -367,13 +367,11 @@ var App = App || {};
     App.nextEpisodeDismissed = false;
     App.lastKnownPos = 0;
     App.lastKnownDur = 0;
-    App.playFlashTimer = null;
     App.settingsReturnState = 'browse';
     App.tracksRows = [];
     App.tracksFocus = 0;
-    App.tracksPrevState = 'watch';
     App.vodFocus = 'seek'; /* 'seek' | 'aspect' | 'subs' | 'follow' */
-    App.infoFocus = 'aspect'; /* 'aspect' | 'subs' | 'favorite' — live overlay actions */
+    App.infoFocus = 'aspect';
     App.liveFavoriteFocus = 'confirm';
     App.scrubTargetSec = null; /* null = follow live position; number = scrubbing */
 

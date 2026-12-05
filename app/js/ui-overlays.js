@@ -77,7 +77,6 @@ var App = App || {};
         App.$infoName.textContent = typeof App.displayCatalogTitle === 'function'
             ? App.displayCatalogTitle(ch.name)
             : ch.name;
-        App.$infoMode.textContent = Player.currentModeLabel();
         App.fillStreamQualityEl(App.$infoQuality, ch.name);
 
         var nn = (ch.kind === 'live' && ch.id) ? EPG.nowNext(ch.id) : null;
@@ -97,39 +96,48 @@ var App = App || {};
         App.updateInfoFocusUi();
     }
 
+    var infoActions = {
+        guide: App.$infoActionGuide,
+        aspect: App.$infoActionAspect,
+        subs: App.$infoActionSubs,
+        favorite: App.$infoActionFavorite
+    };
+    Object.keys(infoActions).forEach(function (action) {
+        if (!infoActions[action]) { return; }
+        infoActions[action].addEventListener('click', function () {
+            App.infoFocus = action;
+            App.activateInfoAction();
+        });
+    });
+
     App.updateInfoFocusUi = function () {
-        if (App.$infoActionAspect) {
-            App.$infoActionAspect.className = 'watch-action' +
-                (App.infoFocus === 'aspect' ? ' focused' : '');
-        }
-        if (App.$infoActionSubs) {
-            App.$infoActionSubs.className = 'watch-action' +
-                (App.infoFocus === 'subs' ? ' focused' : '');
-        }
+        Object.keys(infoActions).forEach(function (action) {
+            var button = infoActions[action];
+            if (button) { button.classList.toggle('focused', App.infoFocus === action); }
+        });
         if (App.$infoActionFavorite) {
             var ch = App.playingItem();
             var favorite = !!(ch && ch.kind === 'live' && App.isFavoriteChannel &&
                 App.isFavoriteChannel(ch));
-            App.$infoActionFavorite.className = 'watch-action' +
-                (App.infoFocus === 'favorite' ? ' focused' : '') +
-                (favorite ? ' is-on' : '');
-            App.$infoActionFavorite.textContent = I18n.t('Favori');
-            App.$infoActionFavorite.setAttribute('aria-pressed', favorite ? 'true' : 'false');
+            App.$infoActionFavorite.classList.toggle('is-on', favorite);
+            App.$infoActionFavorite.setAttribute('aria-pressed', String(favorite));
         }
         if (typeof App.updateAspectActionLabels === 'function') {
             App.updateAspectActionLabels();
         }
     }
 
-    App.showInfo = function () {
+    App.showInfo = function (initialFocus) {
         if (!App.playingItem() || App.uiState === 'epg' || App.uiState === 'browse' ||
             App.uiState === 'search' || App.uiState === 'tracks') { return; }
         if (!App.$infoBar) { return; }
         if (App.$infoBar.classList.contains('hidden')) {
-            App.infoFocus = 'aspect';
+            App.infoFocus = initialFocus || 'guide';
         }
         App.renderInfoBar();
         App.$infoBar.classList.remove('hidden');
+        var action = infoActions[App.infoFocus];
+        if (action && typeof action.focus === 'function') { action.focus(); }
         clearTimeout(App.infoTimer);
         App.infoTimer = setTimeout(App.hideInfo, 5000);
     }
@@ -140,6 +148,10 @@ var App = App || {};
     }
 
     App.activateInfoAction = function () {
+        if (App.infoFocus === 'guide') {
+            App.showLiveGuide();
+            return;
+        }
         if (App.infoFocus === 'favorite') {
             if (typeof App.showLiveFavoritePopup === 'function') {
                 App.showLiveFavoritePopup();
@@ -155,7 +167,7 @@ var App = App || {};
     }
 
     App.moveInfoFocus = function (delta) {
-        var order = ['aspect', 'subs', 'favorite'];
+        var order = Object.keys(infoActions);
         var index = order.indexOf(App.infoFocus);
         if (index < 0) { index = 0; }
         App.infoFocus = order[(index + delta + order.length) % order.length];

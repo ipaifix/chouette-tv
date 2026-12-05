@@ -1359,7 +1359,7 @@ var App = App || {};
                 App.toast(I18n.t('Flux indisponible'));
                 return;
             }
-            App.playItem(live, 'live');
+            App.playItem(live, 'live', { liveFavorites: row.id === 'favorites' || row.id === 'my-list' });
             return;
         }
         if (card.kind === 'vod') {

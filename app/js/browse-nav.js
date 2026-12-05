@@ -536,11 +536,11 @@ var App = App || {};
             }
             if (App.livePreviewActive && App.playingItem && App.playingItem() &&
                 App.playingItem().url === favItem.url) {
-                if (App.promoteLivePreviewToWatch) { App.promoteLivePreviewToWatch(); }
-                else { App.playItem(favItem, 'live'); }
+                if (App.promoteLivePreviewToWatch) { App.promoteLivePreviewToWatch(true); }
+                else { App.playItem(favItem, 'live', { liveFavorites: true }); }
                 return;
             }
-            App.playItem(favItem, 'live');
+            App.playItem(favItem, 'live', { liveFavorites: true });
             return;
         }
         if (row.kind === 'settings') {

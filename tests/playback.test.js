@@ -254,6 +254,37 @@ function appHarness() {
     return { App, Player, context, clock };
 }
 
+test('live zapping wraps inside the selected category or favorite list', () => {
+    const { App } = appHarness();
+    const [one, two, three] = ['one', 'two', 'three'].map((url, index) => ({
+        kind: 'live', url, categoryId: index === 1 ? 'other' : 'news'
+    }));
+    App.catalogItems = () => [one, two, three];
+    App.listFavoriteChannels = () => [two, three];
+    App.isGroupHeader = () => false;
+    const played = [];
+    App.playItem = (item, kind, opts) => {
+        assert.equal(kind, 'live');
+        assert.equal(opts.keepZapList, true);
+        played.push(item.url);
+        App.playingIndex = App.findZapIndexByUrl(item.url);
+    };
+
+    App.setLiveZapList(three);
+    App.playingIndex = App.findZapIndexByUrl(three.url);
+    App.zap(1);
+    App.zap(-1);
+    App.setLiveZapList(three, true);
+    App.playingIndex = App.findZapIndexByUrl(three.url);
+    App.zap(1);
+    App.zap(-1);
+    App.setLiveZapList(two);
+    App.playingIndex = 0;
+    App.zap(1);
+
+    assert.deepEqual(played, ['one', 'three', 'two', 'three']);
+});
+
 test('delayed resume seek belongs only to the playback that scheduled it', () => {
     const { App, Player, clock } = appHarness();
     const seeks = [];

@@ -3,13 +3,14 @@ var App = App || {};
 (function installProgrammeSheet(app) {
     'use strict';
     app.updateEpgPanelClasses = function () {
+        if (!app.epgItems.length) { return; }
         var viewport = app.$epgItems, children = viewport.children;
         Array.prototype.forEach.call(children, function (node, index) {
             node.classList[index === app.epgFocusIndex ? 'add' : 'remove']('focused');
         });
         var selection = children[app.epgFocusIndex];
         if (!selection) { return; }
-        var top = selection.offsetTop - viewport.offsetTop;
+        var top = selection.offsetTop;
         var outside = top < viewport.scrollTop || top + selection.offsetHeight > viewport.scrollTop + viewport.clientHeight;
         if (outside) { viewport.scrollTop = Math.max(0, top - viewport.clientHeight / 2); }
     };
@@ -19,7 +20,7 @@ var App = App || {};
         if (!media) { return; }
         var live = media.kind === 'live';
         app.epgItems = live && media.id ? EPG.schedule(media.id) : [];
-        app.$epgTitle.textContent = I18n.t('Programme — {name}', { name: media.name });
+        app.$epgTitle.textContent = I18n.t('Programme — {name}', { name: app.displayCatalogTitle(media.name) });
         app.$epgItems.innerHTML = '';
         var clock = Date.now();
         var rows = app.epgItems.map(function (programme) {

@@ -151,7 +151,16 @@ var App = App || {};
         }
     };
 
-    App.promoteLivePreviewToWatch = function () {
+    App.promoteLivePreviewToWatch = function (favorites) {
+        var item = App.playingItem();
+        if (item && item.kind === 'live') {
+            App.setLiveZapList(item, favorites);
+            App.playingIndex = App.findZapIndexByUrl(item.url);
+            if (App.playingIndex < 0) {
+                App.zapList = [item];
+                App.playingIndex = 0;
+            }
+        }
         App.clearLivePreviewTimer();
         App.livePreviewActive = false;
         App.livePreviewUrl = '';

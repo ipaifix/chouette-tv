@@ -365,7 +365,11 @@ var App = App || {};
             App.buildVisibleIndices(App.activeCategoryId);
         }
         var preferred = (playing && playing.kind) || 'live';
-        App.rebuildZapList(preferred);
+        if (playing && preferred === 'live' && App.liveZapScope) {
+            App.setLiveZapList(playing, App.liveZapScope.favorites);
+        } else {
+            App.rebuildZapList(preferred);
+        }
         App.playingIndex = -1;
         if (playing) {
             for (var z = 0; z < App.zapList.length; z++) {

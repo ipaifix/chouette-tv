@@ -982,8 +982,6 @@ var I18n = (function () {
             "Quitter {app} ?": "Exit {app}?",
             "Oui": "Yes",
             "Non": "No",
-            "oui": "yes",
-            "non": "no",
             "Menu principal": "Main menu",
             "Rubriques": "Sections",
             "Inconnu": "Unknown",
@@ -1086,15 +1084,14 @@ var I18n = (function () {
             "Pas de programme EPG": "No EPG program",
             "EPG non chargé": "EPG not loaded",
             "Programme non renseigné": "No program information",
-            "Favoris : {state}": "Favorites: {state}",
-            "Programmes en cours : oui": "Show: on now only",
-            "Programmes en cours : tous": "Show: all programs",
+            "Programmes en cours": "On now",
+            "Progression de lecture": "Playback progress",
+            "En pause": "Paused",
             "Chaîne précédente": "Previous channel",
             "Aucune chaîne précédente": "No previous channel",
             "2 h": "2 h",
             "Maintenant": "Now",
             "+ 2 h": "+ 2 h",
-            "{from} — {to}": "{from} — {to}",
             "Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.": "No channels for this filter. Turn it off to show all channels.",
             "Chaînes précédentes": "Previous channels",
             "Chaînes suivantes": "Next channels",
@@ -1291,8 +1288,6 @@ var I18n = (function () {
             "Quitter {app} ?": "{app} afsluiten?",
             "Oui": "Ja",
             "Non": "Nee",
-            "oui": "ja",
-            "non": "nee",
             "Menu principal": "Hoofdmenu",
             "Rubriques": "Rubrieken",
             "Inconnu": "Onbekend",
@@ -1395,15 +1390,14 @@ var I18n = (function () {
             "Pas de programme EPG": "Geen EPG-programma",
             "EPG non chargé": "EPG niet geladen",
             "Programme non renseigné": "Geen programma-informatie",
-            "Favoris : {state}": "Favorieten: {state}",
-            "Programmes en cours : oui": "Tonen: alleen wat nu loopt",
-            "Programmes en cours : tous": "Tonen: alle programma’s",
+            "Programmes en cours": "Nu op tv",
+            "Progression de lecture": "Afspeelvoortgang",
+            "En pause": "Gepauzeerd",
             "Chaîne précédente": "Vorige zender",
             "Aucune chaîne précédente": "Geen vorige zender",
             "2 h": "2 u",
             "Maintenant": "Nu",
             "+ 2 h": "+ 2 u",
-            "{from} — {to}": "{from} — {to}",
             "Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.": "Geen zenders voor dit filter. Zet het uit om alle zenders te tonen.",
             "Chaînes précédentes": "Vorige zenders",
             "Chaînes suivantes": "Volgende zenders",
@@ -3782,7 +3776,6 @@ var App = App || {};
         '$livePreviewEpg': 'live-preview-epg',
         '$infoBar': 'info-bar',
         '$infoName': 'info-name',
-        '$infoMode': 'info-mode',
         '$infoQuality': 'info-quality',
         '$epgNow': 'epg-now',
         '$epgNext': 'epg-next',
@@ -3792,7 +3785,8 @@ var App = App || {};
         '$toast': 'toast',
         '$subtitleOverlay': 'subtitle-overlay',
         '$tracksPanel': 'tracks-panel',
-        '$tracksItems': 'tracks-items',
+        '$tracksAudio': 'tracks-audio',
+        '$tracksText': 'tracks-text',
         '$search': 'search',
         '$searchMain': 'search-main',
         '$searchShellMeta': 'search-shell-meta',
@@ -3842,11 +3836,11 @@ var App = App || {};
         '$vodActionAspect': 'vod-action-aspect',
         '$vodActionSubs': 'vod-action-subs',
         '$vodActionFollow': 'vod-action-follow',
-        '$vodPlayStatus': 'vod-play-status',
         '$vodPause': 'vod-pause-indicator',
         '$infoActionAspect': 'info-action-aspect',
         '$infoActionSubs': 'info-action-subs',
         '$infoActionFavorite': 'info-action-favorite',
+        '$infoActionGuide': 'info-action-guide',
         '$liveFavoritePopup': 'live-favorite-popup',
         '$liveFavoriteMessage': 'live-favorite-message',
         '$liveFavoriteConfirm': 'live-favorite-confirm',
@@ -3998,13 +3992,11 @@ var App = App || {};
     App.nextEpisodeDismissed = false;
     App.lastKnownPos = 0;
     App.lastKnownDur = 0;
-    App.playFlashTimer = null;
     App.settingsReturnState = 'browse';
     App.tracksRows = [];
     App.tracksFocus = 0;
-    App.tracksPrevState = 'watch';
     App.vodFocus = 'seek'; /* 'seek' | 'aspect' | 'subs' | 'follow' */
-    App.infoFocus = 'aspect'; /* 'aspect' | 'subs' | 'favorite' — live overlay actions */
+    App.infoFocus = 'aspect';
     App.liveFavoriteFocus = 'confirm';
     App.scrubTargetSec = null; /* null = follow live position; number = scrubbing */
 
@@ -4398,7 +4390,11 @@ var App = App || {};
             App.buildVisibleIndices(App.activeCategoryId);
         }
         var preferred = (playing && playing.kind) || 'live';
-        App.rebuildZapList(preferred);
+        if (playing && preferred === 'live' && App.liveZapScope) {
+            App.setLiveZapList(playing, App.liveZapScope.favorites);
+        } else {
+            App.rebuildZapList(preferred);
+        }
         App.playingIndex = -1;
         if (playing) {
             for (var z = 0; z < App.zapList.length; z++) {
@@ -4750,7 +4746,6 @@ var App = App || {};
         App.$infoName.textContent = typeof App.displayCatalogTitle === 'function'
             ? App.displayCatalogTitle(ch.name)
             : ch.name;
-        App.$infoMode.textContent = Player.currentModeLabel();
         App.fillStreamQualityEl(App.$infoQuality, ch.name);
 
         var nn = (ch.kind === 'live' && ch.id) ? EPG.nowNext(ch.id) : null;
@@ -4770,39 +4765,48 @@ var App = App || {};
         App.updateInfoFocusUi();
     }
 
+    var infoActions = {
+        guide: App.$infoActionGuide,
+        aspect: App.$infoActionAspect,
+        subs: App.$infoActionSubs,
+        favorite: App.$infoActionFavorite
+    };
+    Object.keys(infoActions).forEach(function (action) {
+        if (!infoActions[action]) { return; }
+        infoActions[action].addEventListener('click', function () {
+            App.infoFocus = action;
+            App.activateInfoAction();
+        });
+    });
+
     App.updateInfoFocusUi = function () {
-        if (App.$infoActionAspect) {
-            App.$infoActionAspect.className = 'watch-action' +
-                (App.infoFocus === 'aspect' ? ' focused' : '');
-        }
-        if (App.$infoActionSubs) {
-            App.$infoActionSubs.className = 'watch-action' +
-                (App.infoFocus === 'subs' ? ' focused' : '');
-        }
+        Object.keys(infoActions).forEach(function (action) {
+            var button = infoActions[action];
+            if (button) { button.classList.toggle('focused', App.infoFocus === action); }
+        });
         if (App.$infoActionFavorite) {
             var ch = App.playingItem();
             var favorite = !!(ch && ch.kind === 'live' && App.isFavoriteChannel &&
                 App.isFavoriteChannel(ch));
-            App.$infoActionFavorite.className = 'watch-action' +
-                (App.infoFocus === 'favorite' ? ' focused' : '') +
-                (favorite ? ' is-on' : '');
-            App.$infoActionFavorite.textContent = I18n.t('Favori');
-            App.$infoActionFavorite.setAttribute('aria-pressed', favorite ? 'true' : 'false');
+            App.$infoActionFavorite.classList.toggle('is-on', favorite);
+            App.$infoActionFavorite.setAttribute('aria-pressed', String(favorite));
         }
         if (typeof App.updateAspectActionLabels === 'function') {
             App.updateAspectActionLabels();
         }
     }
 
-    App.showInfo = function () {
+    App.showInfo = function (initialFocus) {
         if (!App.playingItem() || App.uiState === 'epg' || App.uiState === 'browse' ||
             App.uiState === 'search' || App.uiState === 'tracks') { return; }
         if (!App.$infoBar) { return; }
         if (App.$infoBar.classList.contains('hidden')) {
-            App.infoFocus = 'aspect';
+            App.infoFocus = initialFocus || 'guide';
         }
         App.renderInfoBar();
         App.$infoBar.classList.remove('hidden');
+        var action = infoActions[App.infoFocus];
+        if (action && typeof action.focus === 'function') { action.focus(); }
         clearTimeout(App.infoTimer);
         App.infoTimer = setTimeout(App.hideInfo, 5000);
     }
@@ -4813,6 +4817,10 @@ var App = App || {};
     }
 
     App.activateInfoAction = function () {
+        if (App.infoFocus === 'guide') {
+            App.showLiveGuide();
+            return;
+        }
         if (App.infoFocus === 'favorite') {
             if (typeof App.showLiveFavoritePopup === 'function') {
                 App.showLiveFavoritePopup();
@@ -4828,7 +4836,7 @@ var App = App || {};
     }
 
     App.moveInfoFocus = function (delta) {
-        var order = ['aspect', 'subs', 'favorite'];
+        var order = Object.keys(infoActions);
         var index = order.indexOf(App.infoFocus);
         if (index < 0) { index = 0; }
         App.infoFocus = order[(index + delta + order.length) % order.length];
@@ -4924,13 +4932,14 @@ var App = App || {};
 (function installProgrammeSheet(app) {
     'use strict';
     app.updateEpgPanelClasses = function () {
+        if (!app.epgItems.length) { return; }
         var viewport = app.$epgItems, children = viewport.children;
         Array.prototype.forEach.call(children, function (node, index) {
             node.classList[index === app.epgFocusIndex ? 'add' : 'remove']('focused');
         });
         var selection = children[app.epgFocusIndex];
         if (!selection) { return; }
-        var top = selection.offsetTop - viewport.offsetTop;
+        var top = selection.offsetTop;
         var outside = top < viewport.scrollTop || top + selection.offsetHeight > viewport.scrollTop + viewport.clientHeight;
         if (outside) { viewport.scrollTop = Math.max(0, top - viewport.clientHeight / 2); }
     };
@@ -4940,7 +4949,7 @@ var App = App || {};
         if (!media) { return; }
         var live = media.kind === 'live';
         app.epgItems = live && media.id ? EPG.schedule(media.id) : [];
-        app.$epgTitle.textContent = I18n.t('Programme — {name}', { name: media.name });
+        app.$epgTitle.textContent = I18n.t('Programme — {name}', { name: app.displayCatalogTitle(media.name) });
         app.$epgItems.innerHTML = '';
         var clock = Date.now();
         var rows = app.epgItems.map(function (programme) {
@@ -7773,7 +7782,7 @@ var App = App || {};
                 App.toast(I18n.t('Flux indisponible'));
                 return;
             }
-            App.playItem(live, 'live');
+            App.playItem(live, 'live', { liveFavorites: row.id === 'favorites' || row.id === 'my-list' });
             return;
         }
         if (card.kind === 'vod') {
@@ -8180,7 +8189,16 @@ var App = App || {};
         }
     };
 
-    App.promoteLivePreviewToWatch = function () {
+    App.promoteLivePreviewToWatch = function (favorites) {
+        var item = App.playingItem();
+        if (item && item.kind === 'live') {
+            App.setLiveZapList(item, favorites);
+            App.playingIndex = App.findZapIndexByUrl(item.url);
+            if (App.playingIndex < 0) {
+                App.zapList = [item];
+                App.playingIndex = 0;
+            }
+        }
         App.clearLivePreviewTimer();
         App.livePreviewActive = false;
         App.livePreviewUrl = '';
@@ -8867,11 +8885,11 @@ var App = App || {};
             }
             if (App.livePreviewActive && App.playingItem && App.playingItem() &&
                 App.playingItem().url === favItem.url) {
-                if (App.promoteLivePreviewToWatch) { App.promoteLivePreviewToWatch(); }
-                else { App.playItem(favItem, 'live'); }
+                if (App.promoteLivePreviewToWatch) { App.promoteLivePreviewToWatch(true); }
+                else { App.playItem(favItem, 'live', { liveFavorites: true }); }
                 return;
             }
-            App.playItem(favItem, 'live');
+            App.playItem(favItem, 'live', { liveFavorites: true });
             return;
         }
         if (row.kind === 'settings') {
@@ -12850,7 +12868,6 @@ var App = App || {};
         var label = I18n.t('Aspect · {mode}', { mode: mode });
         if (App.$vodActionAspect) { App.$vodActionAspect.textContent = label; }
         if (App.$infoActionAspect) { App.$infoActionAspect.textContent = label; }
-        if (App.$infoMode) { App.$infoMode.textContent = mode; }
     }
 
     App.cycleAspectFromOverlay = function () {
@@ -12860,27 +12877,51 @@ var App = App || {};
         return mode;
     }
 
+    var vodActions = {
+        aspect: App.$vodActionAspect,
+        subs: App.$vodActionSubs,
+        follow: App.$vodActionFollow
+    };
+    Object.keys(vodActions).forEach(function (action) {
+        if (!vodActions[action]) { return; }
+        vodActions[action].addEventListener('click', function () {
+            App.vodFocus = action;
+            App.activateVodAction();
+        });
+    });
+
+    App.activateVodAction = function () {
+        if (App.vodFocus === 'subs') {
+            App.showTracksPanel();
+            return;
+        }
+        if (App.vodFocus === 'follow' && typeof App.toggleFollowPlayingSeries === 'function') {
+            App.toggleFollowPlayingSeries();
+        } else if (App.vodFocus === 'aspect') {
+            App.cycleAspectFromOverlay();
+        } else if (App.vodFocus === 'seek' && App.scrubTargetSec != null) {
+            App.confirmVodScrub();
+            return;
+        }
+        App.bumpVodControls();
+    };
+
     App.updateVodFocusUi = function () {
         if (typeof App.updateVodFollowUi === 'function') { App.updateVodFollowUi(); }
-        if (App.$vodActionAspect) {
-            App.$vodActionAspect.className = 'watch-action' + (App.vodFocus === 'aspect' ? ' focused' : '');
-        }
-        if (App.$vodActionSubs) {
-            App.$vodActionSubs.className = 'watch-action' + (App.vodFocus === 'subs' ? ' focused' : '');
-        }
-        if (App.$vodActionFollow) {
-            var followOn = App.$vodActionFollow.classList.contains('is-on');
-            App.$vodActionFollow.className = 'watch-action' +
-                (App.vodFocus === 'follow' ? ' focused' : '') +
-                (followOn ? ' is-on' : '') +
-                (App.$vodActionFollow.classList.contains('hidden') ? ' hidden' : '');
+        Object.keys(vodActions).forEach(function (action) {
+            var button = vodActions[action];
+            if (button) { button.classList.toggle('focused', App.vodFocus === action); }
+        });
+        var focusedAction = vodActions[App.vodFocus];
+        if (focusedAction && App.vodBarVisible && typeof focusedAction.focus === 'function') {
+            focusedAction.focus();
         }
         if (App.$vodBar) {
-            if (App.vodFocus === 'seek') { App.$vodBar.classList.add('is-focused'); }
-            else { App.$vodBar.classList.remove('is-focused'); }
+            var seek = App.vodFocus === 'seek';
+            App.$vodBar.classList.toggle('is-focused', seek);
+            if (seek && App.vodBarVisible && typeof App.$vodBar.focus === 'function') { App.$vodBar.focus(); }
         }
         App.updateAspectActionLabels();
-        App.updateVodPlayStatusUi();
     }
 
     App.vodBottomFocusables = function () {
@@ -12907,8 +12948,8 @@ var App = App || {};
         App.$vodActionFollow.classList.remove('hidden');
         var on = typeof App.isFollowedSeries === 'function' && App.isFollowedSeries(ch);
         App.$vodActionFollow.textContent = on ? I18n.t('Suivie') : I18n.t('Suivre');
-        if (on) { App.$vodActionFollow.classList.add('is-on'); }
-        else { App.$vodActionFollow.classList.remove('is-on'); }
+        App.$vodActionFollow.classList.toggle('is-on', on);
+        App.$vodActionFollow.setAttribute('aria-pressed', String(!!on));
     };
 
     /* Vertical only: timeline (seek) ↔ bottom row (aspect default). */
@@ -12939,13 +12980,6 @@ var App = App || {};
         App.vodFocus = actions[next];
         App.updateVodFocusUi();
         return true;
-    }
-
-    App.updateVodPlayStatusUi = function () {
-        if (!App.$vodPlayStatus) { return; }
-        var paused = Player.isPaused();
-        if (paused) { App.$vodPlayStatus.classList.add('is-paused'); }
-        else { App.$vodPlayStatus.classList.remove('is-paused'); }
     }
 
     App.clearVodScrub = function () {
@@ -12980,31 +13014,14 @@ var App = App || {};
     }
 
     App.showVodPauseIndicator = function (paused) {
-        if (!App.$vodPause) { return; }
-        clearTimeout(App.playFlashTimer);
-        App.updateVodPlayStatusUi();
-        if (paused) {
-            App.$vodPause.classList.remove('is-play');
-            App.$vodPause.classList.remove('hidden');
-        } else {
-            App.$vodPause.classList.add('is-play');
-            App.$vodPause.classList.remove('hidden');
-            App.playFlashTimer = setTimeout(function () {
-                if (!App.$vodPause) { return; }
-                App.$vodPause.classList.add('hidden');
-                App.$vodPause.classList.remove('is-play');
-            }, 700);
-        }
-    }
+        if (App.$vodPause) { App.$vodPause.classList.toggle('hidden', !paused); }
+    };
 
     App.hideVodPauseIndicator = function () {
-        clearTimeout(App.playFlashTimer);
-        if (!App.$vodPause) { return; }
-        App.$vodPause.classList.add('hidden');
-        App.$vodPause.classList.remove('is-play');
-    }
+        if (App.$vodPause) { App.$vodPause.classList.add('hidden'); }
+    };
 
-    App.showVodControls = function (keepOpen) {
+    App.showVodControls = function (keepOpen, initialFocus) {
         if (!App.$vodControls) { return; }
         if (!App.isSeekablePlaying()) { return; }
         if (App.uiState !== 'watch') { return; }
@@ -13020,14 +13037,14 @@ var App = App || {};
             App.fillStreamQualityEl(App.$vodQuality, ch ? ch.name : '');
         }
         if (!App.vodBarVisible) {
-            App.vodFocus = 'seek';
+            App.vodFocus = initialFocus || 'seek';
             App.clearVodScrub();
         }
         App.updateVodFollowUi();
         App.updateVodProgressUi(Player.getPosition(), Player.getDuration());
-        App.updateVodFocusUi();
         App.$vodControls.classList.remove('hidden');
         App.vodBarVisible = true;
+        App.updateVodFocusUi();
         clearTimeout(App.vodBarTimer);
         if (!keepOpen && !Player.isPaused() && App.scrubTargetSec == null) {
             App.vodBarTimer = setTimeout(App.hideVodControls, App.VOD_BAR_HIDE_MS);
@@ -13603,126 +13620,119 @@ var App = App || {};
 
     /* ---------- audio / subtitle tracks (watch mode) ---------- */
 
-    App.isTracksRowFocusable = function (row) {
-        return row && (row.kind === 'audio' || row.kind === 'text');
-    }
-
-    App.buildTracksRows = function () {
-        App.tracksRows = [];
+    function buildTracksRows() {
         var info = Player.getTracks();
-        var i;
+        var rows = [];
 
-        App.tracksRows.push({ kind: 'section', label: I18n.t('Audio') });
-        if (!info.audio.length) {
-            App.tracksRows.push({ kind: 'empty', label: I18n.t('Aucune piste audio') });
-        } else {
-            for (i = 0; i < info.audio.length; i++) {
-                var a = info.audio[i];
-                App.tracksRows.push({
-                    kind: 'audio',
-                    index: a.index,
-                    lang: a.lang || '',
-                    label: a.label,
-                    selected: a.index === info.selectedAudio
+        function addTracks(kind, tracks, active, emptyLabel) {
+            tracks.forEach(function (track) {
+                rows.push({
+                    kind: kind,
+                    index: track.index,
+                    lang: track.lang || '',
+                    label: track.label,
+                    selected: track.index === active
                 });
-            }
+            });
+            if (!tracks.length) { rows.push({ kind: kind, label: emptyLabel, empty: true }); }
         }
 
-        App.tracksRows.push({ kind: 'section', label: I18n.t('Sous-titres') });
-        App.tracksRows.push({
-            kind: 'text',
-            index: -1,
-            lang: 'off',
-            label: I18n.t('Désactivé'),
-            selected: info.selectedText < 0
-        });
-        if (!info.text.length) {
-            App.tracksRows.push({ kind: 'empty', label: I18n.t('Aucune piste de sous-titres') });
-        } else {
-            for (i = 0; i < info.text.length; i++) {
-                var t = info.text[i];
-                App.tracksRows.push({
-                    kind: 'text',
-                    index: t.index,
-                    lang: t.lang || '',
-                    label: t.label,
-                    selected: t.index === info.selectedText
-                });
-            }
-        }
+        addTracks('audio', info.audio, info.selectedAudio, I18n.t('Aucune piste audio'));
+        rows.push({ kind: 'text', index: -1, lang: 'off', label: I18n.t('Désactivé'), selected: info.selectedText < 0 });
+        addTracks('text', info.text, info.selectedText, I18n.t('Aucune piste de sous-titres'));
+        return rows;
     }
 
-    App.renderTracksPanel = function () {
-        App.buildTracksRows();
-        if (!App.isTracksRowFocusable(App.tracksRows[App.tracksFocus])) {
-            App.tracksFocus = 0;
-            while (App.tracksFocus < App.tracksRows.length && !App.isTracksRowFocusable(App.tracksRows[App.tracksFocus])) {
-                App.tracksFocus++;
-            }
-            if (App.tracksFocus >= App.tracksRows.length) { App.tracksFocus = 0; }
+    function preferredTrackIndex(kind) {
+        var rows = App.tracksRows;
+        var first = -1;
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            if (row.empty || (kind && row.kind !== kind)) { continue; }
+            if (row.selected) { return i; }
+            if (first < 0) { first = i; }
         }
-        App.$tracksItems.innerHTML = '';
-        for (var i = 0; i < App.tracksRows.length; i++) {
-            var row = App.tracksRows[i];
+        return first;
+    }
+
+    App.renderTracksPanel = function (initial) {
+        App.tracksRows = buildTracksRows();
+        var rows = App.tracksRows;
+        var current = rows[App.tracksFocus];
+        if (initial || !current || current.empty) {
+            App.tracksFocus = preferredTrackIndex();
+        }
+        App.$tracksAudio.textContent = '';
+        App.$tracksText.textContent = '';
+        rows.forEach(function (row, index) {
+            var list = row.kind === 'audio' ? App.$tracksAudio : App.$tracksText;
             var li = document.createElement('li');
-            if (row.kind === 'section') {
-                li.className = 'is-section';
-            } else if (row.kind === 'empty') {
-                li.className = 'is-empty';
+            if (row.empty) {
+                li.className = 'tracks-empty';
+                li.textContent = row.label;
             } else {
-                li.className = '';
-                if (row.selected) { li.className += ' selected'; }
-                if (i === App.tracksFocus) { li.className += ' focused'; }
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'watch-action';
+                button.tabIndex = -1;
+                button.textContent = row.label;
+                button.setAttribute('aria-pressed', String(row.selected));
+                if (row.selected) { button.setAttribute('data-ui-icon', 'check'); }
+                button.addEventListener('click', function () {
+                    App.tracksFocus = index;
+                    App.updateTracksFocusUi();
+                    App.applyTracksSelection();
+                });
+                row.button = button;
+                li.appendChild(button);
             }
-            li.appendChild(document.createTextNode(row.label));
-            App.$tracksItems.appendChild(li);
-        }
-        var focused = App.$tracksItems.children[App.tracksFocus];
-        if (focused && focused.scrollIntoView) {
-            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) {
-                focused.scrollIntoView(false);
-            }
-        }
-    }
+            list.appendChild(li);
+        });
+        App.updateTracksFocusUi();
+    };
 
     App.updateTracksFocusUi = function () {
-        var lis = App.$tracksItems.children;
-        for (var i = 0; i < lis.length; i++) {
-            var row = App.tracksRows[i];
-            var cls = '';
-            if (!row) { continue; }
-            if (row.kind === 'section') { cls = 'is-section'; }
-            else if (row.kind === 'empty') { cls = 'is-empty'; }
-            else {
-                if (row.selected) { cls += ' selected'; }
-                if (i === App.tracksFocus) { cls += ' focused'; }
-            }
-            lis[i].className = cls.trim();
+        var focused;
+        App.tracksRows.forEach(function (row, index) {
+            if (!row.button) { return; }
+            var active = App.tracksFocus === index;
+            row.button.classList.toggle('focused', active);
+            if (active) { focused = row.button; }
+        });
+        if (focused && App.uiState === 'tracks') {
+            focused.focus();
+            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) { focused.scrollIntoView(false); }
         }
-        var focused = lis[App.tracksFocus];
-        if (focused && focused.scrollIntoView) {
-            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e2) {
-                focused.scrollIntoView(false);
-            }
-        }
-    }
+    };
 
-    App.moveTracksFocus = function (dir) {
-        if (!App.tracksRows.length) { return; }
-        var i = App.tracksFocus;
-        for (var n = 0; n < App.tracksRows.length; n++) {
-            i = (i + dir + App.tracksRows.length) % App.tracksRows.length;
-            if (App.isTracksRowFocusable(App.tracksRows[i])) {
-                App.tracksFocus = i;
+    function moveTracksFocus(delta, kind) {
+        var rows = App.tracksRows;
+        var current = rows[App.tracksFocus];
+        if (!current) { return; }
+        var index = App.tracksFocus;
+        for (var n = 0; n < rows.length; n++) {
+            index = (index + delta + rows.length) % rows.length;
+            if (!rows[index].empty && (!kind || rows[index].kind === kind)) {
+                App.tracksFocus = index;
                 App.updateTracksFocusUi();
                 return;
             }
         }
     }
 
+    function focusTracksGroup(kind) {
+        var current = App.tracksRows[App.tracksFocus];
+        if (!current || current.kind === kind) { return; }
+        var index = preferredTrackIndex(kind);
+        if (index >= 0) {
+            App.tracksFocus = index;
+            App.updateTracksFocusUi();
+        }
+    }
+
     App.applyTracksSelection = function () {
         var row = App.tracksRows[App.tracksFocus];
-        if (!App.isTracksRowFocusable(row)) { return; }
+        if (!row || row.empty) { return; }
         if (row.kind === 'audio') {
             if (Player.selectAudioTrack(row.index)) {
                 if (row.lang) { App.updateViewer({ audio: row.lang }); }
@@ -13767,19 +13777,9 @@ var App = App || {};
             App.toast(I18n.t('Aucune piste audio ou de sous-titres'));
             return;
         }
-        App.tracksPrevState = 'watch';
         App.uiState = 'tracks';
-        App.tracksFocus = 0;
         App.setExclusiveOverlays({ tracks: true });
-        App.renderTracksPanel();
-        /* Focus first selected row if any */
-        for (var i = 0; i < App.tracksRows.length; i++) {
-            if (App.isTracksRowFocusable(App.tracksRows[i]) && App.tracksRows[i].selected) {
-                App.tracksFocus = i;
-                App.updateTracksFocusUi();
-                break;
-            }
-        }
+        App.renderTracksPanel(true);
     }
 
     App.hideTracksPanel = function (silent) {
@@ -13788,22 +13788,31 @@ var App = App || {};
         App.uiState = 'watch';
         if (!silent) {
             App.setExclusiveOverlays({});
-            if (App.isSeekablePlaying()) { App.showVodControls(Player.isPaused()); }
-            else if (App.playingItem()) { App.showInfo(); }
+            if (App.isSeekablePlaying()) {
+                var paused = Player.isPaused();
+                App.showVodPauseIndicator(paused);
+                App.showVodControls(paused, 'subs');
+            } else if (App.playingItem()) { App.showInfo('subs'); }
         }
     }
 
     App.onTracksKeys = function (e) {
+        var current = App.tracksRows[App.tracksFocus];
         switch (e.keyCode) {
             case App.KEY.UP:
-                App.moveTracksFocus(-1);
-                break;
             case App.KEY.DOWN:
-                App.moveTracksFocus(1);
+                if (current) { moveTracksFocus(e.keyCode === App.KEY.UP ? -1 : 1, current.kind); }
+                break;
+            case App.KEY.LEFT:
+                focusTracksGroup('audio');
+                break;
+            case App.KEY.RIGHT:
+                focusTracksGroup('text');
+                break;
+            case 9:
+                moveTracksFocus(e.shiftKey ? -1 : 1);
                 break;
             case App.KEY.ENTER:
-            case App.KEY.LEFT:
-            case App.KEY.RIGHT:
                 App.applyTracksSelection();
                 break;
             case App.KEY.RETURN:
@@ -13864,6 +13873,7 @@ var App = App || {};
     
 
     App.rebuildZapList = function (preferredKind) {
+        App.liveZapScope = null;
         preferredKind = preferredKind || 'live';
         var liveItems = App.catalogItems('live');
         var vodItems = App.catalogItems('vod');
@@ -13893,6 +13903,16 @@ var App = App || {};
             App.zapList = out;
         }
     }
+
+    App.setLiveZapList = function (item, favorites) {
+        var channels = favorites ? App.listFavoriteChannels() : App.catalogItems('live');
+        var category = item.categoryId || '';
+        App.liveZapScope = { favorites: !!favorites };
+        App.zapList = channels.filter(function (channel) {
+            return channel && channel.url && !App.isGroupHeader(channel) &&
+                (favorites || (channel.categoryId || '') === category);
+        });
+    };
 
     App.findZapIndexByUrl = function (url) {
         if (!url) { return -1; }
@@ -13938,7 +13958,12 @@ var App = App || {};
             App.persistResumePosition(true);
         }
 
-        App.rebuildZapList(preferredKind || item.kind || 'live');
+        var kind = preferredKind || item.kind || 'live';
+        if (kind === 'live' && !opts.preview && !opts.keepBrowse) {
+            if (!opts.keepZapList) { App.setLiveZapList(item, opts.liveFavorites); }
+        } else {
+            App.rebuildZapList(kind);
+        }
         var idx = App.findZapIndexByUrl(item.url);
         if (idx < 0) {
             App.zapList = [item];
@@ -14026,7 +14051,7 @@ var App = App || {};
     }
 
     App.zap = function (delta) {
-        if (!App.zapList.length) { return; }
+        if (App.zapList.length < 2) { return; }
         /* No zap while browsing catalogue — stream is stopped. */
         if (App.uiState === 'browse' || App.uiState === 'search') { return; }
         /* playingIndex -1 at boot/browse: start from first/last without auto-play side effects. */
@@ -14036,7 +14061,7 @@ var App = App || {};
         }
         if (App.isSeekablePlaying()) { App.persistResumePosition(true); }
         var next = (base + delta + App.zapList.length) % App.zapList.length;
-        App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true });
+        App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true, keepZapList: true });
     }
 
     App.enterBrowseFromCatalog = function () {
@@ -14182,12 +14207,9 @@ var App = App || {};
             if (App.isSeekablePlaying()) {
                 App.startResumeSaveLoop();
                 if (App.uiState === 'watch') {
-                    if (Player.isPaused()) {
-                        App.showVodPauseIndicator(true);
-                        App.showVodControls(true);
-                    } else if (App.vodBarVisible) {
-                        App.showVodControls(false);
-                    }
+                    var paused = Player.isPaused();
+                    App.showVodPauseIndicator(paused);
+                    if (paused || App.vodBarVisible) { App.showVodControls(paused); }
                 }
             }
         } else if (state === 'buffering') {
@@ -14342,6 +14364,9 @@ var App = App || {};
                 App.updateRailFocusUi();
             }
             focus = index;
+            if (guide && index < guide.toolbarSize) {
+                guide.toolbarFocus = el.getAttribute('data-guide-control');
+            }
             controls.forEach(function (c, i) { c.classList.toggle('focused', i === index); });
         });
         if (action) { el.addEventListener('click', action); }
@@ -14434,10 +14459,6 @@ var App = App || {};
         } else if (current && current.tagName === 'INPUT' &&
             key !== App.KEY.UP && key !== App.KEY.DOWN && key !== App.KEY.ENTER && key !== 9) {
             return; /* Native text entry and caret movement. */
-        } else if (guide && current && current.getAttribute('data-guide-channel') &&
-            (key === App.KEY.LEFT || key === App.KEY.RIGHT)) {
-            guide.offset = Math.max(0, Math.min(12, guide.offset + (key === App.KEY.RIGHT ? 2 : -2)));
-            App.showLiveGuide(guide);
         } else if (key === 9 && e.shiftKey) {
             if (focus === 0 && App.isShellGuide()) { App.focusShellRail(); }
             else { focusAt(focus - 1); }
@@ -14445,9 +14466,8 @@ var App = App || {};
             focusAt(focus + 1);
         } else if (key === App.KEY.UP || key === App.KEY.LEFT ||
             key === App.KEY.DOWN || key === App.KEY.RIGHT) {
-            if (key === App.KEY.DOWN && guide && focus === controls.length - 1 && guide.start + guide.pageSize < guide.count) {
-                guide.start += guide.pageSize; App.showLiveGuide(guide);
-            } else { moveFocusSpatial(key); }
+            if (guide) { moveGuideFocus(key, current); }
+            else { moveFocusSpatial(key); }
         } else if (key === App.KEY.ENTER && current) {
             if (current.tagName === 'INPUT') { focusAt(focus + 1); }
             else { current.click(); }
@@ -14619,18 +14639,18 @@ var App = App || {};
         }
         if (!isSeries) {
             var entry = App.getResumeEntry(item);
-            button(App.shouldOfferResume(entry) ? I18n.t('Reprendre') : I18n.t('Lire'), function () { start(item, null, entry); }, actions);
+            button(App.shouldOfferResume(entry) ? I18n.t('Reprendre') : I18n.t('Lire'), function () { start(item, null, entry); }, actions, 'play');
         } else {
             var primaryEpisode = null, primarySeason = null, primaryEntry = null;
             var primaryButton = button(I18n.t('Chargement des épisodes…'), function () {
                 if (primaryEpisode) { start(primaryEpisode, primarySeason, primaryEntry); }
-            }, actions);
+            }, actions, 'play');
             primaryButton.disabled = true;
             var seriesFavorite = App.isFavoriteSeries && App.isFavoriteSeries(item);
             var favoriteButton = button(seriesFavorite ? I18n.t('Retirer des favoris') : I18n.t('Ajouter aux favoris'), function () {
                 App.toggleFavoriteSeries(item);
                 App.showDetails(item);
-            }, actions);
+            }, actions, 'favorite');
             if (seriesFavorite) { favoriteButton.classList.add('is-destructive'); }
             var followed = App.isFollowedSeries(item);
             button(followed ? I18n.t('Série suivie — retirer') : I18n.t('Suivre cette série'), function () {
@@ -14646,8 +14666,7 @@ var App = App || {};
             if (details.originalLanguage) { item.originalLanguage = details.originalLanguage; }
             var picture = details.poster || item.logo;
             if (/^https?:\/\//i.test(picture || '')) {
-                var imageClass = 'detail-image is-poster';
-                var img = node('img', null, imageClass, body);
+                var img = node('img', null, 'detail-image', body);
                 img.alt = ''; img.width = 300; img.height = 450;
                 img.onerror = function () { this.style.display = 'none'; };
                 if (App.loadHomeCardImage) {
@@ -14655,12 +14674,13 @@ var App = App || {};
                     App.loadHomeCardImage(body);
                 } else { img.src = picture; }
             }
-            node('p', [details.year, details.duration, details.genre, details.rating ? I18n.t('Note : {rating}', { rating: details.rating }) : ''].filter(Boolean).join(' · '), 'detail-meta', body);
-            node('p', details.plot || I18n.t('Synopsis non fourni par la source.'), 'detail-plot', body);
-            if (details.cast) { node('p', I18n.t('Avec : {cast}', { cast: details.cast }), '', body); }
-            if (details.director) { node('p', I18n.t('Réalisation : {director}', { director: details.director }), '', body); }
-            if (details.originalLanguage) { node('p', I18n.t('Langue originale : {language}', { language: details.originalLanguage }), '', body); }
-            node('p', I18n.t('{viewer} · {preset} · selon les pistes disponibles', { viewer: App.currentViewer().name, preset: App.viewerPresetLabel() }), 'feature-muted', body);
+            var summary = node('div', null, 'detail-summary', body);
+            node('p', [details.year, details.duration, details.genre, details.rating ? I18n.t('Note : {rating}', { rating: details.rating }) : ''].filter(Boolean).join(' · '), 'detail-meta', summary);
+            node('p', details.plot || I18n.t('Synopsis non fourni par la source.'), 'detail-plot', summary);
+            if (details.cast) { node('p', I18n.t('Avec : {cast}', { cast: details.cast }), '', summary); }
+            if (details.director) { node('p', I18n.t('Réalisation : {director}', { director: details.director }), '', summary); }
+            if (details.originalLanguage) { node('p', I18n.t('Langue originale : {language}', { language: details.originalLanguage }), '', summary); }
+            node('p', I18n.t('{viewer} · {preset} · selon les pistes disponibles', { viewer: App.currentViewer().name, preset: App.viewerPresetLabel() }), 'feature-muted', summary);
         }
         function renderSeasons(loaded) {
             if (!valid()) { return; }
@@ -14693,7 +14713,14 @@ var App = App || {};
             var episodeArea = node('div', null, 'detail-episodes', host);
             var actionControls = controls.slice();
             var seasonControlCount;
+            var seasonButtons = [];
             function chooseSeason(season, keepCurrentFocus, page) {
+                seasonButtons.forEach(function (choice) {
+                    var selected = choice.season === season;
+                    choice.button.setAttribute('aria-pressed', String(selected));
+                    if (selected) { choice.button.setAttribute('data-ui-icon', 'check'); }
+                    else { choice.button.removeAttribute('data-ui-icon'); }
+                });
                 controls = controls.slice(0, seasonControlCount);
                 episodeArea.textContent = '';
                 page = page || 0;
@@ -14718,10 +14745,13 @@ var App = App || {};
             }
             function seasonPage(from, keepFocus) {
                 area.textContent = '';
+                seasonButtons = [];
                 controls = actionControls.slice();
                 if (from > 0) { button(I18n.t('Saisons précédentes'), function () { seasonPage(Math.max(0, from - 12), false); }, area, 'previous'); }
                 loaded.slice(from, from + 12).forEach(function (season) {
-                    button(season.name.replace(/^Season\b/, I18n.t('Saison')), function () { chooseSeason(season, false); }, area);
+                    var choice = button(season.name.replace(/^Season\b/, I18n.t('Saison')),
+                        function () { chooseSeason(season, false); }, area);
+                    seasonButtons.push({ season: season, button: choice });
                 });
                 if (from + 12 < loaded.length) { button(I18n.t('Saisons suivantes'), function () { seasonPage(from + 12, false); }, area, 'next'); }
                 seasonControlCount = controls.length;
@@ -14743,15 +14773,57 @@ var App = App || {};
         focusAt(controls[0].disabled ? 1 : 0);
     };
 
-    App.guideChannels = function (favoritesOnly, nowOnly) {
-        var channels = favoritesOnly ? App.listFavoriteChannels() : App.catalogItems('live');
+    App.guideChannels = function (favoritesOnly, nowOnly, favorites) {
+        favorites = favorites || App.listFavoriteChannels();
+        var seen = Object.create(null);
+        var channels = favoritesOnly ? favorites : favorites.concat(App.catalogItems('live'));
         return channels.filter(function (ch) {
-            if (!ch || !ch.url || App.isGroupHeader(ch)) { return false; }
+            if (!ch || !ch.url || App.isGroupHeader(ch) || seen[ch.url]) { return false; }
+            seen[ch.url] = true;
             var nn = nowOnly ? EPG.nowNext(ch.id) : null;
             return !nowOnly || !!(nn && nn.now);
         });
     };
-    App.showLiveGuide = function (state) {
+
+    function focusGuideControl(key) {
+        for (var i = 0; i < controls.length; i++) {
+            if (controls[i].getAttribute('data-guide-control') === key) { focusAt(i); return true; }
+        }
+        return false;
+    }
+
+    function moveGuideFocus(key, current) {
+        if (!current) { return; }
+        var id = current.getAttribute('data-guide-control');
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
+        var back = key === App.KEY.LEFT || key === App.KEY.UP;
+        if (focus < guide.toolbarSize) {
+            guide.toolbarFocus = id;
+            if (horizontal) {
+                focusAt(Math.max(0, Math.min(guide.toolbarSize - 1, focus + (back ? -1 : 1))));
+            } else if (key === App.KEY.UP) {
+                if (App.isShellGuide()) { App.focusShellRail(); }
+            } else { focusGuideControl('channel-0'); }
+            return;
+        }
+        var row = focus - guide.toolbarSize;
+        if (row >= guide.visibleCount) {
+            if (horizontal) { focusGuideControl(back ? 'previous-page' : 'next-page'); }
+            else if (back) { focusGuideControl('channel-' + (guide.visibleCount - 1)); }
+            return;
+        }
+        if (horizontal) {
+            guide.offset = Math.max(0, Math.min(12, guide.offset + (back ? -2 : 2)));
+            App.showLiveGuide(guide, id);
+        } else if (row === 0 && back) {
+            focusGuideControl(guide.toolbarFocus || 'favorites');
+        } else if (row + 1 === guide.visibleCount && !back) {
+            if (!focusGuideControl('next-page')) { focusGuideControl('previous-page'); }
+        } else { focusAt(focus + (back ? -1 : 1)); }
+    }
+
+    App.showLiveGuide = function (state, focusKey) {
+        var playing = App.uiState === 'watch' ? App.playingItem() : null;
         state = state || { start: 0, offset: 0, favorites: false, now: false };
         var opening = !App.isShellGuide();
         var host = surface(I18n.t('Guide TV'), 'guide');
@@ -14761,37 +14833,77 @@ var App = App || {};
         }
         guide = state;
         var toolbar = node('div', null, 'feature-actions', host);
-        button(I18n.t('Favoris : {state}', { state: state.favorites ? I18n.t('oui') : I18n.t('non') }), function () {
-            state.favorites = !state.favorites; state.start = 0; App.showLiveGuide(state);
-        }, toolbar);
-        button(state.now ? I18n.t('Programmes en cours : oui') : I18n.t('Programmes en cours : tous'), function () {
-            state.now = !state.now; state.start = 0; state.offset = 0; App.showLiveGuide(state);
-        }, toolbar);
-        button(I18n.t('Chaîne précédente'), function () {
+        function guideButton(id, label, action, icon, parent) {
+            var el = button(label, action, parent || toolbar, icon);
+            el.setAttribute('data-guide-control', id);
+            return el;
+        }
+        guideButton('favorites', I18n.t('Favoris'), function () {
+            state.favorites = !state.favorites;
+            state.start = 0;
+            App.showLiveGuide(state, 'favorites');
+        }, 'favorite').setAttribute('aria-pressed', String(state.favorites));
+        guideButton('now-only', I18n.t('Programmes en cours'), function () {
+            state.now = !state.now;
+            state.start = 0;
+            state.offset = 0;
+            App.showLiveGuide(state, 'now-only');
+        }, 'live').setAttribute('aria-pressed', String(state.now));
+        guideButton('earlier', I18n.t('2 h'), function () {
+            state.offset = Math.max(0, state.offset - 2);
+            App.showLiveGuide(state, 'earlier');
+        }, 'previous');
+        guideButton('now', I18n.t('Maintenant'), function () {
+            state.offset = 0;
+            App.showLiveGuide(state, 'now');
+        }, 'guide');
+        guideButton('later', I18n.t('+ 2 h'), function () {
+            state.offset = Math.min(12, state.offset + 2);
+            App.showLiveGuide(state, 'later');
+        }, 'next');
+        guideButton('previous-live', I18n.t('Chaîne précédente'), function () {
             var previous = App.previousLive;
             if (!previous) { App.toast(I18n.t('Aucune chaîne précédente')); return; }
-            App.closeFeature(false); App.playItem(previous, 'live');
-        }, toolbar);
-        button(I18n.t('2 h'), function () { state.offset = Math.max(0, state.offset - 2); App.showLiveGuide(state); }, toolbar, 'previous');
-        button(I18n.t('Maintenant'), function () { state.offset = 0; App.showLiveGuide(state); }, toolbar);
-        button(I18n.t('+ 2 h'), function () { state.offset = Math.min(12, state.offset + 2); App.showLiveGuide(state); }, toolbar, 'next');
-        var channels = App.guideChannels(state.favorites, state.now);
-        state.count = channels.length;
+            App.closeFeature(false);
+            App.playItem(previous, 'live');
+        }, 'live');
+        state.toolbarSize = controls.length;
+
+        var favorites = App.listFavoriteChannels();
+        var channels = App.guideChannels(state.favorites, state.now, favorites);
         var viewportHeight = window.innerHeight || 1080;
         var pageSize = viewportHeight <= 580 ? 2 : (viewportHeight <= 800 ? 4 : 8);
-        state.pageSize = pageSize;
+        if (playing) {
+            for (var i = 0; i < channels.length; i++) {
+                if (channels[i].url !== playing.url) { continue; }
+                state.start = i;
+                focusKey = 'channel-' + (i % pageSize);
+                break;
+            }
+        }
         state.start = Math.floor(Math.min(state.start, Math.max(0, channels.length - 1)) / pageSize) * pageSize;
         var now = Date.now();
         var from = now + state.offset * 3600000;
         var until = from + 7200000;
-        node('p', I18n.t('{from} — {to}', { from: EPG.fmtTime(from), to: EPG.fmtTime(until) }), 'feature-muted', host);
-        if (!channels.length) { node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host); }
-        var firstChannelControl = controls.length;
-        channels.slice(state.start, state.start + pageSize).forEach(function (ch) {
-            var row = button('', function () { App.closeFeature(false); App.playItem(ch, 'live'); }, host);
+        var hours = node('div', null, 'guide-hours feature-muted', host);
+        node('span', EPG.fmtTime(from), '', hours);
+        node('span', EPG.fmtTime(from + 3600000), '', hours);
+        node('span', EPG.fmtTime(until), '', hours);
+        if (!channels.length) {
+            node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host);
+        }
+        var visible = channels.slice(state.start, state.start + pageSize);
+        state.visibleCount = visible.length;
+        var favoriteUrls = Object.create(null);
+        favorites.forEach(function (ch) { favoriteUrls[ch.url] = true; });
+        visible.forEach(function (ch, index) {
+            var row = guideButton('channel-' + index, '', function () {
+                App.closeFeature(false);
+                App.playItem(ch, 'live', { liveFavorites: state.favorites });
+            }, null, host);
             row.classList.add('guide-row');
-            row.setAttribute('data-guide-channel', '1');
-            node('span', App.displayCatalogTitle(ch.name), 'guide-channel', row);
+            var channel = node('span', App.displayCatalogTitle(ch.name), 'guide-channel', row);
+            if (favoriteUrls[ch.url]) { channel.setAttribute('data-ui-icon', 'favorite'); }
             var timeline = node('span', null, 'guide-timeline', row);
             var programs = EPG.schedule(ch.id).filter(function (p) { return p.stop > from && p.start < until; });
             if (!programs.length) { node('span', I18n.t('Programme non renseigné'), 'guide-empty', timeline); }
@@ -14803,18 +14915,30 @@ var App = App || {};
                 cell.title = p.title;
             });
         });
-        if (state.start > 0) { button(I18n.t('Chaînes précédentes'), function () { state.start = Math.max(0, state.start - pageSize); App.showLiveGuide(state); }, null, 'up'); }
-        if (state.start + pageSize < channels.length) { button(I18n.t('Chaînes suivantes'), function () { state.start += pageSize; App.showLiveGuide(state); }, null, 'down'); }
-        focus = channels.length ? firstChannelControl : 0;
-        if (!App.isShellGuide() || !App.isShellRailFocused()) { focusAt(focus); }
+        var pager = node('div', null, 'guide-pager', host);
+        if (state.start > 0) {
+            guideButton('previous-page', I18n.t('Chaînes précédentes'), function () {
+                state.start -= pageSize;
+                App.showLiveGuide(state, 'channel-' + (pageSize - 1));
+            }, 'up', pager);
+        }
+        if (state.start + pageSize < channels.length) {
+            guideButton('next-page', I18n.t('Chaînes suivantes'), function () {
+                state.start += pageSize;
+                App.showLiveGuide(state, 'channel-0');
+            }, 'down', pager);
+        }
+        if (App.isShellGuide() && App.isShellRailFocused()) { return; }
+        if (!focusGuideControl(focusKey || 'channel-0') && !focusGuideControl('channel-0')) { focusAt(0); }
     };
+
     App.refreshVisibleGuide = function () {
         if (App.uiState !== 'feature' || surfaceType !== 'guide' || !guide) { return; }
+        var current = controls[focus];
+        var railFocused = App.isShellGuide() && App.isShellRailFocused();
         var previousFocus = focus;
-        App.showLiveGuide(guide);
-        if (App.isShellGuide() && App.isShellRailFocused()) {
-            focus = Math.min(previousFocus, controls.length - 1);
-        } else { focusAt(previousFocus); }
+        App.showLiveGuide(guide, current && current.getAttribute('data-guide-control'));
+        if (railFocused) { focus = Math.min(previousFocus, controls.length - 1); }
     };
 })(App);
 
@@ -14827,16 +14951,22 @@ var App = App || {};
 
     
 
+    var guideKeyCode;
+
     App.registerTvKeys = function () {
         if (typeof tizen === 'undefined' || !tizen.tvinputdevice) { return; }
         var names = [
             'ChannelUp', 'ChannelDown',
             'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop',
-            'MediaRewind', 'MediaFastForward', 'Info'
+            'MediaRewind', 'MediaFastForward', 'Info', 'Guide'
         ];
         for (var i = 0; i < names.length; i++) {
             try { tizen.tvinputdevice.registerKey(names[i]); } catch (e) {}
         }
+        try {
+            var guideKey = tizen.tvinputdevice.getKey('Guide');
+            if (guideKey) { guideKeyCode = guideKey.code; }
+        } catch (e) {}
     }
 
     var browseHold = null;
@@ -14987,6 +15117,13 @@ var App = App || {};
     }
 
     App.onKeyDown = function (e) {
+        if ((e.key === 'Guide' || (guideKeyCode && e.keyCode === guideKeyCode)) &&
+            (App.uiState === 'watch' || (App.uiState === 'browse' && App.contentType === 'live')) &&
+            !App.isSeekablePlaying() && App.showLiveGuide) {
+            App.showLiveGuide();
+            e.preventDefault();
+            return;
+        }
         if (handleCategoryHold(e) || handleBrowseHold(e)) { return; }
         if (App.uiState === 'feature') {
             if (App.isShellGuide && App.isShellGuide() && App.isShellRailFocused()) {
@@ -15205,7 +15342,7 @@ var App = App || {};
          *   Play/Pause→ pause/play only (media keys + Space)
          *   VOD overlay (2 rows): timeline scrub (default) · Aspect | Audio & ST
          *     ▲▼      → timeline ↔ bottom row · ◀▶ scrub on timeline / toggle bottom
-         *   Live overlay: ◀▶ Aspect ↔ Audio ↔ Favori · ▼ guide
+         *   Live overlay: ◀▶ Guide ↔ Aspect ↔ Audio ↔ Favori · ▼ guide
          *   Arrows    → if overlay closed, open it (no blind seek)
          *   BACK      → 1) close overlay/info if open · 2) stop + catalogue
          *               (safer two-step; not single-shot quit)
@@ -15215,9 +15352,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
-                    } else if (App.moveVodFocus(-1)) {
-                        App.bumpVodControls();
                     } else {
+                        App.moveVodFocus(-1);
                         App.bumpVodControls();
                     }
                 } else {
@@ -15294,20 +15430,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
-                    } else if (App.vodFocus === 'subs') {
-                        App.showTracksPanel();
-                    } else if (App.vodFocus === 'follow') {
-                        if (typeof App.toggleFollowPlayingSeries === 'function') {
-                            App.toggleFollowPlayingSeries();
-                        }
-                        App.bumpVodControls();
-                    } else if (App.vodFocus === 'aspect') {
-                        App.cycleAspectFromOverlay();
-                        App.bumpVodControls();
-                    } else if (App.scrubTargetSec != null) {
-                        App.confirmVodScrub();
                     } else {
-                        App.bumpVodControls();
+                        App.activateVodAction();
                     }
                 } else if (App.isWatchOverlayOpen()) {
                     App.activateInfoAction();
@@ -15347,12 +15471,12 @@ var App = App || {};
                 break;
             case App.KEY.CH_UP:
             case App.KEY.PAGE_UP:
-                App.zap(1);
+                if (!App.isSeekablePlaying()) { App.zap(1); }
                 e.preventDefault();
                 break;
             case App.KEY.CH_DOWN:
             case App.KEY.PAGE_DOWN:
-                App.zap(-1);
+                if (!App.isSeekablePlaying()) { App.zap(-1); }
                 e.preventDefault();
                 break;
         }

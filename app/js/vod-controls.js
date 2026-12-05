@@ -46,7 +46,6 @@ var App = App || {};
         var label = I18n.t('Aspect · {mode}', { mode: mode });
         if (App.$vodActionAspect) { App.$vodActionAspect.textContent = label; }
         if (App.$infoActionAspect) { App.$infoActionAspect.textContent = label; }
-        if (App.$infoMode) { App.$infoMode.textContent = mode; }
     }
 
     App.cycleAspectFromOverlay = function () {
@@ -56,27 +55,51 @@ var App = App || {};
         return mode;
     }
 
+    var vodActions = {
+        aspect: App.$vodActionAspect,
+        subs: App.$vodActionSubs,
+        follow: App.$vodActionFollow
+    };
+    Object.keys(vodActions).forEach(function (action) {
+        if (!vodActions[action]) { return; }
+        vodActions[action].addEventListener('click', function () {
+            App.vodFocus = action;
+            App.activateVodAction();
+        });
+    });
+
+    App.activateVodAction = function () {
+        if (App.vodFocus === 'subs') {
+            App.showTracksPanel();
+            return;
+        }
+        if (App.vodFocus === 'follow' && typeof App.toggleFollowPlayingSeries === 'function') {
+            App.toggleFollowPlayingSeries();
+        } else if (App.vodFocus === 'aspect') {
+            App.cycleAspectFromOverlay();
+        } else if (App.vodFocus === 'seek' && App.scrubTargetSec != null) {
+            App.confirmVodScrub();
+            return;
+        }
+        App.bumpVodControls();
+    };
+
     App.updateVodFocusUi = function () {
         if (typeof App.updateVodFollowUi === 'function') { App.updateVodFollowUi(); }
-        if (App.$vodActionAspect) {
-            App.$vodActionAspect.className = 'watch-action' + (App.vodFocus === 'aspect' ? ' focused' : '');
-        }
-        if (App.$vodActionSubs) {
-            App.$vodActionSubs.className = 'watch-action' + (App.vodFocus === 'subs' ? ' focused' : '');
-        }
-        if (App.$vodActionFollow) {
-            var followOn = App.$vodActionFollow.classList.contains('is-on');
-            App.$vodActionFollow.className = 'watch-action' +
-                (App.vodFocus === 'follow' ? ' focused' : '') +
-                (followOn ? ' is-on' : '') +
-                (App.$vodActionFollow.classList.contains('hidden') ? ' hidden' : '');
+        Object.keys(vodActions).forEach(function (action) {
+            var button = vodActions[action];
+            if (button) { button.classList.toggle('focused', App.vodFocus === action); }
+        });
+        var focusedAction = vodActions[App.vodFocus];
+        if (focusedAction && App.vodBarVisible && typeof focusedAction.focus === 'function') {
+            focusedAction.focus();
         }
         if (App.$vodBar) {
-            if (App.vodFocus === 'seek') { App.$vodBar.classList.add('is-focused'); }
-            else { App.$vodBar.classList.remove('is-focused'); }
+            var seek = App.vodFocus === 'seek';
+            App.$vodBar.classList.toggle('is-focused', seek);
+            if (seek && App.vodBarVisible && typeof App.$vodBar.focus === 'function') { App.$vodBar.focus(); }
         }
         App.updateAspectActionLabels();
-        App.updateVodPlayStatusUi();
     }
 
     App.vodBottomFocusables = function () {
@@ -103,8 +126,8 @@ var App = App || {};
         App.$vodActionFollow.classList.remove('hidden');
         var on = typeof App.isFollowedSeries === 'function' && App.isFollowedSeries(ch);
         App.$vodActionFollow.textContent = on ? I18n.t('Suivie') : I18n.t('Suivre');
-        if (on) { App.$vodActionFollow.classList.add('is-on'); }
-        else { App.$vodActionFollow.classList.remove('is-on'); }
+        App.$vodActionFollow.classList.toggle('is-on', on);
+        App.$vodActionFollow.setAttribute('aria-pressed', String(!!on));
     };
 
     /* Vertical only: timeline (seek) ↔ bottom row (aspect default). */
@@ -135,13 +158,6 @@ var App = App || {};
         App.vodFocus = actions[next];
         App.updateVodFocusUi();
         return true;
-    }
-
-    App.updateVodPlayStatusUi = function () {
-        if (!App.$vodPlayStatus) { return; }
-        var paused = Player.isPaused();
-        if (paused) { App.$vodPlayStatus.classList.add('is-paused'); }
-        else { App.$vodPlayStatus.classList.remove('is-paused'); }
     }
 
     App.clearVodScrub = function () {
@@ -176,31 +192,14 @@ var App = App || {};
     }
 
     App.showVodPauseIndicator = function (paused) {
-        if (!App.$vodPause) { return; }
-        clearTimeout(App.playFlashTimer);
-        App.updateVodPlayStatusUi();
-        if (paused) {
-            App.$vodPause.classList.remove('is-play');
-            App.$vodPause.classList.remove('hidden');
-        } else {
-            App.$vodPause.classList.add('is-play');
-            App.$vodPause.classList.remove('hidden');
-            App.playFlashTimer = setTimeout(function () {
-                if (!App.$vodPause) { return; }
-                App.$vodPause.classList.add('hidden');
-                App.$vodPause.classList.remove('is-play');
-            }, 700);
-        }
-    }
+        if (App.$vodPause) { App.$vodPause.classList.toggle('hidden', !paused); }
+    };
 
     App.hideVodPauseIndicator = function () {
-        clearTimeout(App.playFlashTimer);
-        if (!App.$vodPause) { return; }
-        App.$vodPause.classList.add('hidden');
-        App.$vodPause.classList.remove('is-play');
-    }
+        if (App.$vodPause) { App.$vodPause.classList.add('hidden'); }
+    };
 
-    App.showVodControls = function (keepOpen) {
+    App.showVodControls = function (keepOpen, initialFocus) {
         if (!App.$vodControls) { return; }
         if (!App.isSeekablePlaying()) { return; }
         if (App.uiState !== 'watch') { return; }
@@ -216,14 +215,14 @@ var App = App || {};
             App.fillStreamQualityEl(App.$vodQuality, ch ? ch.name : '');
         }
         if (!App.vodBarVisible) {
-            App.vodFocus = 'seek';
+            App.vodFocus = initialFocus || 'seek';
             App.clearVodScrub();
         }
         App.updateVodFollowUi();
         App.updateVodProgressUi(Player.getPosition(), Player.getDuration());
-        App.updateVodFocusUi();
         App.$vodControls.classList.remove('hidden');
         App.vodBarVisible = true;
+        App.updateVodFocusUi();
         clearTimeout(App.vodBarTimer);
         if (!keepOpen && !Player.isPaused() && App.scrubTargetSec == null) {
             App.vodBarTimer = setTimeout(App.hideVodControls, App.VOD_BAR_HIDE_MS);

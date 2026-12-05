@@ -5,126 +5,119 @@ var App = App || {};
 
     /* ---------- audio / subtitle tracks (watch mode) ---------- */
 
-    App.isTracksRowFocusable = function (row) {
-        return row && (row.kind === 'audio' || row.kind === 'text');
-    }
-
-    App.buildTracksRows = function () {
-        App.tracksRows = [];
+    function buildTracksRows() {
         var info = Player.getTracks();
-        var i;
+        var rows = [];
 
-        App.tracksRows.push({ kind: 'section', label: I18n.t('Audio') });
-        if (!info.audio.length) {
-            App.tracksRows.push({ kind: 'empty', label: I18n.t('Aucune piste audio') });
-        } else {
-            for (i = 0; i < info.audio.length; i++) {
-                var a = info.audio[i];
-                App.tracksRows.push({
-                    kind: 'audio',
-                    index: a.index,
-                    lang: a.lang || '',
-                    label: a.label,
-                    selected: a.index === info.selectedAudio
+        function addTracks(kind, tracks, active, emptyLabel) {
+            tracks.forEach(function (track) {
+                rows.push({
+                    kind: kind,
+                    index: track.index,
+                    lang: track.lang || '',
+                    label: track.label,
+                    selected: track.index === active
                 });
-            }
+            });
+            if (!tracks.length) { rows.push({ kind: kind, label: emptyLabel, empty: true }); }
         }
 
-        App.tracksRows.push({ kind: 'section', label: I18n.t('Sous-titres') });
-        App.tracksRows.push({
-            kind: 'text',
-            index: -1,
-            lang: 'off',
-            label: I18n.t('Désactivé'),
-            selected: info.selectedText < 0
-        });
-        if (!info.text.length) {
-            App.tracksRows.push({ kind: 'empty', label: I18n.t('Aucune piste de sous-titres') });
-        } else {
-            for (i = 0; i < info.text.length; i++) {
-                var t = info.text[i];
-                App.tracksRows.push({
-                    kind: 'text',
-                    index: t.index,
-                    lang: t.lang || '',
-                    label: t.label,
-                    selected: t.index === info.selectedText
-                });
-            }
-        }
+        addTracks('audio', info.audio, info.selectedAudio, I18n.t('Aucune piste audio'));
+        rows.push({ kind: 'text', index: -1, lang: 'off', label: I18n.t('Désactivé'), selected: info.selectedText < 0 });
+        addTracks('text', info.text, info.selectedText, I18n.t('Aucune piste de sous-titres'));
+        return rows;
     }
 
-    App.renderTracksPanel = function () {
-        App.buildTracksRows();
-        if (!App.isTracksRowFocusable(App.tracksRows[App.tracksFocus])) {
-            App.tracksFocus = 0;
-            while (App.tracksFocus < App.tracksRows.length && !App.isTracksRowFocusable(App.tracksRows[App.tracksFocus])) {
-                App.tracksFocus++;
-            }
-            if (App.tracksFocus >= App.tracksRows.length) { App.tracksFocus = 0; }
+    function preferredTrackIndex(kind) {
+        var rows = App.tracksRows;
+        var first = -1;
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            if (row.empty || (kind && row.kind !== kind)) { continue; }
+            if (row.selected) { return i; }
+            if (first < 0) { first = i; }
         }
-        App.$tracksItems.innerHTML = '';
-        for (var i = 0; i < App.tracksRows.length; i++) {
-            var row = App.tracksRows[i];
+        return first;
+    }
+
+    App.renderTracksPanel = function (initial) {
+        App.tracksRows = buildTracksRows();
+        var rows = App.tracksRows;
+        var current = rows[App.tracksFocus];
+        if (initial || !current || current.empty) {
+            App.tracksFocus = preferredTrackIndex();
+        }
+        App.$tracksAudio.textContent = '';
+        App.$tracksText.textContent = '';
+        rows.forEach(function (row, index) {
+            var list = row.kind === 'audio' ? App.$tracksAudio : App.$tracksText;
             var li = document.createElement('li');
-            if (row.kind === 'section') {
-                li.className = 'is-section';
-            } else if (row.kind === 'empty') {
-                li.className = 'is-empty';
+            if (row.empty) {
+                li.className = 'tracks-empty';
+                li.textContent = row.label;
             } else {
-                li.className = '';
-                if (row.selected) { li.className += ' selected'; }
-                if (i === App.tracksFocus) { li.className += ' focused'; }
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'watch-action';
+                button.tabIndex = -1;
+                button.textContent = row.label;
+                button.setAttribute('aria-pressed', String(row.selected));
+                if (row.selected) { button.setAttribute('data-ui-icon', 'check'); }
+                button.addEventListener('click', function () {
+                    App.tracksFocus = index;
+                    App.updateTracksFocusUi();
+                    App.applyTracksSelection();
+                });
+                row.button = button;
+                li.appendChild(button);
             }
-            li.appendChild(document.createTextNode(row.label));
-            App.$tracksItems.appendChild(li);
-        }
-        var focused = App.$tracksItems.children[App.tracksFocus];
-        if (focused && focused.scrollIntoView) {
-            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) {
-                focused.scrollIntoView(false);
-            }
-        }
-    }
+            list.appendChild(li);
+        });
+        App.updateTracksFocusUi();
+    };
 
     App.updateTracksFocusUi = function () {
-        var lis = App.$tracksItems.children;
-        for (var i = 0; i < lis.length; i++) {
-            var row = App.tracksRows[i];
-            var cls = '';
-            if (!row) { continue; }
-            if (row.kind === 'section') { cls = 'is-section'; }
-            else if (row.kind === 'empty') { cls = 'is-empty'; }
-            else {
-                if (row.selected) { cls += ' selected'; }
-                if (i === App.tracksFocus) { cls += ' focused'; }
-            }
-            lis[i].className = cls.trim();
+        var focused;
+        App.tracksRows.forEach(function (row, index) {
+            if (!row.button) { return; }
+            var active = App.tracksFocus === index;
+            row.button.classList.toggle('focused', active);
+            if (active) { focused = row.button; }
+        });
+        if (focused && App.uiState === 'tracks') {
+            focused.focus();
+            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) { focused.scrollIntoView(false); }
         }
-        var focused = lis[App.tracksFocus];
-        if (focused && focused.scrollIntoView) {
-            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e2) {
-                focused.scrollIntoView(false);
-            }
-        }
-    }
+    };
 
-    App.moveTracksFocus = function (dir) {
-        if (!App.tracksRows.length) { return; }
-        var i = App.tracksFocus;
-        for (var n = 0; n < App.tracksRows.length; n++) {
-            i = (i + dir + App.tracksRows.length) % App.tracksRows.length;
-            if (App.isTracksRowFocusable(App.tracksRows[i])) {
-                App.tracksFocus = i;
+    function moveTracksFocus(delta, kind) {
+        var rows = App.tracksRows;
+        var current = rows[App.tracksFocus];
+        if (!current) { return; }
+        var index = App.tracksFocus;
+        for (var n = 0; n < rows.length; n++) {
+            index = (index + delta + rows.length) % rows.length;
+            if (!rows[index].empty && (!kind || rows[index].kind === kind)) {
+                App.tracksFocus = index;
                 App.updateTracksFocusUi();
                 return;
             }
         }
     }
 
+    function focusTracksGroup(kind) {
+        var current = App.tracksRows[App.tracksFocus];
+        if (!current || current.kind === kind) { return; }
+        var index = preferredTrackIndex(kind);
+        if (index >= 0) {
+            App.tracksFocus = index;
+            App.updateTracksFocusUi();
+        }
+    }
+
     App.applyTracksSelection = function () {
         var row = App.tracksRows[App.tracksFocus];
-        if (!App.isTracksRowFocusable(row)) { return; }
+        if (!row || row.empty) { return; }
         if (row.kind === 'audio') {
             if (Player.selectAudioTrack(row.index)) {
                 if (row.lang) { App.updateViewer({ audio: row.lang }); }
@@ -169,19 +162,9 @@ var App = App || {};
             App.toast(I18n.t('Aucune piste audio ou de sous-titres'));
             return;
         }
-        App.tracksPrevState = 'watch';
         App.uiState = 'tracks';
-        App.tracksFocus = 0;
         App.setExclusiveOverlays({ tracks: true });
-        App.renderTracksPanel();
-        /* Focus first selected row if any */
-        for (var i = 0; i < App.tracksRows.length; i++) {
-            if (App.isTracksRowFocusable(App.tracksRows[i]) && App.tracksRows[i].selected) {
-                App.tracksFocus = i;
-                App.updateTracksFocusUi();
-                break;
-            }
-        }
+        App.renderTracksPanel(true);
     }
 
     App.hideTracksPanel = function (silent) {
@@ -190,22 +173,31 @@ var App = App || {};
         App.uiState = 'watch';
         if (!silent) {
             App.setExclusiveOverlays({});
-            if (App.isSeekablePlaying()) { App.showVodControls(Player.isPaused()); }
-            else if (App.playingItem()) { App.showInfo(); }
+            if (App.isSeekablePlaying()) {
+                var paused = Player.isPaused();
+                App.showVodPauseIndicator(paused);
+                App.showVodControls(paused, 'subs');
+            } else if (App.playingItem()) { App.showInfo('subs'); }
         }
     }
 
     App.onTracksKeys = function (e) {
+        var current = App.tracksRows[App.tracksFocus];
         switch (e.keyCode) {
             case App.KEY.UP:
-                App.moveTracksFocus(-1);
-                break;
             case App.KEY.DOWN:
-                App.moveTracksFocus(1);
+                if (current) { moveTracksFocus(e.keyCode === App.KEY.UP ? -1 : 1, current.kind); }
+                break;
+            case App.KEY.LEFT:
+                focusTracksGroup('audio');
+                break;
+            case App.KEY.RIGHT:
+                focusTracksGroup('text');
+                break;
+            case 9:
+                moveTracksFocus(e.shiftKey ? -1 : 1);
                 break;
             case App.KEY.ENTER:
-            case App.KEY.LEFT:
-            case App.KEY.RIGHT:
                 App.applyTracksSelection();
                 break;
             case App.KEY.RETURN:

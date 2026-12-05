@@ -6,6 +6,7 @@ var App = App || {};
     
 
     App.rebuildZapList = function (preferredKind) {
+        App.liveZapScope = null;
         preferredKind = preferredKind || 'live';
         var liveItems = App.catalogItems('live');
         var vodItems = App.catalogItems('vod');
@@ -35,6 +36,16 @@ var App = App || {};
             App.zapList = out;
         }
     }
+
+    App.setLiveZapList = function (item, favorites) {
+        var channels = favorites ? App.listFavoriteChannels() : App.catalogItems('live');
+        var category = item.categoryId || '';
+        App.liveZapScope = { favorites: !!favorites };
+        App.zapList = channels.filter(function (channel) {
+            return channel && channel.url && !App.isGroupHeader(channel) &&
+                (favorites || (channel.categoryId || '') === category);
+        });
+    };
 
     App.findZapIndexByUrl = function (url) {
         if (!url) { return -1; }
@@ -80,7 +91,12 @@ var App = App || {};
             App.persistResumePosition(true);
         }
 
-        App.rebuildZapList(preferredKind || item.kind || 'live');
+        var kind = preferredKind || item.kind || 'live';
+        if (kind === 'live' && !opts.preview && !opts.keepBrowse) {
+            if (!opts.keepZapList) { App.setLiveZapList(item, opts.liveFavorites); }
+        } else {
+            App.rebuildZapList(kind);
+        }
         var idx = App.findZapIndexByUrl(item.url);
         if (idx < 0) {
             App.zapList = [item];
@@ -168,7 +184,7 @@ var App = App || {};
     }
 
     App.zap = function (delta) {
-        if (!App.zapList.length) { return; }
+        if (App.zapList.length < 2) { return; }
         /* No zap while browsing catalogue — stream is stopped. */
         if (App.uiState === 'browse' || App.uiState === 'search') { return; }
         /* playingIndex -1 at boot/browse: start from first/last without auto-play side effects. */
@@ -178,7 +194,7 @@ var App = App || {};
         }
         if (App.isSeekablePlaying()) { App.persistResumePosition(true); }
         var next = (base + delta + App.zapList.length) % App.zapList.length;
-        App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true });
+        App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true, keepZapList: true });
     }
 
     App.enterBrowseFromCatalog = function () {
@@ -324,12 +340,9 @@ var App = App || {};
             if (App.isSeekablePlaying()) {
                 App.startResumeSaveLoop();
                 if (App.uiState === 'watch') {
-                    if (Player.isPaused()) {
-                        App.showVodPauseIndicator(true);
-                        App.showVodControls(true);
-                    } else if (App.vodBarVisible) {
-                        App.showVodControls(false);
-                    }
+                    var paused = Player.isPaused();
+                    App.showVodPauseIndicator(paused);
+                    if (paused || App.vodBarVisible) { App.showVodControls(paused); }
                 }
             }
         } else if (state === 'buffering') {

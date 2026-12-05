@@ -202,6 +202,26 @@ async function main() {
         assert.equal(await page.locator('.feature-guide').getAttribute('aria-modal'), null);
         const firstGuideAction = page.locator('.feature-guide .feature-actions button').first();
         await firstGuideAction.focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await firstGuideAction.getAttribute('aria-pressed'), 'true');
+        assert.equal(await firstGuideAction.evaluate(el => el === document.activeElement), true);
+        await page.keyboard.press('ArrowRight');
+        const nowFilter = page.locator('[data-guide-control="now-only"]');
+        assert.equal(await nowFilter.evaluate(el => el === document.activeElement), true);
+        await page.keyboard.press('Enter');
+        assert.equal(await nowFilter.getAttribute('aria-pressed'), 'true');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Enter');
+        assert.equal(await firstGuideAction.getAttribute('aria-pressed'), 'false');
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await page.locator('.guide-row').first().evaluate(el => el === document.activeElement), true);
+        for (let row = 0; row < 8; row++) { await page.keyboard.press('ArrowDown'); }
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.guideControl), 'next-page');
+        await page.keyboard.press('Enter');
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.guideControl), 'channel-0');
+        await page.keyboard.press('ArrowUp');
+        assert.equal(await firstGuideAction.evaluate(el => el === document.activeElement), true);
         await page.keyboard.press('ArrowUp');
         await page.waitForFunction(() => document.activeElement.dataset.railId === 'live');
         await page.evaluate(() => App.refreshVisibleGuide());

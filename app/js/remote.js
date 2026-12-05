@@ -5,16 +5,22 @@ var App = App || {};
 
     
 
+    var guideKeyCode;
+
     App.registerTvKeys = function () {
         if (typeof tizen === 'undefined' || !tizen.tvinputdevice) { return; }
         var names = [
             'ChannelUp', 'ChannelDown',
             'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop',
-            'MediaRewind', 'MediaFastForward', 'Info'
+            'MediaRewind', 'MediaFastForward', 'Info', 'Guide'
         ];
         for (var i = 0; i < names.length; i++) {
             try { tizen.tvinputdevice.registerKey(names[i]); } catch (e) {}
         }
+        try {
+            var guideKey = tizen.tvinputdevice.getKey('Guide');
+            if (guideKey) { guideKeyCode = guideKey.code; }
+        } catch (e) {}
     }
 
     var browseHold = null;
@@ -165,6 +171,13 @@ var App = App || {};
     }
 
     App.onKeyDown = function (e) {
+        if ((e.key === 'Guide' || (guideKeyCode && e.keyCode === guideKeyCode)) &&
+            (App.uiState === 'watch' || (App.uiState === 'browse' && App.contentType === 'live')) &&
+            !App.isSeekablePlaying() && App.showLiveGuide) {
+            App.showLiveGuide();
+            e.preventDefault();
+            return;
+        }
         if (handleCategoryHold(e) || handleBrowseHold(e)) { return; }
         if (App.uiState === 'feature') {
             if (App.isShellGuide && App.isShellGuide() && App.isShellRailFocused()) {
@@ -383,7 +396,7 @@ var App = App || {};
          *   Play/Pause→ pause/play only (media keys + Space)
          *   VOD overlay (2 rows): timeline scrub (default) · Aspect | Audio & ST
          *     ▲▼      → timeline ↔ bottom row · ◀▶ scrub on timeline / toggle bottom
-         *   Live overlay: ◀▶ Aspect ↔ Audio ↔ Favori · ▼ guide
+         *   Live overlay: ◀▶ Guide ↔ Aspect ↔ Audio ↔ Favori · ▼ guide
          *   Arrows    → if overlay closed, open it (no blind seek)
          *   BACK      → 1) close overlay/info if open · 2) stop + catalogue
          *               (safer two-step; not single-shot quit)
@@ -393,9 +406,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
-                    } else if (App.moveVodFocus(-1)) {
-                        App.bumpVodControls();
                     } else {
+                        App.moveVodFocus(-1);
                         App.bumpVodControls();
                     }
                 } else {
@@ -472,20 +484,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
-                    } else if (App.vodFocus === 'subs') {
-                        App.showTracksPanel();
-                    } else if (App.vodFocus === 'follow') {
-                        if (typeof App.toggleFollowPlayingSeries === 'function') {
-                            App.toggleFollowPlayingSeries();
-                        }
-                        App.bumpVodControls();
-                    } else if (App.vodFocus === 'aspect') {
-                        App.cycleAspectFromOverlay();
-                        App.bumpVodControls();
-                    } else if (App.scrubTargetSec != null) {
-                        App.confirmVodScrub();
                     } else {
-                        App.bumpVodControls();
+                        App.activateVodAction();
                     }
                 } else if (App.isWatchOverlayOpen()) {
                     App.activateInfoAction();
@@ -525,12 +525,12 @@ var App = App || {};
                 break;
             case App.KEY.CH_UP:
             case App.KEY.PAGE_UP:
-                App.zap(1);
+                if (!App.isSeekablePlaying()) { App.zap(1); }
                 e.preventDefault();
                 break;
             case App.KEY.CH_DOWN:
             case App.KEY.PAGE_DOWN:
-                App.zap(-1);
+                if (!App.isSeekablePlaying()) { App.zap(-1); }
                 e.preventDefault();
                 break;
         }
