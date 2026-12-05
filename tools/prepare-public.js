@@ -6,20 +6,24 @@ const { buildVariant, stripPngMetadata } = require('./build-variant');
 const { scanTree, loadPrivatePatterns } = require('./privacy-audit');
 const ROOT = path.resolve(__dirname, '..');
 const FILES = [
-    '.gitignore', '.github/workflows/check.yml', 'README.md', 'LICENSE',
+    '.gitignore', '.github/workflows/check.yml', '.github/workflows/android-release.yml',
+    'android/settings.gradle', 'android/gradle.properties', 'android/app/build.gradle',
+    'android/app/src/main/AndroidManifest.xml', 'android/web/platform.js',
+    'android/app/src/main/java/io/github/ipaifix/chouettetv/MainActivity.java',
+    'android/app/src/main/java/io/github/ipaifix/chouettetv/SourceRequest.java', 'README.md', 'LICENSE',
     'CONTRIBUTING.md', 'SECURITY.md', 'branding/public.json', 'branding/custom.example.json',
     'branding/chouette/logo.svg', 'branding/chouette/icon.png', 'branding/chouette/icon-117.png', 'branding/chouette/icon-512.png',
     'branding/chouette/avatars/neutral.svg', 'branding/chouette/avatars/masc.svg',
     'branding/chouette/avatars/fem.svg', 'branding/chouette/avatars/child.svg',
     /* app/avatars are copied by build-variant from the live tree; do not pre-create temp/app. */
-    'docs/BUILDING.md', 'docs/PUBLICATION.md', 'docs/PRIVACY.md', 'docs/INSTALLATION.md',
+    'docs/BUILDING.md', 'docs/ANDROID.md', 'docs/PUBLICATION.md', 'docs/PRIVACY.md', 'docs/INSTALLATION.md',
     'docs/privacy.en.md', 'docs/privacy.ko.md',
     'docs/screenshots/README.md', 'docs/screenshots/live-tv.png', 'docs/screenshots/movies.png',
     'docs/screenshots/tv-guide.png', 'docs/screenshots/series.png',
-    'tools/README.md', 'tools/build-bundle.sh', 'tools/check.sh', 'tools/build-variant.js',
+    'tools/README.md', 'tools/build-bundle.sh', 'tools/check.sh', 'tools/build-variant.js', 'tools/build-android-assets.js',
     'tools/privacy-audit.js', 'tools/prepare-public.js', 'tools/make-channels.js', 'tools/xmltv-to-json.js',
     'tools/audit-netflix-light.js', 'tools/epg-workflow.yml', 'tools/guide-format.js',
-    'tests/data.test.js', 'tests/build.test.js', 'tests/catalog-benchmark.js', 'tests/audit-fixes.test.js',
+    'tests/android.test.js', 'tests/data.test.js', 'tests/build.test.js', 'tests/catalog-benchmark.js', 'tests/audit-fixes.test.js',
     'tests/browser-smoke.js', 'tests/playback.test.js', 'tests/settings-boot.test.js', 'tests/ui.test.js',
     'tests/setup-wizard.test.js', 'tests/experience.test.js', 'tests/preview.js', 'tests/publication.test.js',
     'tests/i18n.test.js', 'tests/i18n-fixture.js', 'tests/storage-privacy.test.js'

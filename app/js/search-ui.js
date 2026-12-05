@@ -403,6 +403,7 @@ var App = App || {};
         App.$searchQuery.classList.add('is-editing');
         App.$searchQuery.focus();
         try { App.$searchQuery.select(); } catch (e) {}
+        if (typeof ChouetteAndroid !== 'undefined') { ChouetteAndroid.showKeyboard(); }
         App.updateSearchFocusUi();
     };
 

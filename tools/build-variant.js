@@ -101,6 +101,8 @@ function buildVariant(configFile, outDir) {
                 fs.copyFileSync(path.join(avatarsSrc, name), path.join(avatarsDest, name));
             }
         }
+        fs.mkdirSync(path.join(temp, 'app/js/lib'));
+        fs.copyFileSync(path.join(ROOT, 'app/js/lib/hls.js'), path.join(temp, 'app/js/lib/hls.js'));
         // Same explicit module list as the source bundle; no drafts or device files.
         const script = fs.readFileSync(path.join(ROOT, 'tools/build-bundle.sh'), 'utf8');
         const modules = script.match(/FILES=\(([\s\S]*?)\)/)[1].trim().split(/\s+/);

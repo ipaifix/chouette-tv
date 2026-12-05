@@ -2,11 +2,11 @@
 
 <img src="branding/chouette/logo.svg" alt="Chouette TV logo" width="128">
 
-An IPTV player for **Samsung Smart TVs running Tizen**, designed for remote-control navigation. Browse live TV, movies and series, explore the programme guide, and keep separate local viewing profiles.
+An IPTV player for **Samsung Smart TVs running Tizen** and **Android TV / Google TV**, designed for remote-control navigation. Browse live TV, movies and series, explore the programme guide, and keep separate local viewing profiles.
 
 Chouette TV includes **no channels, playlists, subscriptions or source accounts**. A setup wizard on first launch asks for the interface language, source type (Xtream or M3U), credentials and a local profile name. You can change these later in Settings. The interface is available in French, English and Dutch.
 
-[Install on your Samsung TV](docs/INSTALLATION.md) · [Screenshots](#screenshots) · [Build and customize](#development-and-customization)
+[Install on your Samsung TV](docs/INSTALLATION.md) · [Install on Android TV](docs/ANDROID.md) · [Screenshots](#screenshots) · [Build and customize](#development-and-customization)
 
 ![Chouette TV movie catalogue with fictional films and demonstration artwork](docs/screenshots/movies.png)
 

@@ -65,6 +65,9 @@ var App = App || {};
         Storage.flush();
         if (typeof tizen !== 'undefined' && tizen.application) {
             tizen.application.getCurrentApplication().exit();
+        } else if (typeof ChouetteAndroid !== 'undefined') {
+            Player.stop();
+            ChouetteAndroid.exit();
         } else {
             Player.stop();
             App.toast(I18n.t('Application fermée — fermez l’onglet du navigateur'), true);

@@ -1,0 +1,88 @@
+import groovy.json.JsonSlurper
+import java.awt.Color
+import java.awt.Font
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+def repo = rootProject.projectDir.parentFile
+def brandingFile = new File(repo, providers.gradleProperty('branding').getOrElse('branding/public.json'))
+def brand = new JsonSlurper().parse(brandingFile)
+def publicBuild = brandingFile.canonicalFile == new File(repo, 'branding/public.json').canonicalFile
+def appNamespace = 'io.github.ipaifix.chouettetv'
+def generated = layout.buildDirectory.dir('generated/chouette')
+def node = providers.environmentVariable('NODE').getOrElse('node')
+
+android {
+    namespace = appNamespace
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = publicBuild ? appNamespace : "${appNamespace}.variant.v${brand.packageId}"
+        minSdk = 24
+        targetSdk = 36
+        versionName = providers.gradleProperty('appVersion').getOrElse('0.0.0-dev')
+        versionCode = providers.gradleProperty('appVersionCode').getOrElse('1').toInteger()
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = '.debug'
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDir(generated.map { it.dir('assets') })
+            res.srcDir(generated.map { it.dir('res') })
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
+
+tasks.register('prepareChouette') {
+    // The local brand may point to images outside its configuration directory.
+    outputs.dir(generated)
+    outputs.upToDateWhen { false }
+    doLast {
+        def output = generated.get().asFile
+        providers.exec {
+            workingDir(repo)
+            commandLine(node, 'tools/build-android-assets.js', brandingFile, output)
+        }.result.get()
+
+        def drawable = new File(output, 'res/drawable-xhdpi')
+        def icon = ImageIO.read(new File(drawable, 'tv_icon.png'))
+        def banner = new BufferedImage(320, 180, BufferedImage.TYPE_INT_RGB)
+        def canvas = banner.createGraphics()
+        try {
+            canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            canvas.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            canvas.color = new Color(19, 21, 30)
+            canvas.fillRect(0, 0, 320, 180)
+            canvas.drawImage(icon, 116, 22, 88, 88, null)
+            canvas.color = Color.WHITE
+            for (int size = 25; size >= 10; size--) {
+                canvas.font = new Font('SansSerif', Font.BOLD, size)
+                if (canvas.fontMetrics.stringWidth(brand.name) <= 296) break
+            }
+            def label = brand.name
+            while (canvas.fontMetrics.stringWidth(label) > 296) {
+                label = label.endsWith('…') ? label.substring(0, label.length() - 2) + '…' : label + '…'
+            }
+            canvas.drawString(label, (320 - canvas.fontMetrics.stringWidth(label)).intdiv(2), 145)
+        } finally {
+            canvas.dispose()
+        }
+        ImageIO.write(banner, 'png', new File(drawable, 'tv_banner.png'))
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn('prepareChouette') }

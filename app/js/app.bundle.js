@@ -33,7 +33,9 @@ var Http = (function () {
         }
         try {
             xhr = new XMLHttpRequest();
-            xhr.open('GET', url, true);
+            var android = typeof ChouetteAndroid !== 'undefined' && ChouetteAndroid;
+            xhr.open('GET', android ? android.source(url) : url, true);
+            if (android) { android.prepareRequest(xhr); }
             xhr.timeout = timeoutMs;
             xhr.onload = function () {
                 if (settled) { return; }
@@ -671,6 +673,11 @@ var Storage = (function () {
 
     function saveCatalogCache(payload, done) {
         if (resetting) { if (done) { done(false); } return; }
+        if (typeof ChouetteAndroid !== 'undefined') {
+            ChouetteAndroid.saveCatalog(payload).then(function () { if (done) { done(true); } },
+                function () { if (done) { done(false); } });
+            return;
+        }
         var size = 0;
         ['live', 'vod', 'series'].forEach(function (type) {
             size += payload && payload.catalog && payload.catalog[type] && payload.catalog[type].items.length || 0;
@@ -774,6 +781,11 @@ var Storage = (function () {
     }
 
     function loadCatalogCache(done) {
+        if (typeof ChouetteAndroid !== 'undefined') {
+            ChouetteAndroid.loadCatalog().then(function (payload) { done(parseCatalogPayload(payload)); },
+                function () { done(null); });
+            return;
+        }
         if (typeof DataJobs !== 'undefined' && hasTizenFilesystem() && typeof tizen.filesystem.resolve === 'function') {
             try {
                 tizen.filesystem.resolve(CATALOG_JOURNAL, function (file) {
@@ -902,7 +914,12 @@ var Storage = (function () {
         function drain() {
             if (completed) { return; }
             if (fileFlushInProgress || catalogWriting || classicWrites) { setTimeout(drain, 10); return; }
-            removeValues(); removeFiles();
+            removeValues();
+            if (typeof ChouetteAndroid !== 'undefined') {
+                ChouetteAndroid.clearCatalog().then(function () { finish(ok); }, function () { finish(false); });
+                return;
+            }
+            removeFiles();
         }
         drain();
     }
@@ -2675,9 +2692,13 @@ var Player = (function createPlaybackController() {
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
     var pausedFlag = false, timePollTimer = null, TIME_POLL_MS = 500;
     var subtitlesSilent = false, selectedAudioIndex = -1, selectedTextIndex = -1;
-    var activeVideo = false, background = false;
+    var activeVideo = false, background = false, suspendedSession = null;
 
     function updateScreenSaver() {
+        if (typeof ChouetteAndroid !== 'undefined') {
+            ChouetteAndroid.keepScreenOn(activeVideo && !background);
+            return;
+        }
         attempt(function () {
             var common = webapis.appcommon;
             if (!common || !common.setScreenSaver) { return; }
@@ -2967,7 +2988,8 @@ var Player = (function createPlaybackController() {
         applyDisplayMode();
         reportStatus('buffering');
         var hls = /\.m3u8(?:[?#]|$)/i.test(address);
-        if (!hls || videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+        if (!hls || (videoEl.canPlayType('application/vnd.apple.mpegurl') &&
+            (typeof ChouetteAndroid === 'undefined' || !window.Hls || !window.Hls.isSupported()))) {
             videoEl.src = address;
             tryPlay(session);
             return;
@@ -2975,7 +2997,8 @@ var Player = (function createPlaybackController() {
         requestHls(function (Library) {
             if (!current()) { return; }
             if (!Library || !Library.isSupported()) { reportStatus('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
-            hlsInstance = new Library();
+            var options = typeof ChouetteAndroid !== 'undefined' ? ChouetteAndroid.hlsOptions(Library) : undefined;
+            hlsInstance = new Library(options);
             hlsInstance.on(Library.Events.ERROR, function (event, error) {
                 if (!current() || !error.fatal) { return; }
                 if (error.details === 'manifestIncompatibleCodecsError') {
@@ -3000,6 +3023,10 @@ var Player = (function createPlaybackController() {
     function tryPlay(session) {
         session = session == null ? playbackToken : session;
         if (session !== playbackToken || !videoEl) { return; }
+        if (background && typeof ChouetteAndroid !== 'undefined') {
+            suspendedSession = session;
+            return;
+        }
         var promise;
         try { promise = videoEl.play(); }
         catch (error) { reportStatus('error', I18n.t('Lecture vidéo indisponible')); return; }
@@ -3174,8 +3201,26 @@ var Player = (function createPlaybackController() {
     function decoderLifecycle(method) {
         if (hasAvplay) { attempt(function () { webapis.avplay[method](); }); }
     }
-    function suspend() { background = true; updateScreenSaver(); decoderLifecycle('suspend'); }
-    function restore() { background = false; decoderLifecycle('restore'); updateScreenSaver(); }
+    function suspend() {
+        background = true;
+        updateScreenSaver();
+        if (typeof ChouetteAndroid !== 'undefined' && videoEl && !videoEl.paused) {
+            suspendedSession = playbackToken;
+            videoEl.pause();
+        }
+        decoderLifecycle('suspend');
+    }
+
+    function restore() {
+        background = false;
+        decoderLifecycle('restore');
+        if (suspendedSession !== null) {
+            var session = suspendedSession;
+            suspendedSession = null;
+            tryPlay(session);
+        }
+        updateScreenSaver();
+    }
 
     function refreshSelectedFromStream() {
         if (hasAvplay) {
@@ -9493,6 +9538,7 @@ var App = App || {};
         App.$searchQuery.classList.add('is-editing');
         App.$searchQuery.focus();
         try { App.$searchQuery.select(); } catch (e) {}
+        if (typeof ChouetteAndroid !== 'undefined') { ChouetteAndroid.showKeyboard(); }
         App.updateSearchFocusUi();
     };
 
@@ -9888,6 +9934,7 @@ var App = App || {};
         el.readOnly = false;
         el.focus();
         try { el.select(); } catch (e) {}
+        if (typeof ChouetteAndroid !== 'undefined') { ChouetteAndroid.showKeyboard(); }
     };
 
     function saveProfileChanges(changes) {
@@ -10582,6 +10629,7 @@ var App = App || {};
         el.readOnly = false;
         el.focus();
         try { el.select(); } catch (e) {}
+        if (typeof ChouetteAndroid !== 'undefined') { ChouetteAndroid.showKeyboard(); }
     };
 
     App.updateWizardFocusClasses = function () {
@@ -11213,6 +11261,9 @@ var App = App || {};
         Storage.flush();
         if (typeof tizen !== 'undefined' && tizen.application) {
             tizen.application.getCurrentApplication().exit();
+        } else if (typeof ChouetteAndroid !== 'undefined') {
+            Player.stop();
+            ChouetteAndroid.exit();
         } else {
             Player.stop();
             App.toast(I18n.t('Application fermée — fermez l’onglet du navigateur'), true);

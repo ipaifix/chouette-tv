@@ -25,7 +25,9 @@ var Http = (function () {
         }
         try {
             xhr = new XMLHttpRequest();
-            xhr.open('GET', url, true);
+            var android = typeof ChouetteAndroid !== 'undefined' && ChouetteAndroid;
+            xhr.open('GET', android ? android.source(url) : url, true);
+            if (android) { android.prepareRequest(xhr); }
             xhr.timeout = timeoutMs;
             xhr.onload = function () {
                 if (settled) { return; }

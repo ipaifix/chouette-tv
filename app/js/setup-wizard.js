@@ -45,6 +45,7 @@ var App = App || {};
         el.readOnly = false;
         el.focus();
         try { el.select(); } catch (e) {}
+        if (typeof ChouetteAndroid !== 'undefined') { ChouetteAndroid.showKeyboard(); }
     };
 
     App.updateWizardFocusClasses = function () {

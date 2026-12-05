@@ -455,6 +455,11 @@ var Storage = (function () {
 
     function saveCatalogCache(payload, done) {
         if (resetting) { if (done) { done(false); } return; }
+        if (typeof ChouetteAndroid !== 'undefined') {
+            ChouetteAndroid.saveCatalog(payload).then(function () { if (done) { done(true); } },
+                function () { if (done) { done(false); } });
+            return;
+        }
         var size = 0;
         ['live', 'vod', 'series'].forEach(function (type) {
             size += payload && payload.catalog && payload.catalog[type] && payload.catalog[type].items.length || 0;
@@ -558,6 +563,11 @@ var Storage = (function () {
     }
 
     function loadCatalogCache(done) {
+        if (typeof ChouetteAndroid !== 'undefined') {
+            ChouetteAndroid.loadCatalog().then(function (payload) { done(parseCatalogPayload(payload)); },
+                function () { done(null); });
+            return;
+        }
         if (typeof DataJobs !== 'undefined' && hasTizenFilesystem() && typeof tizen.filesystem.resolve === 'function') {
             try {
                 tizen.filesystem.resolve(CATALOG_JOURNAL, function (file) {
@@ -686,7 +696,12 @@ var Storage = (function () {
         function drain() {
             if (completed) { return; }
             if (fileFlushInProgress || catalogWriting || classicWrites) { setTimeout(drain, 10); return; }
-            removeValues(); removeFiles();
+            removeValues();
+            if (typeof ChouetteAndroid !== 'undefined') {
+                ChouetteAndroid.clearCatalog().then(function () { finish(ok); }, function () { finish(false); });
+                return;
+            }
+            removeFiles();
         }
         drain();
     }

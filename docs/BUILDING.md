@@ -1,6 +1,6 @@
 # Builds et personnalisation
 
-Pour installer sur une TV avec VS Code, suivre le [tutoriel pas à pas en anglais](INSTALLATION.md).
+Pour Samsung, suivre le [tutoriel VS Code](INSTALLATION.md). Pour Android TV, voir le [build APK et l’installation](ANDROID.md).
 
 Prérequis : Node.js 18 ou plus récent et Bash. Aucun paquet npm n’est nécessaire
 pour le bundle, les variantes ou les contrôles hors ligne.
@@ -14,7 +14,10 @@ pour le bundle, les variantes ou les contrôles hors ligne.
 
 `NODE` permet de choisir un exécutable Node. Le bundle est déterministe et
 remplacé après succès ; `./tools/build-bundle.sh --check` contrôle sa concordance.
-La CI exécute les contrôles et l’audit du futur export public.
+La CI exécute les contrôles et l’audit de l’export public. Le job Tizen
+met à disposition l’artefact `chouette-tv-tizen-project` avec le projet public
+prêt à ouvrir dans les outils Samsung. Le job Android vérifie le paquet et fournit
+un APK de débogage.
 
 ## Préparer Chouette TV
 
@@ -65,6 +68,8 @@ Le tooling fourni prépare les sources ; il ne signe, n’installe ni ne soumet
 de paquet. La configuration utilise Debug et un profil de signature vide.
 Pour une diffusion, régler le mode Release et le profil approprié dans cette
 copie après [vérification du dossier de publication](PUBLICATION.md).
+Pour vérifier le projet sans signer, le CLI `tz` de l’extension Samsung
+accepte `tz build -w dist/chouette-tv/app`.
 
 Le package provisoire public est `ChouetteTV`, application `ChouetteTV.iptv`.
 Confirmer l’identité finale avec le parcours Samsung avant diffusion.

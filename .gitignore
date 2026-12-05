@@ -45,3 +45,12 @@ docs/*.jpg
 
 # Local design references, screenshots and review tooling
 /.impeccable/
+
+# Android build output, machine SDK path and signing material
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore

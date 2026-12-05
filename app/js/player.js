@@ -15,9 +15,13 @@ var Player = (function createPlaybackController() {
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
     var pausedFlag = false, timePollTimer = null, TIME_POLL_MS = 500;
     var subtitlesSilent = false, selectedAudioIndex = -1, selectedTextIndex = -1;
-    var activeVideo = false, background = false;
+    var activeVideo = false, background = false, suspendedSession = null;
 
     function updateScreenSaver() {
+        if (typeof ChouetteAndroid !== 'undefined') {
+            ChouetteAndroid.keepScreenOn(activeVideo && !background);
+            return;
+        }
         attempt(function () {
             var common = webapis.appcommon;
             if (!common || !common.setScreenSaver) { return; }
@@ -307,7 +311,8 @@ var Player = (function createPlaybackController() {
         applyDisplayMode();
         reportStatus('buffering');
         var hls = /\.m3u8(?:[?#]|$)/i.test(address);
-        if (!hls || videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+        if (!hls || (videoEl.canPlayType('application/vnd.apple.mpegurl') &&
+            (typeof ChouetteAndroid === 'undefined' || !window.Hls || !window.Hls.isSupported()))) {
             videoEl.src = address;
             tryPlay(session);
             return;
@@ -315,7 +320,8 @@ var Player = (function createPlaybackController() {
         requestHls(function (Library) {
             if (!current()) { return; }
             if (!Library || !Library.isSupported()) { reportStatus('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
-            hlsInstance = new Library();
+            var options = typeof ChouetteAndroid !== 'undefined' ? ChouetteAndroid.hlsOptions(Library) : undefined;
+            hlsInstance = new Library(options);
             hlsInstance.on(Library.Events.ERROR, function (event, error) {
                 if (!current() || !error.fatal) { return; }
                 if (error.details === 'manifestIncompatibleCodecsError') {
@@ -340,6 +346,10 @@ var Player = (function createPlaybackController() {
     function tryPlay(session) {
         session = session == null ? playbackToken : session;
         if (session !== playbackToken || !videoEl) { return; }
+        if (background && typeof ChouetteAndroid !== 'undefined') {
+            suspendedSession = session;
+            return;
+        }
         var promise;
         try { promise = videoEl.play(); }
         catch (error) { reportStatus('error', I18n.t('Lecture vidéo indisponible')); return; }
@@ -514,8 +524,26 @@ var Player = (function createPlaybackController() {
     function decoderLifecycle(method) {
         if (hasAvplay) { attempt(function () { webapis.avplay[method](); }); }
     }
-    function suspend() { background = true; updateScreenSaver(); decoderLifecycle('suspend'); }
-    function restore() { background = false; decoderLifecycle('restore'); updateScreenSaver(); }
+    function suspend() {
+        background = true;
+        updateScreenSaver();
+        if (typeof ChouetteAndroid !== 'undefined' && videoEl && !videoEl.paused) {
+            suspendedSession = playbackToken;
+            videoEl.pause();
+        }
+        decoderLifecycle('suspend');
+    }
+
+    function restore() {
+        background = false;
+        decoderLifecycle('restore');
+        if (suspendedSession !== null) {
+            var session = suspendedSession;
+            suspendedSession = null;
+            tryPlay(session);
+        }
+        updateScreenSaver();
+    }
 
     function refreshSelectedFromStream() {
         if (hasAvplay) {
