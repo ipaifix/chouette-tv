@@ -77,12 +77,11 @@ var App = App || {};
         App.$infoName.textContent = typeof App.displayCatalogTitle === 'function'
             ? App.displayCatalogTitle(ch.name)
             : ch.name;
-        App.$infoMode.textContent = Player.currentModeLabel();
         App.fillStreamQualityEl(App.$infoQuality, ch.name);
 
         var nn = (ch.kind === 'live' && ch.id) ? EPG.nowNext(ch.id) : null;
         if (nn && nn.now) {
-            App.$epgNow.textContent = 'Maintenant   ' + EPG.fmtTime(nn.now.start) + '–' +
+            App.$epgNow.textContent = I18n.t('Maintenant') + '   ' + EPG.fmtTime(nn.now.start) + '–' +
                 EPG.fmtTime(nn.now.stop) + '   ' + nn.now.title;
         } else if (ch.kind === 'live' && EPG.isLoaded()) {
             App.$epgNow.textContent = I18n.t('Aucun programme disponible pour cette chaîne');
@@ -97,38 +96,48 @@ var App = App || {};
         App.updateInfoFocusUi();
     }
 
+    var infoActions = {
+        guide: App.$infoActionGuide,
+        aspect: App.$infoActionAspect,
+        subs: App.$infoActionSubs,
+        favorite: App.$infoActionFavorite
+    };
+    Object.keys(infoActions).forEach(function (action) {
+        if (!infoActions[action]) { return; }
+        infoActions[action].addEventListener('click', function () {
+            App.infoFocus = action;
+            App.activateInfoAction();
+        });
+    });
+
     App.updateInfoFocusUi = function () {
-        if (App.$infoActionAspect) {
-            App.$infoActionAspect.className = 'watch-action' +
-                (App.infoFocus === 'aspect' ? ' focused' : '');
-        }
-        if (App.$infoActionSubs) {
-            App.$infoActionSubs.className = 'watch-action' +
-                (App.infoFocus === 'subs' ? ' focused' : '');
-        }
+        Object.keys(infoActions).forEach(function (action) {
+            var button = infoActions[action];
+            if (button) { button.classList.toggle('focused', App.infoFocus === action); }
+        });
         if (App.$infoActionFavorite) {
             var ch = App.playingItem();
             var favorite = !!(ch && ch.kind === 'live' && App.isFavoriteChannel &&
                 App.isFavoriteChannel(ch));
-            App.$infoActionFavorite.className = 'watch-action' +
-                (App.infoFocus === 'favorite' ? ' focused' : '') +
-                (favorite ? ' is-on' : '');
-            App.$infoActionFavorite.textContent = favorite ? '★ Favori' : '☆ Favori';
+            App.$infoActionFavorite.classList.toggle('is-on', favorite);
+            App.$infoActionFavorite.setAttribute('aria-pressed', String(favorite));
         }
         if (typeof App.updateAspectActionLabels === 'function') {
             App.updateAspectActionLabels();
         }
     }
 
-    App.showInfo = function () {
+    App.showInfo = function (initialFocus) {
         if (!App.playingItem() || App.uiState === 'epg' || App.uiState === 'browse' ||
             App.uiState === 'search' || App.uiState === 'tracks') { return; }
         if (!App.$infoBar) { return; }
         if (App.$infoBar.classList.contains('hidden')) {
-            App.infoFocus = 'aspect';
+            App.infoFocus = initialFocus || 'guide';
         }
         App.renderInfoBar();
         App.$infoBar.classList.remove('hidden');
+        var action = infoActions[App.infoFocus];
+        if (action && typeof action.focus === 'function') { action.focus(); }
         clearTimeout(App.infoTimer);
         App.infoTimer = setTimeout(App.hideInfo, 5000);
     }
@@ -139,6 +148,10 @@ var App = App || {};
     }
 
     App.activateInfoAction = function () {
+        if (App.infoFocus === 'guide') {
+            App.showLiveGuide();
+            return;
+        }
         if (App.infoFocus === 'favorite') {
             if (typeof App.showLiveFavoritePopup === 'function') {
                 App.showLiveFavoritePopup();
@@ -154,7 +167,7 @@ var App = App || {};
     }
 
     App.moveInfoFocus = function (delta) {
-        var order = ['aspect', 'subs', 'favorite'];
+        var order = Object.keys(infoActions);
         var index = order.indexOf(App.infoFocus);
         if (index < 0) { index = 0; }
         App.infoFocus = order[(index + delta + order.length) % order.length];
@@ -174,12 +187,13 @@ var App = App || {};
 
     /*
      * Exclusive overlay layers — only one primary UI surface at a time.
-     * keep: { list, search, settings, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
+     * keep: { list, search, settings, wizard, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
      * Toast + subtitles stay independent (transient / stream-synced).
      */
     App.setExclusiveOverlays = function (keep) {
         keep = keep || {};
         if (!keep.feature && App.$featurePanel) { App.$featurePanel.classList.add('hidden'); }
+        if (!keep.wizard && App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
         if (!keep.liveFavorite && App.$liveFavoritePopup) {
             App.$liveFavoritePopup.classList.add('hidden');
         }
@@ -212,6 +226,7 @@ var App = App || {};
         showEl(App.$list, !!keep.list);
         showEl(App.$search, !!keep.search);
         showEl(App.$settings, !!keep.settings);
+        showEl(App.$setupWizard, !!keep.wizard);
         showEl(App.$exit, !!keep.exit);
         showEl(App.$epgPanel, !!keep.epg);
         showEl(App.$tracksPanel, !!keep.tracks);

@@ -104,6 +104,59 @@ test('a late followed-series response cannot queue episodes for the next viewer'
     assert.equal(applied, 0);
 });
 
+test('explicit series requests coalesce and discard a response after switching profiles', () => {
+    const h = harness(['follow.js']);
+    const a = h.App;
+    const series = { kind: 'series', seriesId: '1' };
+    const follow = { seriesId: '1', seenIds: [] };
+    const callbacks = [];
+    let scope = 'a';
+    h.Xtream = { getSeriesInfo(base, user, pass, id, onDone) { callbacks.push(onDone); } };
+    Object.assign(a, {
+        xtreamCreds: {},
+        profileScope: () => scope,
+        loadFollowedSeries: () => [follow],
+        applyFollowedSeasons: assert.fail
+    });
+    a.addFollowedSeriesToContinue(series);
+    a.addFollowedSeriesToContinue(series);
+    assert.equal(callbacks.length, 1);
+    scope = 'b';
+    a._followGeneration = 1;
+    callbacks[0]([]);
+});
+
+test('following a series promotes a short existing resume without changing its position', () => {
+    const h = harness(['resume.js', 'follow.js']);
+    const a = h.App;
+    const values = {};
+    h.Storage = { KEYS: { resumeMap: 'resumeMap', followedSeries: 'followedSeries' } };
+    Object.assign(a, {
+        profileScope: () => 'a',
+        getProfileValue: key => values[key],
+        setProfileValue: (key, value) => { values[key] = value; },
+        RESUME_MIN_SEC: 30,
+        RESUME_END_RATIO: 0.95,
+        RESUME_END_MARGIN_SEC: 10,
+        CONTINUE_MAX: 10
+    });
+    const series = { kind: 'series', seriesId: '1', name: 'Série test' };
+    const episode = n => ({
+        kind: 'episode', id: String(n), seriesId: '1', seriesTitle: series.name,
+        episodeNum: n, season: '1', url: 'https://example.invalid/episode-' + n
+    });
+    a.saveFollowedSeries([{ seriesId: '1', seenIds: [] }]);
+    a.saveResumeMap({
+        'episode:2': a.buildResumePayload(episode(2), 12, 600, false)
+    });
+    assert.equal(a.listContinueEntries('series').length, 0);
+    const result = a.applyFollowedSeasons(series, [{ episodes: [episode(1), episode(2), episode(3)] }]);
+    assert.equal(result.queued, true);
+    assert.equal(a.listContinueEntries('series')[0].id, '2');
+    assert.equal(a.listContinueEntries('series')[0].pos, 12);
+    assert.equal(a.listContinueEntries('series')[0].dur, 600);
+});
+
 function countdown() {
     const h = harness(['vod-controls.js']);
     const a = h.App;
@@ -146,7 +199,7 @@ test('guide filters favorites and current shows without discarding channels lack
     const channels = [{ id: '1', url: 'one' }, { id: '2', url: 'two' }, { id: '3', url: 'three' }];
     h.EPG = { nowNext: id => id === '1' ? { now: {} } : null };
     a.catalogItems = () => channels; a.listFavoriteChannels = () => [channels[1]]; a.isGroupHeader = () => false;
-    assert.equal(a.guideChannels(false, false).length, 3);
+    assert.deepEqual(Array.from(a.guideChannels(false, false), ch => ch.id), ['2', '1', '3']);
     assert.equal(a.guideChannels(false, true)[0].id, '1');
     assert.equal(a.guideChannels(true, false)[0].id, '2');
     assert.equal(a.guideChannels(true, true).length, 0);
@@ -199,33 +252,35 @@ test('series details prioritize a real resume episode and mount only twenty epis
         displayCatalogTitle: s => s, profileScope: () => 'one',
         getResumeEntry: item => item.id === '151' ? { pos: 80, dur: 600, at: 3 } : null,
         shouldOfferResume: entry => !!(entry && entry.pos >= 30),
-        isFollowedSeries: () => false, currentViewer: () => ({ name: 'Maison' }), viewerPresetLabel: () => 'VF',
+        isFollowedSeries: () => false, currentViewer: () => ({ name: 'Athéna' }), viewerPresetLabel: () => 'VF',
         xtreamCreds: { base: 'local' }, setExclusiveOverlays() {},
         playItem(...args) { played = args; } });
     a.showDetails({ kind: 'series', seriesId: '1', name: 'Long series' });
     let buttons = buttonsBelow(a.$featurePanel);
-    assert.equal(buttons[1].textContent, 'Reprendre · S1 E151');
+    assert.equal(buttons[0].textContent, 'Reprendre · S1 E151');
+    assert.equal(buttons[0].classList.contains('focused'), true);
     assert.equal(buttons.filter(b => /^E\d/.test(b.textContent)).length, 20);
-    buttons.find(b => b.textContent === 'Épisodes suivants →').click();
+    buttons.find(b => b.textContent === 'Épisodes suivants').click();
     buttons = buttonsBelow(a.$featurePanel);
     assert.equal(buttons.filter(b => /^E\d/.test(b.textContent)).length, 20);
     assert.ok(buttons.some(b => b.textContent === 'E21'));
     assert.equal(buttons.find(b => b.textContent === 'E21').classList.contains('focused'), true);
-    buttons[1].click(); assert.equal(played[0].id, '151'); assert.equal(played[2].startAt, 80);
+    buttons[0].click(); assert.equal(played[0].id, '151'); assert.equal(played[2].startAt, 80);
     assert.equal(played[2].skipResumePrompt, true); assert.equal(a.$featurePanel.children.length, 0);
 });
 
-test('Continue watching resumes directly and exposes Options through DOWN then OK', () => {
+test('Continue watching resumes directly and DOWN moves to the next row', () => {
     const h = harness(['home-ui.js']), a = h.App; let played = 0, options = 0, startAt;
     const entry = { kind: 'vod', id: '1', pos: 75 }, item = { kind: 'vod', id: '1', url: 'movie' };
     Object.assign(a, { homeFocus: { zone: 'content', rowIndex: 0, itemIndex: 0 },
-        homeRows: [{ items: [{ kind: 'continue', entry }] }], itemFromResumeEntry: () => item,
+        homeRows: [{ items: [{ kind: 'continue', entry }] }, { items: [{ kind: 'continue', entry }] }], itemFromResumeEntry: () => item,
         shouldOfferResume: () => true, updateHomeFocusUi() {},
         playItem(target, kind, opts) { played++; startAt = opts.startAt; assert.equal(opts.skipResumePrompt, true); },
         showItemActions(target, opts) { options++; assert.equal(opts.entry, entry); } });
     a.activateHomeCard(); assert.equal(played, 1); assert.equal(startAt, 75);
-    a.moveHomeFocus(1, 0); a.activateHomeCard(); assert.equal(options, 1);
-    a.moveHomeFocus(-1, 0); a.activateHomeCard(); assert.equal(played, 2);
+    a.moveHomeFocus(1, 0); assert.equal(a.homeFocus.rowIndex, 1);
+    assert.equal(options, 0);
+    a.activateHomeCard(); assert.equal(played, 2);
 });
 
 test('an open guide is repainted after import without changing its channel page or timeline', () => {
@@ -234,7 +289,8 @@ test('an open guide is repainted after import without changing its channel page 
     h.EPG = { fmtTime: () => '12:00', schedule: () => populated ? [{ start: Date.now() + 7200000, stop: Date.now() + 7260000, title: 'Fresh programme' }] : [], nowNext: () => null };
     Object.assign(a, { uiState: 'browse', clearBrowseHold() {}, blurSearchInput() {}, blurSettingsInputs() {},
         setExclusiveOverlays() {}, displayCatalogTitle: value => value, isGroupHeader: () => false,
-        catalogItems: () => Array.from({ length: 20 }, (_, i) => ({ id: String(i), name: 'TV ' + i, url: 'live' })) });
+        listFavoriteChannels: () => [],
+        catalogItems: () => Array.from({ length: 20 }, (_, i) => ({ id: String(i), name: 'TV ' + i, url: 'live-' + i })) });
     a.showLiveGuide({ start: 8, offset: 2, favorites: false, now: false });
     populated = true; a.refreshVisibleGuide();
     const buttons = buttonsBelow(a.$featurePanel);
@@ -278,8 +334,8 @@ test('continue watching can be cleaned from its visible action menu even if cont
         removeContinueEntry() { removed++; return true; }, renderList() { rendered++; } });
     a.showItemActions(null, { entry: { kind: 'vod', id: '404' } });
     const buttons = buttonsBelow(a.$featurePanel);
-    assert.deepEqual(buttons.map(b => b.textContent), ['← Retour', 'Retirer de Continuer à regarder']);
-    buttons[1].click();
+    assert.deepEqual(buttons.map(b => b.textContent), ['Retirer de Continuer à regarder']);
+    buttons[0].click();
     assert.equal(removed, 1);
     assert.equal(rendered, 1);
 });
@@ -297,8 +353,8 @@ test('selecting a live channel starts playback instead of opening an options men
     assert.doesNotMatch(browse, /showItemActions\(favItem/);
     assert.doesNotMatch(browse, /showItemActions\(chItem/);
     assert.doesNotMatch(home, /showItemActions\(live/);
-    assert.match(browse, /App\.playItem\(favItem, 'live'\)/);
-    assert.match(home, /App\.playItem\(live, 'live'\)/);
+    assert.match(browse, /App\.playItem\(favItem, 'live', \{ liveFavorites: true \}\)/);
+    assert.match(home, /App\.playItem\(live, 'live', \{ liveFavorites: row.id === 'favorites' \|\| row.id === 'my-list' \}\)/);
     assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../app/js/experience-ui.js'), 'utf8'),
         /item\.kind === 'live' \? 'Regarder'/);
 });

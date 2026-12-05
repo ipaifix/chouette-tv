@@ -26,7 +26,7 @@ var App = App || {};
         if (kind === 'series') { return I18n.t('Série'); }
         if (kind === 'episode') { return I18n.t('Épisode'); }
         if (kind === 'search-query') { return I18n.t('Recherche'); }
-        return 'TV';
+        return I18n.t('En direct');
     };
 
     App.listSearchHistory = function () {
@@ -143,7 +143,7 @@ var App = App || {};
         }
         var rows = [];
         if (byKind.live.length) {
-            rows.push({ id: 'search-live', title: 'TV', items: byKind.live });
+            rows.push({ id: 'search-live', title: I18n.t('En direct'), items: byKind.live });
         }
         if (byKind.series.length) {
             rows.push({ id: 'search-series', title: I18n.t('Séries'), items: byKind.series });
@@ -240,34 +240,8 @@ var App = App || {};
         App.$searchShellRows.innerHTML = '';
         var q = App.$searchQuery ? App.$searchQuery.value.trim() : '';
         if (App.$searchShellMeta) {
-            if (!q) {
-                App.$searchShellMeta.textContent = App.searchRows.length
-                    ? I18n.t('Recherches récentes · OK pour relancer')
-                    : (App.searchEditing
-                        ? I18n.t('Saisissez une chaîne, un film ou une série')
-                        : I18n.t('OK pour commencer la saisie'));
-            } else if (!App.searchRows.length) {
-                App.$searchShellMeta.textContent = I18n.t('Aucun résultat');
-            } else {
-                App.$searchShellMeta.textContent = App.searchResults.length > 1
-                    ? I18n.t('{n} résultats', { n: App.searchResults.length })
-                    : I18n.t('{n} résultat', { n: App.searchResults.length });
-            }
-        }
-        if (!q) {
-            if (!App.searchRows.length) {
-                var tip = document.createElement('div');
-                tip.className = 'home-empty';
-                tip.textContent = I18n.t('Tape une recherche pour afficher TV, Films et Séries.');
-                App.$searchShellRows.appendChild(tip);
-                return;
-            }
-        } else if (!App.searchRows.length) {
-            var none = document.createElement('div');
-            none.className = 'home-empty';
-            none.textContent = I18n.t('Aucun résultat pour « {query} ».', { query: q });
-            App.$searchShellRows.appendChild(none);
-            return;
+            App.$searchShellMeta.textContent = q && !App.searchRows.length
+                ? I18n.t('Aucun résultat pour « {query} ».', { query: q }) : '';
         }
         for (var i = 0; i < App.searchRows.length; i++) {
             var row = App.searchRows[i];
@@ -287,9 +261,11 @@ var App = App || {};
             var until = Math.min(row.items.length, from + size);
             if (row.items.length > size) {
                 head.textContent += ' · ' + (from + 1) + ' — ' + until + ' / ' + row.items.length;
-                function pageButton(label, target, rowIndex) {
+                function pageButton(label, target, rowIndex, icon) {
                     var pager = document.createElement('button');
                     pager.className = 'search-page-button';
+                    pager.type = 'button';
+                    pager.setAttribute('data-ui-icon', icon);
                     pager.textContent = label;
                     pager.addEventListener('click', function () {
                         App.blurSearchInput();
@@ -298,15 +274,15 @@ var App = App || {};
                     });
                     head.appendChild(pager);
                 }
-                if (from > 0) { pageButton(I18n.t('← Précédents'), Math.max(0, from - size), i); }
-                if (until < row.items.length) { pageButton('Suivants →', until, i); }
+                if (from > 0) { pageButton(I18n.t('Précédents'), Math.max(0, from - size), i, 'previous'); }
+                if (until < row.items.length) { pageButton(I18n.t('Suivants'), until, i, 'next'); }
             }
             for (var j = from; j < until; j++) {
                 var model = row.items[j];
                 var content = model.item;
                 var cardData = content ? { kind: model.kind, item: content,
                     title: App.displayCatalogTitle(content.name || ''),
-                    meta: model.kind === 'live' && App.homeMetaForLive ? App.homeMetaForLive(content) : App.catalogTitleCountry(content.name),
+                    meta: model.kind === 'live' ? '' : App.homeMetaForCatalogItem(content),
                     logo: content.logo || '' } : model;
                 var card = App.createHomeCard(cardData, i, j);
                 track.appendChild(card);
@@ -353,6 +329,9 @@ var App = App || {};
         if (App.$searchQuery) {
             if (!railFocused && f.zone === 'query') {
                 App.$searchQuery.classList.add('focused');
+                if (App.uiState === 'search' && document.activeElement !== App.$searchQuery) {
+                    App.$searchQuery.focus();
+                }
             } else {
                 App.$searchQuery.classList.remove('focused');
             }
@@ -424,10 +403,6 @@ var App = App || {};
         App.$searchQuery.classList.add('is-editing');
         App.$searchQuery.focus();
         try { App.$searchQuery.select(); } catch (e) {}
-        if (App.$searchShellMeta && !App.$searchQuery.value.trim() &&
-            !(App.searchRows || []).length) {
-            App.$searchShellMeta.textContent = I18n.t('Saisissez une chaîne, un film ou une série');
-        }
         App.updateSearchFocusUi();
     };
 
@@ -539,6 +514,7 @@ var App = App || {};
     App.openSeriesFromSearch = function (seriesItem) {
         App.setContentType('series');
         App.openedFromFavorites = false;
+        App.seriesBackFocus = null; /* opened from search: no content row to restore */
         App.activeCategoryId = seriesItem.categoryId || App.activeCategoryId;
         App.activeSeries = seriesItem;
         clearTimeout(App.searchDebounceTimer);
@@ -625,9 +601,9 @@ var App = App || {};
         var rows = App.searchRows || [];
 
         if (f.zone === 'query') {
-            if (dCol < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
+            if (dRow < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
                 App.blurSearchInput();
-                App.focusShellRail(App.homeFocus.railIndex);
+                App.focusShellRail(App.currentShellRailIndex());
                 return;
             }
             if (dRow > 0 && rows.length) {
@@ -643,10 +619,7 @@ var App = App || {};
         }
 
         if (dCol < 0 && f.itemIndex <= 0) {
-            if (App.usesBrowseShell && App.usesBrowseShell()) {
-                App.focusShellRail(App.homeFocus.railIndex);
-                return;
-            }
+            if (App.usesBrowseShell && App.usesBrowseShell()) { return; }
             f.zone = 'query';
             App.searchShellFocus = f;
             App.updateSearchFocusUi();
@@ -693,6 +666,12 @@ var App = App || {};
                 e.preventDefault();
                 return;
             }
+            if ((e.keyCode === App.KEY.UP || (e.keyCode === 9 && e.shiftKey)) &&
+                App.usesBrowseShell && App.usesBrowseShell()) {
+                App.moveSearchFocus(-1, 0);
+                e.preventDefault();
+                return;
+            }
             if (e.keyCode === App.KEY.ENTER) {
                 App.blurSearchInput();
                 var typedEnter = App.$searchQuery ? App.$searchQuery.value.trim() : '';
@@ -720,6 +699,13 @@ var App = App || {};
         }
 
         switch (e.keyCode) {
+            case 9:
+                if (e.shiftKey && App.usesBrowseShell && App.usesBrowseShell()) {
+                    App.blurSearchInput();
+                    App.focusShellRail(App.currentShellRailIndex());
+                    e.preventDefault();
+                }
+                break;
             case App.KEY.UP:
                 App.moveSearchFocus(-1, 0);
                 e.preventDefault();

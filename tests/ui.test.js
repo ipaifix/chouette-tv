@@ -144,6 +144,51 @@ test('Settings stays the active rail destination even when the underlying menu i
         ]
     });
     assert.equal(App.currentShellRailIndex(), 3);
+    App.listLevel = 'search';
+    assert.equal(App.currentShellRailIndex(), 3);
+});
+
+test('rail focus matches the DOM in every shell surface and exposes one current destination', () => {
+    for (const uiState of ['browse', 'search', 'settings']) {
+        const document = { activeElement: null };
+        const buttons = Array.from({ length: 3 }, () => {
+            const classes = new Set(['home-rail-btn']);
+            const attrs = new Map();
+            return {
+                classList: { contains: value => classes.has(value),
+                    add: value => classes.add(value), remove: value => classes.delete(value) },
+                setAttribute: (name, value) => attrs.set(name, value),
+                removeAttribute: name => attrs.delete(name),
+                getAttribute: name => attrs.get(name),
+                focus() { document.activeElement = this; }
+            };
+        });
+        const { App } = loadUi(['home-ui.js'], { document });
+        Object.assign(App, { uiState, $homeRailNav: { children: buttons },
+            homeFocus: { zone: 'rail', railIndex: 2 },
+            clampHomeFocus() {}, currentShellRailIndex() { return 0; },
+            shellRailAvailable(index) { return index !== 1; } });
+        App.updateRailFocusUi();
+        assert.equal(document.activeElement, buttons[2]);
+        assert.deepEqual(buttons.map(button => button.tabIndex), [-1, -1, 0]);
+        assert.deepEqual(buttons.map(button => button.getAttribute('aria-current')), ['page', undefined, undefined]);
+        App.currentShellRailIndex = () => 2;
+        App.homeFocus.zone = 'content';
+        App.updateRailFocusUi();
+        assert.deepEqual(buttons.map(button => button.getAttribute('aria-current')), [undefined, undefined, 'page']);
+    }
+});
+
+test('moving along the rail preserves the title of the displayed catalogue', () => {
+    const { App } = loadUi(['browse.js']);
+    Object.assign(App, { listLevel: 'categories', contentType: 'vod', focusedIndex: 0,
+        $listMode: {}, $listTitle: {}, isHomeDash: () => false,
+        isShellRailFocused: () => true, homeFocus: { railIndex: 0 },
+        HOME_RAIL: [{ action: 'guide', label: 'Guide TV' }],
+        typeLabel: () => 'Films', browseRowAt: () => ({ kind: 'category', label: 'Tous les films' }) });
+    App.updateBrowseContextHeader();
+    assert.equal(App.$listMode.textContent, 'Films');
+    assert.equal(App.$listTitle.textContent, 'Tous les films');
 });
 
 test('the browse shell exposes one global Search entry instead of duplicating it in categories', () => {
@@ -193,10 +238,11 @@ test('the guide row keeps flex layout despite the generic feature-button rule', 
     assert.match(css, /\.feature-panel\s*>\s*\.guide-row\s*\{[^}]*display\s*:\s*flex\s*;/);
 });
 
-test('live browse hints describe the direct action performed by OK', () => {
-    const browse = fs.readFileSync(path.join(__dirname, '../app/js/browse.js'), 'utf8');
-    assert.doesNotMatch(browse, /chaînes\s*·\s*OK ouvrir les options/i);
-    assert.match(browse, /countLabel\(subCount, I18n\.t\('chaîne'\)[\s\S]*OK regarder/i);
+test('the app does not ship remote-control instructions in its markup or translations', () => {
+    const markup = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
+    const translations = fs.readFileSync(path.join(__dirname, '../app/js/i18n.js'), 'utf8');
+    assert.doesNotMatch(markup, /id="(?:[^"]*-hint|channel-list-keys)"/);
+    assert.doesNotMatch(translations.split('var TABLES = ')[1], /\b(?:OK|BACK)\s+|CH\+\/-|appuyez sur une touche/i);
 });
 
 test('playback opened from Search restores the same query and focused result', () => {
@@ -267,6 +313,18 @@ test('first launch Back opens the quit confirmation instead of an empty home', (
     assert.equal(exit, 1);
 });
 
+test('wizard Back without a catalogue opens the quit confirmation', () => {
+    const { App } = loadUi(['setup-wizard.js']);
+    let exit = 0;
+    Object.assign(App, {
+        wizardFocusables: [], hasCatalogContent: () => false,
+        playingItem: () => null, showExit() { exit++; },
+        blurWizardInputs() {}
+    });
+    App.hideSetupWizard();
+    assert.equal(exit, 1);
+});
+
 test('home live-channel logos preserve their aspect ratio', () => {
     const css = fs.readFileSync(path.join(__dirname, '../app/css/style.css'), 'utf8');
     const rule = css.match(/\.home-card\.is-live \.home-card-art img\s*\{([^}]*)\}/);
@@ -290,7 +348,7 @@ test('home favorites show only the current programme below the channel logo', ()
 
     App.buildHomeRows();
 
-    assert.equal(App.homeRows[0].id, 'fav-live');
+    assert.equal(App.homeRows[0].id, 'my-list');
     assert.deepEqual(Array.from(App.homeRows[0].items, item => [item.title, item.meta]), [
         ['Le journal', ''],
         ['Programme indisponible', '']

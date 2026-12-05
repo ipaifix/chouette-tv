@@ -1,6 +1,6 @@
 # Interface screenshots
 
-Captured from the real Chouette TV interface in a desktop browser at 1920 × 1080 on 15 October 2026. The interface remains in French. Images demonstrate navigation, not physical-TV playback validation.
+Captured from the real Chouette TV interface in a desktop browser at 1920 × 1080 on 15 October 2026. The UI supports French, English and Dutch; these captures may be in any of those languages. Images demonstrate navigation, not physical-TV playback validation.
 
 Catalogue data comes from `node tests/preview.js --gallery`: 20 fictional channels, 24 films and 18 series, with original geometric SVG artwork generated locally by the fixture server. The guide uses the standard demo programmes. No private IPTV source, real account, personal photograph or third-party film poster is used.
 

@@ -151,7 +151,16 @@ var App = App || {};
         }
     };
 
-    App.promoteLivePreviewToWatch = function () {
+    App.promoteLivePreviewToWatch = function (favorites) {
+        var item = App.playingItem();
+        if (item && item.kind === 'live') {
+            App.setLiveZapList(item, favorites);
+            App.playingIndex = App.findZapIndexByUrl(item.url);
+            if (App.playingIndex < 0) {
+                App.zapList = [item];
+                App.playingIndex = 0;
+            }
+        }
         App.clearLivePreviewTimer();
         App.livePreviewActive = false;
         App.livePreviewUrl = '';
@@ -278,7 +287,7 @@ var App = App || {};
         }, App.LIVE_PREVIEW_DEBOUNCE_MS);
     };
 
-    App.onLivePreviewPlayerStatus = function (state) {
+    App.onLivePreviewPlayerStatus = function (state, detail) {
         if (!App.livePreviewActive) { return; }
         if (state === 'playing') {
             App.applyLivePreviewDisplayRect();
@@ -287,7 +296,11 @@ var App = App || {};
             App.setLivePreviewPlayingUi(false);
             App.setLivePreviewLoadingUi(true);
             if (App.$livePreviewPlaceholder) {
-                App.$livePreviewPlaceholder.textContent = state === 'error' ? I18n.t('Aperçu indisponible') : I18n.t('Aperçu');
+                var incompatible = I18n.t('Codecs incompatibles avec ce navigateur');
+                var unsupported = I18n.t('Ce navigateur ne peut pas lire cette vidéo');
+                App.$livePreviewPlaceholder.textContent = state === 'error'
+                    ? (detail === incompatible || detail === unsupported ? detail : I18n.t('Aperçu indisponible'))
+                    : I18n.t('Aperçu');
             }
         }
         /* buffering: stay quiet — browse uses placeholder, not the watch toast. */

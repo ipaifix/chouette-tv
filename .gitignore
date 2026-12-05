@@ -8,6 +8,18 @@ creeds.ignore
 app/.tizen-rds/
 .DS_Store
 
+# Local agent instructions (not for the public repo)
+AGENTS.md
+
+# Local IDE state (Tizen plugin project pointer)
+.vscode/
+
+# Local-only preview server patch (port bind for Docker)
+tests/preview.local.js
+
+# Synthesized demo media generated locally by tests/fixtures/build.js
+tests/fixtures/generated/
+
 # Private branding, source accounts, reports, drafts and generated variants
 private/
 dist/
@@ -30,3 +42,6 @@ store/*.jpg
 store/*.pdf
 docs/audit-netflix-light-2026-10-06.md
 docs/*.jpg
+
+# Local design references, screenshots and review tooling
+/.impeccable/

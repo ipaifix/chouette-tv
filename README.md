@@ -4,7 +4,7 @@
 
 An IPTV player for **Samsung Smart TVs running Tizen**, designed for remote-control navigation. Browse live TV, movies and series, explore the programme guide, and keep separate local viewing profiles.
 
-Chouette TV includes **no channels, playlists, subscriptions or source accounts**. Connect your own source in Settings on first launch. The interface is available in French, English and Dutch. You can change the language in Settings.
+Chouette TV includes **no channels, playlists, subscriptions or source accounts**. A setup wizard on first launch asks for the interface language, source type (Xtream or M3U), credentials and a local profile name. You can change these later in Settings. The interface is available in French, English and Dutch.
 
 [Install on your Samsung TV](docs/INSTALLATION.md) · [Screenshots](#screenshots) · [Build and customize](#development-and-customization)
 
@@ -62,7 +62,7 @@ Automatic next episodes are off by default and configurable per profile. Catch-u
 
 Xtream takes priority over a playlist. The app displays a compatible saved catalogue at startup, or loads from the source when no cache is available. **Réglages → Actualiser le catalogue** refreshes it manually. Failed requests preserve available data where possible; unavailable Xtream sections can leave a partial catalogue.
 
-Settings, credentials, profiles and viewing data stay on the device. **Credentials are not encrypted by the application**, and development reinstalls may retain files. See [privacy](docs/PRIVACY.md) (French). No Chouette TV account or project telemetry service is included.
+Settings, credentials, profiles and viewing data stay on the device. **Credentials are not encrypted by the application**. Files now use app-private storage. **Réglages → Données et confidentialité** provides a confirmed data-erasure action, including known shared files from older development versions. Uninstall behaviour still requires validation on target TVs. See [privacy](docs/PRIVACY.md) (French). No Chouette TV account or project telemetry service is included.
 
 ## Development and customization
 

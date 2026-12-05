@@ -45,14 +45,14 @@ test('the entire offline snapshot omits authenticated URLs and rebuilds them fro
     const catalog = empty();
     Object.assign(catalog, { base: 'https://provider.invalid', username: 'synthetic-user', password: 'synthetic-secret',
         epgUrl: 'https://provider.invalid/xmltv.php?password=synthetic-secret' });
-    catalog.live.items = [{ kind: 'live', streamId: '7', id: 'epg-7', name: 'Seven', url: Xtream.liveStreamUrl(catalog.base, catalog.username, catalog.password, '7'), _searchText: 'seven' }];
+    catalog.live.items = [{ kind: 'live', streamId: '7', id: 'epg-7', name: 'Seven', url: Xtream.liveStreamUrl(catalog.base, catalog.username, catalog.password, '7', Xtream.liveFormat()), _searchText: 'seven' }];
     catalog.vod.items = [{ kind: 'vod', streamId: '8', name: 'Film', extension: 'mkv', url: Xtream.movieUrl(catalog.base, catalog.username, catalog.password, '8', 'mkv') }];
     App.persistCatalogCache('opaque', catalog);
     assert.doesNotMatch(JSON.stringify(saved), /synthetic-user|synthetic-secret|_searchText|xmltv\.php/);
     assert.equal(catalog.live.items[0].url.includes('synthetic-secret'), true, 'active model remains playable');
     App.xtreamFromStorage = () => ({ server: catalog.base, user: 'new-user', pass: 'new-pass' });
     App.restoreCatalogUrls(saved.catalog);
-    assert.equal(saved.catalog.live.items[0].url, 'https://provider.invalid/live/new-user/new-pass/7.ts');
+    assert.equal(saved.catalog.live.items[0].url, 'https://provider.invalid/live/new-user/new-pass/7.' + Xtream.liveFormat());
     assert.equal(saved.catalog.vod.items[0].url, 'https://provider.invalid/movie/new-user/new-pass/8.mkv');
 });
 
@@ -141,6 +141,60 @@ test('HTTP cancellation aborts the transport silently and late callbacks cannot 
     assert.equal(aborted, 1); assert.equal(published, 0);
 });
 
+test('xtream categories accept the stream_id/name convention so real servers are not "Category N"', async () => {
+    const { Xtream } = load(['xtream'], { Http: { get(url, options, done) {
+        const action = new URL(url).searchParams.get('action');
+        setTimeout(() => done(JSON.stringify({
+            get_live_categories: [{ num: '0', name: 'Sport', stream_id: '21', stream_icon: 'https://example.invalid/s.png' }],
+            get_vod_categories: [{ num: '0', name: 'Action', stream_id: '21' }],
+            get_series_categories: [{ category_id: '1', category_name: 'Drama' }],
+            get_live_streams: [{ stream_id: 1, name: 'Ch1', category_id: '21' }],
+            get_vod_streams: [{ stream_id: 2, name: 'Film', category_id: '21' }],
+            get_series: [{ series_id: 3, name: 'Serie', category_id: '1' }]
+        }[action] || [])), 0);
+        return () => {};
+    } } });
+    const catalog = await new Promise((resolve, reject) => Xtream.load('https://example.invalid', 'u', 'p', {}, resolve, reject));
+    assert.deepEqual(plain(catalog.vod.categories), [{ id: '21', name: 'Action' }]);
+    assert.deepEqual(plain(catalog.live.categories), [{ id: '21', name: 'Sport' }]);
+    assert.deepEqual(plain(catalog.series.categories), [{ id: '1', name: 'Drama' }]);
+});
+
+test('incremental xtream load keeps real category names when the category list wins over streams', async () => {
+    let finishVodStreams;
+    const vodProgress = [];
+    const { Xtream } = load(['data-jobs', 'xtream'], { Http: { get(url, options, done) {
+        const action = new URL(url).searchParams.get('action');
+        const payloads = {
+            get_live_streams: [{ stream_id: 1, name: 'Ch1', category_id: '21' }],
+            get_vod_streams: [{ stream_id: 2, name: 'Film', category_id: '21' }],
+            get_series: [{ series_id: 3, name: 'Serie', category_id: '1' }],
+            get_live_categories: [{ num: '0', name: 'Sport', stream_id: '21' }],
+            get_vod_categories: [{ num: '0', name: 'Action', stream_id: '21' }],
+            get_series_categories: [{ num: '0', name: 'Drama', stream_id: '1' }]
+        };
+        const respond = () => done(JSON.stringify(payloads[action] || []));
+        if (action === 'get_vod_streams') { finishVodStreams = respond; }
+        else {
+            setTimeout(() => {
+                respond();
+                if (action === 'get_vod_categories') { finishVodStreams(); }
+            }, 0);
+        }
+        return () => {};
+    } } });
+    const catalog = await new Promise((resolve, reject) => Xtream.load('https://example.invalid', 'u', 'p', {
+        incremental: true,
+        onProgress: value => {
+            if (value.vod.items.length) { vodProgress.push(plain(value.vod.categories)); }
+        }
+    }, resolve, reject));
+    assert.deepEqual(vodProgress, [[{ id: '21', name: 'Action' }]]);
+    assert.deepEqual(plain(catalog.vod.categories), [{ id: '21', name: 'Action' }]);
+    assert.deepEqual(plain(catalog.live.categories), [{ id: '21', name: 'Sport' }]);
+    assert.deepEqual(plain(catalog.series.categories), [{ id: '1', name: 'Drama' }]);
+});
+
 test('incremental JSON reader handles escaped delimiters and yields without retaining raw records', async () => {
     const { DataJobs } = load(['data-jobs']);
     const input = Array.from({ length: 3000 }, (_, i) => ({ id: i, name: 'comma, ] } \\" quote', ignored: { deep: [1, 2] } }));
@@ -202,15 +256,15 @@ test('journal cache writes and reads small batches and rejects interrupted snaps
 });
 
 test('a failed journal promotion leaves the previous offline snapshot untouched', async () => {
-    const old = 'previous working cache', files = new Map([['/documents/chouette-tv-catalog.jsonl', old]]);
-    const file = name => ({ fullPath: '/documents/' + name, openStream(mode, done) {
+    const old = 'previous working cache', files = new Map([['/wgt-private/chouette-tv-catalog.jsonl', old]]);
+    const file = name => ({ fullPath: '/wgt-private/' + name, openStream(mode, done) {
         files.set(this.fullPath, ''); const pathname = this.fullPath;
         done({ write(chunk) { files.set(pathname, files.get(pathname) + chunk); }, close() {} });
     } });
-    const dir = { fullPath: '/documents', resolve: file, createFile: file, moveTo(from, to, overwrite, done, fail) { fail(); } };
+    const dir = { fullPath: '/wgt-private', resolve: file, createFile: file, moveTo(from, to, overwrite, done, fail) { fail(); } };
     const { Storage } = load(['data-jobs', 'storage'], { tizen: { filesystem: { resolve(name, done) { done(dir); } } } });
     const ok = await new Promise(resolve => Storage.saveCatalogCache({ fingerprint: 'new', catalog: empty() }, resolve));
-    assert.equal(ok, false); assert.equal(files.get('/documents/chouette-tv-catalog.jsonl'), old);
+    assert.equal(ok, false); assert.equal(files.get('/wgt-private/chouette-tv-catalog.jsonl'), old);
 });
 
 test('background suspension stops guide/history/follow work and invalidates old requests', () => {
@@ -294,8 +348,9 @@ test('imported indices remain consistent with full indexing after normalization 
 });
 
 test('unavailable rail destinations are skipped while M3U retains the shared shell', () => {
-    const { App } = load(['home-ui']);
+    const { App } = load(['home-ui'], { document: { getElementById: () => null } });
     Object.assign(App, { HOME_RAIL: [{ action: 'home' }, { action: 'type', type: 'vod' }, { action: 'search' }],
+        useTypeMenu: () => true,
         hasCatalogContent: () => true, catalogItems: type => type === 'live' ? [{}] : [],
         homeFocus: { zone: 'rail', railIndex: 0 }, isHomeDash: () => false,
         updateRailFocusUi() {}, updateShellKeysHint() {} });
@@ -307,7 +362,7 @@ test('replacing a catalog request cancels its transport and settles its settings
     let aborts = 0, settled = 0;
     const { App } = load(['boot'], {
         Storage: { KEYS: { playlistUrl: 'url' }, get: () => '' },
-        Xtream: { load: () => () => { aborts++; } }
+        Xtream: { load: () => () => { aborts++; }, liveFormat: () => 'ts' }
     });
     Object.assign(App, { catalogSourceFingerprint: () => 'source',
         xtreamFromStorage: () => ({ server: 'https://example.invalid', user: 'demo', pass: 'test' }), toast() {} });

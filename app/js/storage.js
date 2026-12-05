@@ -1,4 +1,4 @@
-/* Persistent settings: localStorage + tizen.preference + documents/ file.
+/* Persistent settings: localStorage + tizen.preference + app-private files.
  * Each build has its own namespace; legacy migration is explicitly opt-in. */
 var Storage = (function () {
     'use strict';
@@ -12,7 +12,7 @@ var Storage = (function () {
         'playlistUrl', 'epgUrl',
         'xtreamServer', 'xtreamUser', 'xtreamPass',
         'resumeMap', 'prefAudioLang', 'prefSubLang',
-        'favChannels', 'favSeries', 'searchHistory', 'followedSeries',
+        'favChannels', 'favSeries', 'searchHistory', 'followedSeries', 'watchLater',
         'profileRegistry', 'profileMigration', 'viewers',
         'menuType', 'menuLevel', 'menuCat', 'menuFocus', 'menuExpanded',
         'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang'
@@ -27,16 +27,17 @@ var Storage = (function () {
     }
 
     var SETTINGS_FILE_NAME = brand.storageNamespace + '-settings.json';
-    var SETTINGS_FILE = 'documents/' + SETTINGS_FILE_NAME;
+    var PRIVATE_ROOT = 'wgt-private';
+    var SETTINGS_FILE = PRIVATE_ROOT + '/' + SETTINGS_FILE_NAME;
     var SETTINGS_FILE_NAME_LEGACY = brand.legacyStorageNamespace ? brand.legacyStorageNamespace + '-settings.json' : '';
-    var SETTINGS_FILE_LEGACY = SETTINGS_FILE_NAME_LEGACY ? 'documents/' + SETTINGS_FILE_NAME_LEGACY : '';
+    var SETTINGS_FILE_LEGACY = SETTINGS_FILE_NAME_LEGACY ? PRIVATE_ROOT + '/' + SETTINGS_FILE_NAME_LEGACY : '';
 
     /* Catalogue snapshot (live/vod/series) — fichier séparé, trop gros pour settings. */
     var CATALOG_FILE_NAME = brand.storageNamespace + '-catalog.json';
-    var CATALOG_FILE = 'documents/' + CATALOG_FILE_NAME;
+    var CATALOG_FILE = PRIVATE_ROOT + '/' + CATALOG_FILE_NAME;
     var CATALOG_LS_KEY = PREFIX_NEW + 'catalogCache';
     var CATALOG_JOURNAL_NAME = brand.storageNamespace + '-catalog.jsonl';
-    var CATALOG_JOURNAL = 'documents/' + CATALOG_JOURNAL_NAME;
+    var CATALOG_JOURNAL = PRIVATE_ROOT + '/' + CATALOG_JOURNAL_NAME;
     var CATALOG_PENDING_NAME = brand.storageNamespace + '-catalog.pending.jsonl';
     var catalogWriting = false;
     var catalogPending = null;
@@ -45,16 +46,17 @@ var Storage = (function () {
         KEYS.playlistUrl, KEYS.epgUrl,
         KEYS.xtreamServer, KEYS.xtreamUser, KEYS.xtreamPass,
         KEYS.resumeMap, KEYS.prefAudioLang, KEYS.prefSubLang,
-        KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries,
+        KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater,
         KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang
     ];
     var PROFILE_KEYS = [KEYS.resumeMap, KEYS.favChannels, KEYS.favSeries,
-        KEYS.searchHistory, KEYS.followedSeries];
+        KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater];
 
     var storeCache = Object.create(null);
     var fileFlushTimer = null;
     var fileFlushInProgress = false;
     var fileFlushAgain = false;
+    var resetting = false, resetBusy = false, classicWrites = 0;
 
     function hasTizenPreference() {
         return typeof tizen !== 'undefined' && tizen.preference &&
@@ -74,6 +76,7 @@ var Storage = (function () {
     }
 
     function readRaw(key) {
+        if (resetting) { return ''; }
         if (Object.prototype.hasOwnProperty.call(storeCache, key)) {
             return storeCache[key];
         }
@@ -114,6 +117,7 @@ var Storage = (function () {
     }
 
     function writeRaw(key, value) {
+        if (resetting) { return; }
         value = value == null ? '' : String(value);
         /* Keep empty values too: a failed deletion must not revive stale storage. */
         storeCache[key] = value;
@@ -159,6 +163,7 @@ var Storage = (function () {
     }
 
     function applySettingsObject(obj, onlyIfEmpty) {
+        if (resetting) { return; }
         if (!obj || typeof obj !== 'object') { return; }
         var k;
         for (k in obj) {
@@ -182,7 +187,7 @@ var Storage = (function () {
 
     function isScopedKey(key) {
         return key.indexOf(PREFIX_NEW) === 0 &&
-            /^profile\.[0-9a-f]{16}\.(resumeMap|favChannels|favSeries|searchHistory|followedSeries)$/.test(key.substring(PREFIX_NEW.length));
+            /^profile\.[0-9a-f]{16}\.(resumeMap|favChannels|favSeries|searchHistory|followedSeries|watchLater)$/.test(key.substring(PREFIX_NEW.length));
     }
 
     function parseRegistry(raw) {
@@ -287,6 +292,7 @@ var Storage = (function () {
     function flush() {
         clearTimeout(fileFlushTimer);
         fileFlushTimer = null;
+        if (resetting) { return; }
         if (fileFlushInProgress) {
             fileFlushAgain = true;
             return;
@@ -309,6 +315,7 @@ var Storage = (function () {
     }
 
     function scheduleFlush() {
+        if (resetting) { return; }
         clearTimeout(fileFlushTimer);
         fileFlushTimer = setTimeout(flush, 50);
     }
@@ -383,10 +390,13 @@ var Storage = (function () {
     }
 
     function writeNamedFileClassic(fileName, json, done) {
+        if (resetting) { if (done) { done(false); } return; }
+        classicWrites++;
         var completed = false;
         function finish(ok) {
             if (completed) { return; }
             completed = true;
+            classicWrites--;
             if (done) { done(ok); }
         }
         if (!hasTizenFilesystem() || typeof tizen.filesystem.resolve !== 'function') {
@@ -418,7 +428,7 @@ var Storage = (function () {
             }
         }
         try {
-            tizen.filesystem.resolve('documents', resolved, function () { finish(false); }, 'rw');
+            tizen.filesystem.resolve(PRIVATE_ROOT, resolved, function () { finish(false); }, 'rw');
         } catch (eResolve) {
             if (completed) { throw eResolve; }
             finish(false);
@@ -444,6 +454,7 @@ var Storage = (function () {
     }
 
     function saveCatalogCache(payload, done) {
+        if (resetting) { if (done) { done(false); } return; }
         var size = 0;
         ['live', 'vod', 'series'].forEach(function (type) {
             size += payload && payload.catalog && payload.catalog[type] && payload.catalog[type].items.length || 0;
@@ -506,7 +517,7 @@ var Storage = (function () {
         /* Never truncate the working cache. Only replace it after the temporary journal is closed. */
         if (!hasTizenFilesystem() || typeof tizen.filesystem.resolve !== 'function') { finish(false); return; }
         try {
-            tizen.filesystem.resolve('documents', function (dir) {
+            tizen.filesystem.resolve(PRIVATE_ROOT, function (dir) {
                 if (typeof dir.moveTo !== 'function') { finish(false); return; }
                 var file;
                 try { file = dir.resolve(CATALOG_PENDING_NAME); }
@@ -517,7 +528,10 @@ var Storage = (function () {
                 try {
                     file.openStream('w', function (opened) {
                         stream = opened;
-                        DataJobs.writeCatalog(payload, function (chunk) { stream.write(chunk); }, function () {
+                        DataJobs.writeCatalog(payload, function (chunk) {
+                            if (resetting) { throw new Error('Storage reset'); }
+                            stream.write(chunk);
+                        }, function () {
                             try { stream.close(); stream = null; }
                             catch (eClose) { finish(false); return; }
                             try {
@@ -555,7 +569,7 @@ var Storage = (function () {
                                 else { loadLegacyCatalogCache(done); }
                             }, function (item, type) {
                                 if (typeof Xtream === 'undefined' || !base || !user || !pass) { return item; }
-                                if (type === 'live') { item.url = Xtream.liveStreamUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, 'ts'); }
+                                if (type === 'live') { item.url = Xtream.liveStreamUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, Xtream.liveFormat()); }
                                 if (type === 'vod') { item.url = Xtream.movieUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, item.extension); }
                                 return item;
                             });
@@ -591,6 +605,92 @@ var Storage = (function () {
         });
     }
 
+    /* Freeze writers until page reload, drain in-flight writes, then delete only
+     * this build's namespaces. Never read shared documents during startup: an
+     * old development file must not resurrect credentials after reinstall. */
+    function clearAll(done) {
+        if (resetBusy) { return; }
+        resetBusy = true;
+        var keys = Object.keys(storeCache).concat(SETTINGS_KEYS, [CATALOG_LS_KEY]);
+        Object.keys(KEYS).forEach(function (name) { keys.push(KEYS[name]); });
+        keys = keys.concat(parseRegistry(readRaw(KEYS.profileRegistry)));
+        resetting = true;
+        clearTimeout(fileFlushTimer); fileFlushTimer = null; fileFlushAgain = false;
+        if (catalogPending && catalogPending.done) { catalogPending.done(false); }
+        catalogPending = null;
+        var completed = false, ok = true;
+        function finish(success) {
+            if (completed) { return; }
+            completed = true; resetBusy = false; clearTimeout(timeout);
+            storeCache = Object.create(null);
+            if (done) { done(success); }
+        }
+        var timeout = setTimeout(function () { finish(false); }, 10000);
+        function owned(key) {
+            return typeof key === 'string' && (key.indexOf(PREFIX_NEW) === 0 ||
+                (PREFIX_OLD && key.indexOf(PREFIX_OLD) === 0));
+        }
+        function removeValues() {
+            try {
+                var local = window.localStorage;
+                for (var j = 0; j < local.length; j++) { keys.push(local.key(j)); }
+                if (hasTizenPreference() && typeof tizen.preference.getAll === 'function') {
+                    tizen.preference.getAll().forEach(function (entry) { keys.push(entry.key); });
+                }
+            } catch (eList) { ok = false; }
+            var original = keys.slice();
+            original.forEach(function (key) { var legacy = legacyKeyFor(key); if (legacy) { keys.push(legacy); } });
+            keys.filter(function (key, index) { return owned(key) && keys.indexOf(key) === index; }).forEach(function (key) {
+                try { window.localStorage.removeItem(key); } catch (eLocal) { ok = false; }
+                if (hasTizenPreference()) {
+                    try {
+                        if (tizen.preference.exists(key)) { tizen.preference.remove(key); }
+                    } catch (ePref) { ok = false; }
+                }
+            });
+        }
+        function removeFiles() {
+            if (!hasTizenFilesystem()) { finish(ok); return; }
+            var names = [], roots = [PRIVATE_ROOT, 'documents'];
+            [brand.storageNamespace, brand.legacyStorageNamespace].forEach(function (namespace) {
+                if (!namespace) { return; }
+                ['-settings.json', '-catalog.json', '-catalog.jsonl', '-catalog.pending.jsonl'].forEach(function (suffix) {
+                    names.push(namespace + suffix);
+                });
+            });
+            function nextRoot() {
+                if (completed) { return; }
+                if (!roots.length) { finish(ok); return; }
+                var root = roots.shift();
+                try {
+                    tizen.filesystem.resolve(root, function (dir) {
+                        var queue = names.slice();
+                        function nextFile() {
+                            if (completed) { return; }
+                            if (!queue.length) { nextRoot(); return; }
+                            var file;
+                            try { file = dir.resolve(queue.shift()); }
+                            catch (eMissing) { if (!eMissing || eMissing.name !== 'NotFoundError') { ok = false; } nextFile(); return; }
+                            try { dir.deleteFile(file.fullPath, nextFile, function () { ok = false; nextFile(); }); }
+                            catch (eDelete) { ok = false; nextFile(); }
+                        }
+                        nextFile();
+                    }, function (error) {
+                        if (!error || error.name !== 'NotFoundError') { ok = false; }
+                        nextRoot();
+                    }, 'rw');
+                } catch (eRoot) { ok = false; nextRoot(); }
+            }
+            nextRoot();
+        }
+        function drain() {
+            if (completed) { return; }
+            if (fileFlushInProgress || catalogWriting || classicWrites) { setTimeout(drain, 10); return; }
+            removeValues(); removeFiles();
+        }
+        drain();
+    }
+
     return {
         KEYS: KEYS,
         LEGACY_KEYS: LEGACY_KEYS,
@@ -602,6 +702,7 @@ var Storage = (function () {
         scopedKey: scopedKey,
         flush: flush,
         hydrate: hydrate,
+        clearAll: clearAll,
         saveCatalogCache: saveCatalogCache,
         loadCatalogCache: loadCatalogCache
     };

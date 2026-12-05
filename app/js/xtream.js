@@ -70,6 +70,19 @@ var Xtream = (function () {
         seriesInfoCache = Object.create(null);
     }
 
+    function isTizenAvplay() {
+        try {
+            return typeof webapis === 'object' && !!webapis.avplay;
+        } catch (unavailable) {
+            return false;
+        }
+    }
+
+    /* Browsers play HLS (.m3u8); the Tizen AVPlay transport expects raw .ts. */
+    function liveFormat() {
+        return isTizenAvplay() ? 'ts' : 'm3u8';
+    }
+
     function liveStreamUrl(base, user, pass, streamId, format) {
         var ext = (format === 'm3u8') ? 'm3u8' : 'ts';
         return base + '/live/' + encodeURIComponent(user) + '/' + encodeURIComponent(pass) +
@@ -126,9 +139,13 @@ var Xtream = (function () {
         if (catData && catData.length) {
             for (i = 0; i < catData.length; i++) {
                 var cat = catData[i];
-                if (!cat || cat.category_id == null) { continue; }
-                var cid = String(cat.category_id);
-                var cname = cat.category_name || ('Category ' + cid);
+                if (!cat) { continue; }
+                /* Real Xtream servers return { num, name, stream_id, stream_icon };
+                   some forks use { category_id, category_name }. Accept both. */
+                var rawId = cat.category_id != null ? cat.category_id : (cat.stream_id != null ? cat.stream_id : null);
+                if (rawId == null || rawId === '') { continue; }
+                var cid = String(rawId);
+                var cname = cat.category_name || cat.name || ('Category ' + cid);
                 catMap[cid] = cname;
                 categories.push({ id: cid, name: cname });
             }
@@ -207,6 +224,7 @@ var Xtream = (function () {
                 logo: s.stream_icon || '',
                 extension: ext,
                 addedAt: parseAddedAt(s),
+                originalLanguage: typeof s.original_language === 'string' ? s.original_language.trim() : '',
                 userAgent: '',
                 referrer: ''
             });
@@ -228,6 +246,7 @@ var Xtream = (function () {
                 categoryId: s.category_id != null ? String(s.category_id) : '',
                 logo: s.cover || '',
                 addedAt: parseAddedAt(s),
+                originalLanguage: typeof s.original_language === 'string' ? s.original_language.trim() : '',
                 userAgent: '',
                 referrer: ''
             });
@@ -259,7 +278,7 @@ var Xtream = (function () {
             return loadIncremental(base, user, pass, opts, onDone, onError);
         }
 
-        var format = opts.format || 'ts';
+        var format = opts.format || liveFormat();
         var pending = 6;
         var liveCats = { data: [] };
         var liveStreams = null;
@@ -371,6 +390,7 @@ var Xtream = (function () {
     function loadIncremental(base, user, pass, opts, onDone, onError) {
         var cancelled = false, active = 0, completed = 0, next = 0;
         var cancellations = [], failed = [], success = 0, finished = false;
+        var categoryData = { live: [], vod: [], series: [] };
         var cat = { live: { items: [], categories: [] }, vod: { items: [], categories: [] },
             series: { items: [], categories: [] }, base: base, username: user, password: pass,
             epgUrl: epgUrl(base, user, pass), partialTypes: failed };
@@ -390,7 +410,7 @@ var Xtream = (function () {
             if (completed === jobs.length) {
                 finished = true;
                 ['live', 'vod', 'series'].forEach(function (type) {
-                    cat[type].categories = buildCategories(cat[type].categories, cat[type].items, cat[type]._categoryCounts);
+                    cat[type].categories = buildCategories(categoryData[type], cat[type].items, cat[type]._categoryCounts);
                 });
                 if (!success) { onError(I18n.t('Xtream : aucun contenu disponible')); }
                 else { onDone(cat); }
@@ -401,13 +421,13 @@ var Xtream = (function () {
             var type = job[0], categories = job[2];
             function settle(items, error) {
                 if (cancelled) { return; }
-                if (categories) { cat[type].categories = items || []; }
+                if (categories) { categoryData[type] = items || []; }
                 else {
                     cat[type].items = items || [];
                     if (error) { failed.push(type); }
                     else {
                         if (items.length) { success++; }
-                        cat[type].categories = buildCategories([], items, cat[type]._categoryCounts);
+                        cat[type].categories = buildCategories(categoryData[type], items, cat[type]._categoryCounts);
                         if (items.length && opts.onProgress) { opts.onProgress(cat); }
                     }
                 }
@@ -522,7 +542,7 @@ var Xtream = (function () {
                 var episodes = [];
                 for (var e = 0; e < eps.length; e++) {
                     var ep = eps[e];
-                    if (!ep || ep.id == null) { continue; }
+                    if (!ep || ep.id == null || String(ep.id).trim() === '') { continue; }
                     var ext = ep.container_extension || 'mp4';
                     var epNum = ep.episode_num != null ? ep.episode_num : (e + 1);
                     var title = ep.title || ep.name || ('Episode ' + epNum);
@@ -543,6 +563,9 @@ var Xtream = (function () {
                     });
                 }
                 if (!episodes.length) { continue; }
+                episodes.sort(function (a, b) {
+                    return (parseInt(a.episodeNum, 10) || 0) - (parseInt(b.episodeNum, 10) || 0);
+                });
                 seasons.push({
                     season: String(seasonKey),
                     name: seasonNames[seasonKey] || ('Season ' + seasonKey),
@@ -581,6 +604,7 @@ var Xtream = (function () {
         parseM3uCredentials: parseM3uCredentials,
         movieUrl: movieUrl,
         liveStreamUrl: liveStreamUrl,
+        liveFormat: liveFormat,
         epgUrl: epgUrl,
         seriesEpisodeUrl: seriesEpisodeUrl
     };

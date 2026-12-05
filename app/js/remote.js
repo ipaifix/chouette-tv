@@ -5,20 +5,187 @@ var App = App || {};
 
     
 
+    var guideKeyCode;
+
     App.registerTvKeys = function () {
         if (typeof tizen === 'undefined' || !tizen.tvinputdevice) { return; }
         var names = [
             'ChannelUp', 'ChannelDown',
             'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop',
-            'MediaRewind', 'MediaFastForward', 'Info'
+            'MediaRewind', 'MediaFastForward', 'Info', 'Guide'
         ];
         for (var i = 0; i < names.length; i++) {
             try { tizen.tvinputdevice.registerKey(names[i]); } catch (e) {}
         }
+        try {
+            var guideKey = tizen.tvinputdevice.getKey('Guide');
+            if (guideKey) { guideKeyCode = guideKey.code; }
+        } catch (e) {}
+    }
+
+    var browseHold = null;
+    var categoryHold = null;
+
+    function categoryAtLeftEdge() {
+        var f = App.homeFocus;
+        if (App.uiState !== 'browse' || App.listLevel !== 'categories' || !f ||
+            f.zone !== 'content' || f.itemIndex !== 0 || App.sectionGuideEntryFocused) { return null; }
+        var row = App.homeRows && App.homeRows[f.rowIndex];
+        return row && row.categoryId != null ? row : null;
+    }
+
+    function handleCategoryHold(e) {
+        if (e.keyCode !== App.KEY.LEFT) {
+            if (categoryHold) { clearTimeout(categoryHold); }
+            return false;
+        }
+        if (categoryHold) {
+            e.preventDefault();
+            return true;
+        }
+        var row = categoryAtLeftEdge();
+        if (!row || e.repeat) { return false; }
+        e.preventDefault();
+        App.clearBrowseHold();
+        categoryHold = setTimeout(function () {
+            if (categoryAtLeftEdge() === row) { App.openContentList(row.categoryId, 0); }
+        }, 550);
+        return true;
+    }
+
+    function focusedPoster() {
+        var row, card, f;
+        if (App.uiState === 'search' && !App.searchEditing &&
+            !(App.isShellRailFocused && App.isShellRailFocused())) {
+            f = App.searchShellFocus;
+            row = f && f.zone === 'content' && App.searchRows[f.rowIndex];
+        } else if (App.uiState === 'browse' && !App.liveGuideEntryFocused && !App.sectionGuideEntryFocused &&
+            !(App.isShellRailFocused && App.isShellRailFocused())) {
+            if (App.isHomeDash && App.isHomeDash()) {
+                f = App.homeFocus;
+                row = f && f.zone === 'content' && App.homeRows[f.rowIndex];
+            } else if (App.isPosterBrowse && App.isPosterBrowse()) {
+                card = App.posterSource && App.posterSource[App.focusedIndex];
+            }
+        }
+        if (row) { card = row.items[f.itemIndex]; }
+        if (!card) { return null; }
+        var item = card.item || card;
+        if (card.kind === 'continue' && card.entry) { return card; }
+        return item && (item.kind === 'live' || item.kind === 'vod' || item.kind === 'series') ? item : null;
+    }
+
+    function stillOnPoster(hold) {
+        if (App.uiState !== hold.state) { return false; }
+        var item = focusedPoster();
+        if (!item || item.kind !== hold.item.kind) { return false; }
+        if (item.kind === 'continue') { return item.entry.key === hold.item.entry.key; }
+        return item === hold.item || (item.id != null && item.id === hold.item.id);
+    }
+
+    App.clearBrowseHold = function () {
+        if (!browseHold) { return; }
+        clearTimeout(browseHold.timer);
+        browseHold.cancelled = true;
+    };
+
+    App.resetBrowseHold = function () {
+        App.clearBrowseHold();
+        browseHold = null;
+        if (categoryHold) {
+            clearTimeout(categoryHold);
+            categoryHold = null;
+        }
+    };
+
+    App.onBrowseHoldKeyUp = function (e) {
+        if (e.keyCode === App.KEY.LEFT && categoryHold) {
+            clearTimeout(categoryHold);
+            categoryHold = null;
+            e.preventDefault();
+            return;
+        }
+        if (e.keyCode !== App.KEY.ENTER || !browseHold) { return; }
+        var hold = browseHold;
+        var activate = !hold.cancelled && stillOnPoster(hold);
+        App.resetBrowseHold();
+        e.preventDefault();
+        if (!activate) { return; }
+        if (App.uiState === 'search') { App.onSearchKeys(e); }
+        else { App.onBrowseKeys(e); }
+    };
+
+    function togglePosterSave(hold) {
+        var item = hold.item;
+        if (item.kind === 'continue') {
+            if (App.removeContinueEntry(item.entry)) { App.renderList(); }
+            return;
+        }
+        var added;
+        if (item.kind === 'live') {
+            added = App.toggleFavoriteChannel(item);
+        } else if (item.kind === 'vod') {
+            if (item.id == null) { return; }
+            added = App.toggleWatchLater(item);
+            App.toast(added ? I18n.t('Ajouté à la liste à regarder') : I18n.t('Retiré de la liste à regarder'));
+        } else {
+            var seriesId = App.seriesIdFromItem(item);
+            var followed = App.getFollowedSeriesEntry(seriesId);
+            var retry = followed && (!followed.seenIds.length || App.hasDismissedSeriesContinue(seriesId));
+            added = retry || App.toggleFollowSeries(item);
+            if (added) { App.addFollowedSeriesToContinue(item); }
+        }
+
+        var shelfChanged = App.listLevel === 'types' ||
+            (App.listLevel === 'categories' && item.kind !== 'series' && App.contentType === item.kind);
+        if (App.uiState === 'browse' && shelfChanged) { App.renderHomeDash(item); }
+        var card = document.activeElement;
+        if (card && stillOnPoster(hold)) {
+            var art = card.querySelector('.home-card-art');
+            if (art) { App.updatePosterSavedBadge(art, item, added); }
+        }
+    }
+
+    function handleBrowseHold(e) {
+        if (e.keyCode !== App.KEY.ENTER) {
+            App.clearBrowseHold();
+            return false;
+        }
+        if (browseHold) {
+            e.preventDefault();
+            return true;
+        }
+        var item = focusedPoster();
+        if (!item) { return false; }
+        e.preventDefault();
+        if (e.repeat) { return true; }
+        var hold = { item: item, state: App.uiState, cancelled: false };
+        browseHold = hold;
+        hold.timer = setTimeout(function () {
+            if (!hold.cancelled && stillOnPoster(hold)) {
+                App.clearBrowseHold();
+                togglePosterSave(hold);
+            }
+        }, 550);
+        return true;
     }
 
     App.onKeyDown = function (e) {
-        if (App.uiState === 'feature') { App.onFeatureKeys(e); return; }
+        if ((e.key === 'Guide' || (guideKeyCode && e.keyCode === guideKeyCode)) &&
+            (App.uiState === 'watch' || (App.uiState === 'browse' && App.contentType === 'live')) &&
+            !App.isSeekablePlaying() && App.showLiveGuide) {
+            App.showLiveGuide();
+            e.preventDefault();
+            return;
+        }
+        if (handleCategoryHold(e) || handleBrowseHold(e)) { return; }
+        if (App.uiState === 'feature') {
+            if (App.isShellGuide && App.isShellGuide() && App.isShellRailFocused()) {
+                App.onShellRailKeys(e);
+            } else { App.onFeatureKeys(e); }
+            return;
+        }
+        if (App.uiState === 'wizard') { App.onWizardKeys(e); return; }
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
         if (App.uiState === 'resume') { App.onResumeKeys(e); return; }
         if (App.uiState === 'nextEpisode') { App.onNextEpisodeKeys(e); return; }
@@ -50,11 +217,27 @@ var App = App || {};
         App.onWatchKeys(e);
     }
 
-    App.clearBrowseHold = function () {
-        /* Kept as a compatibility no-op for surfaces that cancel browse input. */
-    };
-
     App.onBrowseKeys = function (e) {
+        if (App.liveGuideEntryFocused && App.isLivePosterBrowse && App.isLivePosterBrowse()) {
+            if (e.keyCode === App.KEY.UP) {
+                App.liveGuideEntryFocused = false;
+                App.focusShellRail();
+            } else if (e.keyCode === App.KEY.DOWN || e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
+                App.liveGuideEntryFocused = false;
+                App.updateListClasses();
+                if (e.keyCode !== App.KEY.DOWN) {
+                    App.movePosterFocus(0, e.keyCode === App.KEY.LEFT ? -1 : 1);
+                }
+            } else if (e.keyCode === App.KEY.ENTER) {
+                App.liveGuideEntryFocused = false;
+                App.showLiveGuide();
+            } else if (e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
+                App.liveGuideEntryFocused = false;
+                App.focusShellRail();
+            }
+            e.preventDefault();
+            return;
+        }
         if (App.usesBrowseShell && App.usesBrowseShell() &&
             App.isShellRailFocused && App.isShellRailFocused() &&
             typeof App.onShellRailKeys === 'function') {
@@ -70,26 +253,24 @@ var App = App || {};
         if (App.isPosterBrowse()) {
             switch (e.keyCode) {
                 case App.KEY.UP:
-                    App.movePosterFocus(-1, 0);
+                    if (App.usesBrowseShell && App.usesBrowseShell() &&
+                        App.focusedIndex < App.posterCols()) {
+                        if (App.isLivePosterBrowse && App.isLivePosterBrowse() &&
+                            App.focusLiveGuideEntry) { App.focusLiveGuideEntry(); }
+                        else { App.focusShellRail(); }
+                    } else {
+                        App.movePosterFocus(-1, 0);
+                    }
                     e.preventDefault();
                     break;
                 case App.KEY.DOWN:
                     App.movePosterFocus(1, 0);
                     e.preventDefault();
                     break;
-                case App.KEY.LEFT: {
-                    var cols = App.POSTER_COLS || 7;
-                    if (App.usesBrowseShell && App.usesBrowseShell() &&
-                        (App.focusedIndex % cols) === 0 &&
-                        typeof App.focusShellRail === 'function') {
-                        App.focusShellRail();
-                        e.preventDefault();
-                        break;
-                    }
+                case App.KEY.LEFT:
                     App.movePosterFocus(0, -1);
                     e.preventDefault();
                     break;
-                }
                 case App.KEY.RIGHT:
                     App.movePosterFocus(0, 1);
                     e.preventDefault();
@@ -125,6 +306,11 @@ var App = App || {};
                     e.preventDefault();
                     break;
                 }
+                if (App.focusedIndex === 0 && App.usesBrowseShell && App.usesBrowseShell()) {
+                    App.focusShellRail();
+                    e.preventDefault();
+                    break;
+                }
                 App.focusedIndex = Math.max(0, App.focusedIndex - 1);
                 if (typeof App.scheduleUi === 'function') {
                     App.scheduleUi(function () { App.updateListClasses(); });
@@ -153,10 +339,9 @@ var App = App || {};
                     e.preventDefault();
                     break;
                 }
-                /* Shell: LEFT → rail (BACK remonte d’un niveau). */
+                /* In the top-tab shell, LEFT stays in the list. */
                 if (App.usesBrowseShell && App.usesBrowseShell() &&
                     typeof App.focusShellRail === 'function') {
-                    App.focusShellRail();
                     e.preventDefault();
                     break;
                 }
@@ -211,7 +396,7 @@ var App = App || {};
          *   Play/Pause→ pause/play only (media keys + Space)
          *   VOD overlay (2 rows): timeline scrub (default) · Aspect | Audio & ST
          *     ▲▼      → timeline ↔ bottom row · ◀▶ scrub on timeline / toggle bottom
-         *   Live overlay: ◀▶ Aspect ↔ Audio ↔ Favori · ▼ guide
+         *   Live overlay: ◀▶ Guide ↔ Aspect ↔ Audio ↔ Favori · ▼ guide
          *   Arrows    → if overlay closed, open it (no blind seek)
          *   BACK      → 1) close overlay/info if open · 2) stop + catalogue
          *               (safer two-step; not single-shot quit)
@@ -221,9 +406,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
-                    } else if (App.moveVodFocus(-1)) {
-                        App.bumpVodControls();
                     } else {
+                        App.moveVodFocus(-1);
                         App.bumpVodControls();
                     }
                 } else {
@@ -300,20 +484,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
-                    } else if (App.vodFocus === 'subs') {
-                        App.showTracksPanel();
-                    } else if (App.vodFocus === 'follow') {
-                        if (typeof App.toggleFollowPlayingSeries === 'function') {
-                            App.toggleFollowPlayingSeries();
-                        }
-                        App.bumpVodControls();
-                    } else if (App.vodFocus === 'aspect') {
-                        App.cycleAspectFromOverlay();
-                        App.bumpVodControls();
-                    } else if (App.scrubTargetSec != null) {
-                        App.confirmVodScrub();
                     } else {
-                        App.bumpVodControls();
+                        App.activateVodAction();
                     }
                 } else if (App.isWatchOverlayOpen()) {
                     App.activateInfoAction();
@@ -353,12 +525,12 @@ var App = App || {};
                 break;
             case App.KEY.CH_UP:
             case App.KEY.PAGE_UP:
-                App.zap(1);
+                if (!App.isSeekablePlaying()) { App.zap(1); }
                 e.preventDefault();
                 break;
             case App.KEY.CH_DOWN:
             case App.KEY.PAGE_DOWN:
-                App.zap(-1);
+                if (!App.isSeekablePlaying()) { App.zap(-1); }
                 e.preventDefault();
                 break;
         }
@@ -420,40 +592,54 @@ var App = App || {};
         }
     }
 
+    function moveSettingsFocus(key) {
+        var items = App.settingsFocusables;
+        var from = items[App.settingsFocus].getBoundingClientRect();
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
+        var forward = key === App.KEY.RIGHT || key === App.KEY.DOWN;
+        /* Subpixel tolerance: zero-gap rows can overlap < 1px after layout
+         * rounding, which would misclassify the adjacent row as same-row. */
+        var EPS = 0.5;
+        var best = -1, nearest = Infinity, alignment = Infinity;
+        items.forEach(function (item, index) {
+            if (item.disabled || index === App.settingsFocus) { return; }
+            var rect = item.getBoundingClientRect();
+            if (!rect.width || !rect.height) { return; }
+            var sameRow = rect.top < from.bottom - EPS && rect.bottom > from.top + EPS;
+            if (sameRow !== horizontal) { return; }
+            var distance = horizontal ? rect.left - from.left : rect.top - from.top;
+            if (!forward) { distance = -distance; }
+            var offset = Math.abs(rect.left - from.left);
+            if (distance > 0 && (distance < nearest || (distance === nearest && offset < alignment))) {
+                best = index;
+                nearest = distance;
+                alignment = offset;
+            }
+        });
+        if (best >= 0) { App.setSettingsFocus(best); }
+        else if (key === App.KEY.UP && App.usesBrowseShell()) {
+            App.focusShellRail(App.currentShellRailIndex());
+            App.updateSettingsFocusClasses();
+        }
+    }
+
     App.onSettingsKeys = function (e) {
         switch (e.keyCode) {
             case App.KEY.UP:
-                if (App.settingsEditing) { App.blurSettingsInputs(); App.updateSettingsFocusClasses(); }
-                App.setSettingsFocus(App.settingsFocus - 1);
-                e.preventDefault();
-                break;
             case App.KEY.DOWN:
-                if (App.settingsEditing) { App.blurSettingsInputs(); App.updateSettingsFocusClasses(); }
-                App.setSettingsFocus(App.settingsFocus + 1);
-                e.preventDefault();
-                break;
             case App.KEY.LEFT:
-                if (App.settingsEditing) {
-                    /* Native caret movement inside an input, including TV keyboards. */
-                    break;
-                }
-                if (App.usesBrowseShell && App.usesBrowseShell() &&
-                    typeof App.focusShellRail === 'function') {
-                    App.focusShellRail(typeof App.currentShellRailIndex === 'function'
-                        ? App.currentShellRailIndex() : 0);
-                    App.updateSettingsFocusClasses();
-                }
-                e.preventDefault();
-                break;
             case App.KEY.RIGHT:
-                if (!App.settingsEditing) { e.preventDefault(); }
+                if (App.settingsEditing) { break; }
+                moveSettingsFocus(e.keyCode);
+                e.preventDefault();
                 break;
             case App.KEY.ENTER:
                 var el = App.settingsFocusables[App.settingsFocus];
                 if (el === App.$settingSave) { App.saveSettings(); }
                 else if (el === App.$settingRefresh) { App.refreshCatalogFromSettings(); }
-                else if (el === App.$settingCancel) { App.hideSettings(); }
+                else if (el === App.$settingCancel) { App.settingsGoBack(); }
                 else if (el && el === App.$settingLang && App.cycleLanguage) { App.cycleLanguage(); }
+                else if (el === App.$settingPrivacy) { App.showDataPrivacy(); }
                 else if (App.isSettingsInput(el)) {
                     if (App.settingsEditing) {
                         App.blurSettingsInputs();
@@ -462,17 +648,14 @@ var App = App || {};
                     } else {
                         App.beginSettingsEdit();
                     }
+                } else if (el && typeof el.click === 'function') {
+                    el.click();
                 }
                 e.preventDefault();
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (App.settingsEditing) {
-                    App.blurSettingsInputs();
-                    App.updateSettingsFocusClasses();
-                } else {
-                    App.hideSettings();
-                }
+                App.settingsGoBack();
                 e.preventDefault();
                 break;
         }

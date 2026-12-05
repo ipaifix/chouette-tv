@@ -10,7 +10,7 @@ var App = App || {};
      *   EPG: saved URL, else Xtream xmltv.php, else url-tvg="" from M3U header
      *
      * Persistence: Storage module (localStorage + preference + documents file).
-     * Catalogue: snapshot documents/<namespace>-catalog.json — chargé au boot depuis
+     * Catalogue: snapshot wgt-private/<namespace>-catalog.json — chargé au boot depuis
      *   le cache ; actualisation réseau manuelle depuis Réglages.
      */
 
@@ -74,16 +74,19 @@ var App = App || {};
     App.homeFocus = { zone: 'rail', railIndex: 0, rowIndex: 0, itemIndex: 0 };
     App.homeRows = [];
     App.HOME_ROW_MAX = 14;
-    App.HOME_RAIL = [
-        { id: 'home', label: I18n.t('Accueil'), action: 'home' },
-        { id: 'live', label: I18n.t('En direct'), action: 'type', type: 'live' },
-        { id: 'guide', label: I18n.t('Guide TV'), action: 'guide' },
-        { id: 'vod', label: I18n.t('Films'), action: 'type', type: 'vod' },
-        { id: 'series', label: I18n.t('Séries'), action: 'type', type: 'series' },
-        { id: 'search', label: I18n.t('Recherche'), action: 'search' },
-        { id: 'profiles', label: I18n.t('Profil'), action: 'profiles', section: 'secondary' },
-        { id: 'settings', label: I18n.t('Réglages'), action: 'settings' }
-    ];
+    App.buildHomeRail = function () {
+        App.HOME_RAIL = [
+            { id: 'profile', label: I18n.t('Qui regarde ?'), action: 'profile' },
+            { id: 'home', label: I18n.t('Accueil'), action: 'home' },
+            { id: 'live', label: I18n.t('En direct'), action: 'type', type: 'live' },
+            { id: 'vod', label: I18n.t('Films'), action: 'type', type: 'vod' },
+            { id: 'series', label: I18n.t('Séries'), action: 'type', type: 'series' },
+            { id: 'search', label: I18n.t('Recherche'), action: 'search', section: 'secondary' },
+            { id: 'settings', label: I18n.t('Réglages'), action: 'settings', section: 'secondary' }
+        ];
+        return App.HOME_RAIL;
+    };
+    App.buildHomeRail();
     App.catalogRefreshing = false;
     App.epgFocusIndex = 0;
     App.epgItems = [];
@@ -109,11 +112,14 @@ var App = App || {};
     App.seriesLoading = false;
 
 
-    App.TYPE_ROWS = [
-        { type: 'live', label: 'TV' },
-        { type: 'vod', label: I18n.t('Films') },
-        { type: 'series', label: I18n.t('Séries') }
-    ];
+    App.buildTypeRows = function () {
+        App.TYPE_ROWS = [
+            { type: 'live', label: I18n.t('En direct') },
+            { type: 'vod', label: I18n.t('Films') },
+            { type: 'series', label: I18n.t('Séries') }
+        ];
+    };
+    App.buildTypeRows();
 
     var surfaceIds = {
         '$nextEpisodeCancel': 'next-episode-cancel',
@@ -122,16 +128,20 @@ var App = App || {};
         '$listBrand': 'channel-list-brand',
         '$listLogo': 'channel-list-logo',
         '$homeRail': 'home-rail',
+        '$homeRailBrand': 'home-rail-brand',
         '$homeRailNav': 'home-rail-nav',
         '$browsePane': 'browse-pane',
         '$homeMain': 'home-main',
+        '$sectionGuideEntry': 'section-guide-entry',
         '$homeRows': 'home-rows',
         '$homeDash': 'home-main',
         '$homeRefreshOverlay': 'home-refresh-overlay',
         '$listTitle': 'channel-list-title',
         '$listSub': 'channel-list-sub',
+        '$posterFocusMeta': 'poster-focus-meta',
+        '$posterFocusTitle': 'poster-focus-title',
+        '$posterFocusSub': 'poster-focus-sub',
         '$listMode': 'channel-list-mode',
-        '$listKeys': 'channel-list-keys',
         '$items': 'channel-items',
         '$browseDim': 'browse-dim',
         '$livePreview': 'live-preview',
@@ -141,7 +151,6 @@ var App = App || {};
         '$livePreviewEpg': 'live-preview-epg',
         '$infoBar': 'info-bar',
         '$infoName': 'info-name',
-        '$infoMode': 'info-mode',
         '$infoQuality': 'info-quality',
         '$epgNow': 'epg-now',
         '$epgNext': 'epg-next',
@@ -151,12 +160,28 @@ var App = App || {};
         '$toast': 'toast',
         '$subtitleOverlay': 'subtitle-overlay',
         '$tracksPanel': 'tracks-panel',
-        '$tracksItems': 'tracks-items',
+        '$tracksAudio': 'tracks-audio',
+        '$tracksText': 'tracks-text',
         '$search': 'search',
         '$searchMain': 'search-main',
         '$searchShellMeta': 'search-shell-meta',
         '$searchShellRows': 'search-shell-rows',
         '$settings': 'settings',
+        '$settingsTitle': 'settings-title',
+        '$settingsHub': 'settings-hub',
+        '$settingsHubActions': 'settings-hub-actions',
+        '$settingsSource': 'settings-source',
+        '$settingsLanguage': 'settings-language',
+        '$settingsLangActions': 'settings-lang-actions',
+        '$settingsProfile': 'settings-profile',
+        '$settingsProfileName': 'setting-profile-name',
+        '$settingsProfileAvatars': 'settings-profile-avatars',
+        '$settingsProfileCreate': 'setting-profile-create',
+        '$sourceXtream': 'source-xtream',
+        '$sourceM3u': 'source-m3u',
+        '$sourceStatus': 'source-status',
+        '$sourceAccountFields': 'source-account-fields',
+        '$sourcePlaylistFields': 'source-playlist-fields',
         '$settingXtreamServer': 'setting-xtream-server',
         '$settingXtreamUser': 'setting-xtream-user',
         '$settingXtreamPass': 'setting-xtream-pass',
@@ -166,6 +191,10 @@ var App = App || {};
         '$settingRefresh': 'setting-refresh',
         '$settingCancel': 'setting-cancel',
         '$settingLang': 'setting-lang',
+        '$settingPrivacy': 'setting-privacy',
+        '$setupWizard': 'setup-wizard',
+        '$wizardTitle': 'wizard-title',
+        '$wizardBody': 'wizard-body',
         '$exit': 'exit-confirm',
         '$exitYes': 'exit-yes',
         '$exitNo': 'exit-no',
@@ -181,11 +210,11 @@ var App = App || {};
         '$vodActionAspect': 'vod-action-aspect',
         '$vodActionSubs': 'vod-action-subs',
         '$vodActionFollow': 'vod-action-follow',
-        '$vodPlayStatus': 'vod-play-status',
         '$vodPause': 'vod-pause-indicator',
         '$infoActionAspect': 'info-action-aspect',
         '$infoActionSubs': 'info-action-subs',
         '$infoActionFavorite': 'info-action-favorite',
+        '$infoActionGuide': 'info-action-guide',
         '$liveFavoritePopup': 'live-favorite-popup',
         '$liveFavoriteMessage': 'live-favorite-message',
         '$liveFavoriteConfirm': 'live-favorite-confirm',
@@ -205,7 +234,6 @@ var App = App || {};
         document.getElementById('search-query');
     App.$searchScope = null;
     App.$searchScopeValue = null;
-    App.$searchScopeHint = null;
     App.$searchResultsMeta = App.$searchShellMeta;
     App.$searchResults = null;
     App.searchEditing = false;
@@ -222,13 +250,35 @@ var App = App || {};
 
 
     App.settingsFocusables = [];
+    App.settingsView = 'hub';
+    App.sessionProfilePicked = false;
     App.refreshSettingsFocusables = function () {
         App.settingsFocusables = [];
-        var raw = [
-            App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass,
-            App.$settingUrl, App.$settingEpg,
-            App.$settingSave, App.$settingRefresh, App.$settingCancel, App.$settingLang
-        ];
+        var raw = [];
+        if (App.settingsView === 'source') {
+            raw = [App.$sourceXtream, App.$sourceM3u].concat(
+                App.settingsSourceKind === 'm3u' ? [App.$settingUrl] :
+                    [App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass],
+                [App.$settingEpg, App.$settingSave]
+            );
+        } else if (App.settingsView === 'language') {
+            if (App.$settingsLangActions) {
+                var langs = App.$settingsLangActions.querySelectorAll('button');
+                for (var l = 0; l < langs.length; l++) { raw.push(langs[l]); }
+            }
+        } else if (App.settingsView === 'profile') {
+            raw.push(App.$settingsProfileName);
+            if (App.$settingsProfileAvatars) {
+                var avatars = App.$settingsProfileAvatars.querySelectorAll('button');
+                for (var a = 0; a < avatars.length; a++) { raw.push(avatars[a]); }
+            }
+            raw.push(App.$settingsProfileCreate);
+        } else {
+            if (App.$settingsHubActions) {
+                var hub = App.$settingsHubActions.querySelectorAll('button');
+                for (var h = 0; h < hub.length; h++) { raw.push(hub[h]); }
+            }
+        }
         for (var i = 0; i < raw.length; i++) {
             if (raw[i]) { App.settingsFocusables.push(raw[i]); }
         }
@@ -253,6 +303,7 @@ var App = App || {};
     App.CONTINUE_MAX = 18;
     App.FOLLOW_MAX = 40;
     App.RECENT_MAX = 50;
+    App.OTHER_CAT_ID = '__uncategorized__';
     App.RECENT_CAT_ID = '__recent__';
     App.POSTER_COLS = 7;
     App.POSTER_WINDOW_ROWS = 2; /* fallback; runtime uses getPosterWindowRows() */
@@ -298,6 +349,9 @@ var App = App || {};
     App.continueFilter = null; /* null | 'vod' | 'series' for Continue watching */
     App.recentIndices = []; /* indices into App.channels for "Derniers ajouts" */
     App.openedFromFavorites = false; /* series opened from ★ Favoris → back to that list */
+    App.seriesBackFocus = null; /* content/favorites row index of the entered series, restored on Back */
+    App.seasonsBackFocus = null; /* seasons row index of the entered season, restored on Back */
+    App.categoriesBackFocus = null; /* categories row index of the entered entry, restored on Back */
 
 
     App.vodBarVisible = false;
@@ -312,13 +366,11 @@ var App = App || {};
     App.nextEpisodeDismissed = false;
     App.lastKnownPos = 0;
     App.lastKnownDur = 0;
-    App.playFlashTimer = null;
     App.settingsReturnState = 'browse';
     App.tracksRows = [];
     App.tracksFocus = 0;
-    App.tracksPrevState = 'watch';
     App.vodFocus = 'seek'; /* 'seek' | 'aspect' | 'subs' | 'follow' */
-    App.infoFocus = 'aspect'; /* 'aspect' | 'subs' | 'favorite' — live overlay actions */
+    App.infoFocus = 'aspect';
     App.liveFavoriteFocus = 'confirm';
     App.scrubTargetSec = null; /* null = follow live position; number = scrubbing */
 

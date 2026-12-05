@@ -6,6 +6,7 @@ var App = App || {};
     
 
     App.rebuildZapList = function (preferredKind) {
+        App.liveZapScope = null;
         preferredKind = preferredKind || 'live';
         var liveItems = App.catalogItems('live');
         var vodItems = App.catalogItems('vod');
@@ -35,6 +36,16 @@ var App = App || {};
             App.zapList = out;
         }
     }
+
+    App.setLiveZapList = function (item, favorites) {
+        var channels = favorites ? App.listFavoriteChannels() : App.catalogItems('live');
+        var category = item.categoryId || '';
+        App.liveZapScope = { favorites: !!favorites };
+        App.zapList = channels.filter(function (channel) {
+            return channel && channel.url && !App.isGroupHeader(channel) &&
+                (favorites || (channel.categoryId || '') === category);
+        });
+    };
 
     App.findZapIndexByUrl = function (url) {
         if (!url) { return -1; }
@@ -80,7 +91,12 @@ var App = App || {};
             App.persistResumePosition(true);
         }
 
-        App.rebuildZapList(preferredKind || item.kind || 'live');
+        var kind = preferredKind || item.kind || 'live';
+        if (kind === 'live' && !opts.preview && !opts.keepBrowse) {
+            if (!opts.keepZapList) { App.setLiveZapList(item, opts.liveFavorites); }
+        } else {
+            App.rebuildZapList(kind);
+        }
         var idx = App.findZapIndexByUrl(item.url);
         if (idx < 0) {
             App.zapList = [item];
@@ -168,7 +184,7 @@ var App = App || {};
     }
 
     App.zap = function (delta) {
-        if (!App.zapList.length) { return; }
+        if (App.zapList.length < 2) { return; }
         /* No zap while browsing catalogue — stream is stopped. */
         if (App.uiState === 'browse' || App.uiState === 'search') { return; }
         /* playingIndex -1 at boot/browse: start from first/last without auto-play side effects. */
@@ -178,8 +194,34 @@ var App = App || {};
         }
         if (App.isSeekablePlaying()) { App.persistResumePosition(true); }
         var next = (base + delta + App.zapList.length) % App.zapList.length;
-        App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true });
+        App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true, keepZapList: true });
     }
+
+    App.enterBrowseFromCatalog = function () {
+        App.uiState = 'browse';
+        App.setExclusiveOverlays({ list: true, dim: true });
+        if (App.useTypeMenu()) {
+            App.openTypes();
+        } else if (App.categories.length) {
+            App.openCategories();
+        } else {
+            App.openContentList(null);
+        }
+        App.rememberMenu();
+        if (App.$list) { App.$list.classList.remove('hidden'); }
+        setTimeout(function () {
+            if (typeof App.scheduleFollowedSeriesRefresh === 'function') {
+                App.scheduleFollowedSeriesRefresh({ notifyNew: true, rebuildHome: true });
+            }
+        }, 500);
+        clearTimeout(App.epgLoadTimer);
+        App.epgLoadTimer = setTimeout(function () {
+            if (typeof App.loadEpg === 'function') {
+                App.loadEpg();
+            }
+        }, 1500);
+        return true;
+    };
 
     App.startFromCatalog = function (cat) {
         App.previousLive = null;
@@ -205,35 +247,19 @@ var App = App || {};
             App.rebuildZapList('live');
             App.playingIndex = -1;
 
-            /* Boot: catalogue plein écran, sans auto-play — l'utilisateur choisit d'abord. */
+            /* Boot: catalogue prêt — profil puis Accueil, sans auto-play. */
             App.menuMemory = null;
             App.stopResumeSaveLoop();
             try { Player.stop(); } catch (eStop) {}
-            App.uiState = 'browse';
-            App.setExclusiveOverlays({ list: true, dim: true });
-            if (App.useTypeMenu()) {
-                App.openTypes();
-            } else if (App.categories.length) {
-                App.openCategories();
-            } else {
-                App.openContentList(null);
+            if (!App.sessionProfilePicked && typeof App.showProfilePicker === 'function' &&
+                App.loadViewers) {
+                if (App.loadViewers().list.length > 1) {
+                    App.showProfilePicker({ boot: true });
+                    return true;
+                }
+                App.sessionProfilePicked = true;
             }
-            App.rememberMenu();
-            if (App.$list) { App.$list.classList.remove('hidden'); }
-            if (App.reopenSettingsAfterLanguageChange) { App.reopenSettingsAfterLanguageChange(); }
-            /* Defer heavy post-paint work so browse is interactive first. */
-            setTimeout(function () {
-                if (typeof App.scheduleFollowedSeriesRefresh === 'function') {
-                    App.scheduleFollowedSeriesRefresh({ notifyNew: true, rebuildHome: true });
-                }
-            }, 500);
-            clearTimeout(App.epgLoadTimer);
-            App.epgLoadTimer = setTimeout(function () {
-                if (typeof App.loadEpg === 'function') {
-                    App.loadEpg();
-                }
-            }, 1500);
-            return true;
+            return App.enterBrowseFromCatalog();
         } catch (err) {
             try {
                 App.toast(I18n.t('Erreur de démarrage : {error}', { error: err && err.message ? err.message : err }), true);
@@ -314,12 +340,9 @@ var App = App || {};
             if (App.isSeekablePlaying()) {
                 App.startResumeSaveLoop();
                 if (App.uiState === 'watch') {
-                    if (Player.isPaused()) {
-                        App.showVodPauseIndicator(true);
-                        App.showVodControls(true);
-                    } else if (App.vodBarVisible) {
-                        App.showVodControls(false);
-                    }
+                    var paused = Player.isPaused();
+                    App.showVodPauseIndicator(paused);
+                    if (paused || App.vodBarVisible) { App.showVodControls(paused); }
                 }
             }
         } else if (state === 'buffering') {
@@ -349,7 +372,7 @@ var App = App || {};
                 }
             }
         } else if (state === 'blocked') {
-            App.toast(I18n.t('Lecture automatique bloquée — cliquez ou appuyez sur une touche'), true);
+            App.toast(I18n.t('Lecture automatique bloquée'), true);
         } else if (state === 'ended') {
             if (App.isSeekablePlaying()) {
                 App._endedResumeKey = App.resumeKeyFor(App.playingItem()) || '';
@@ -367,7 +390,7 @@ var App = App || {};
             }
         } else if (state === 'error') {
             if (!App.livePreviewActive) {
-                App.toast(I18n.t('Lecture impossible : {reason} — CH+/- pour changer de chaîne',
+                App.toast(I18n.t('Lecture impossible : {reason}',
                     { reason: detail || I18n.t('cause inconnue') }));
             }
             App.stopResumeSaveLoop();

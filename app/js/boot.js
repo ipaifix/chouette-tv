@@ -6,6 +6,41 @@ var App = App || {};
     /* Invalide les callbacks réseau périmés (Save rapide, double boot, etc.). */
     App.catalogLoadGen = 0;
 
+    App.startNetworkMonitor = function () {
+        if (App.networkMonitorStarted) { return; }
+        App.networkMonitorStarted = true;
+        var network = null, listener = null;
+        function update(online) {
+            var previous = App.networkOnline;
+            App.networkOnline = online;
+            var banner = document.getElementById('network-status');
+            if (banner) { banner.classList.toggle('hidden', online); }
+            if (online && previous === false) { App.toast(I18n.t('Connexion réseau rétablie')); }
+        }
+        function check() {
+            try { if (network) { update(network.isConnectedToGateway()); return; } } catch (e) {}
+            if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') { update(navigator.onLine); }
+        }
+        window.addEventListener('offline', function () { update(false); });
+        window.addEventListener('online', check);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { check(); } });
+        try {
+            if (typeof webapis !== 'undefined' && webapis.network) {
+                network = webapis.network;
+                listener = network.addNetworkStateChangeListener(function (state) {
+                    var states = network.NetworkState || {};
+                    if (state === states.INTERNET_DISCONNECTED || state === states.GATEWAY_DISCONNECTED) { update(false); }
+                    else if (state === states.INTERNET_CONNECTED || state === states.GATEWAY_CONNECTED) { update(true); }
+                    else { check(); }
+                });
+            }
+        } catch (eNetwork) {}
+        window.addEventListener('unload', function () {
+            try { if (network && listener !== null) { network.removeNetworkStateChangeListener(listener); } } catch (e) {}
+        });
+        check();
+    };
+
     
 
     App.loadEpg = function () {
@@ -18,6 +53,7 @@ var App = App || {};
             if (liveItems[i] && liveItems[i].id) { ids.push(liveItems[i].id); }
         }
         EPG.load(url, ids, function (count) {
+            if (App.refreshLiveProgrammes) { App.refreshLiveProgrammes(); }
             if (App.refreshVisibleGuide) { App.refreshVisibleGuide(); }
             App.toast(I18n.t('Guide TV chargé ({n} chaînes)', { n: count }));
             /* Avoid full menu rebuild — refresh only visible EPG surfaces. */
@@ -120,15 +156,15 @@ var App = App || {};
         var gen = ++App.catalogLoadGen;
         if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
         var fingerprint = App.catalogSourceFingerprint();
-        var creds = App.xtreamFromStorage();
+        var creds = opts.source || App.xtreamFromStorage();
         var server = creds.server;
         var user = creds.user;
         var pass = creds.pass;
-        var url = Storage.get(Storage.KEYS.playlistUrl);
+        var url = opts.source ? opts.source.m3u : Storage.get(Storage.KEYS.playlistUrl);
         var displayedProgress = false;
         App.catalogRequestActive = true;
-        var loadOptions = { format: 'ts', incremental: true, onProgress: function (catalog) {
-            if (!stillCurrent() || soft) { return; }
+        var loadOptions = { format: Xtream.liveFormat(), incremental: true, onProgress: function (catalog) {
+            if (!stillCurrent() || soft || opts.source) { return; }
             if (displayedProgress) { App.applyCatalogSoft(catalog); }
             else if (!App.hasCatalogContent()) {
                 App.startFromCatalog(catalog);
@@ -156,21 +192,23 @@ var App = App || {};
             };
         }
 
-        function xtreamDone(catalog) {
+        function loaded(catalog) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
             finishRefreshUi();
-            App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft || displayedProgress });
+            if (opts.onLoaded) { opts.onLoaded(catalog); }
+            else { App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft || displayedProgress }); }
         }
 
-        function xtreamFail(err) {
+        function failed(err) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
             finishRefreshUi();
-            App.onCatalogRefreshError(err, { soft: soft });
+            if (opts.onFailure) { opts.onFailure(err); }
+            else { App.onCatalogRefreshError(err, { soft: soft }); }
         }
 
         if (server && user && pass) {
-            if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
-            trackCancellation(Xtream.load(server, user, pass, loadOptions, xtreamDone, xtreamFail));
+            if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+            trackCancellation(Xtream.load(server, user, pass, loadOptions, loaded, failed));
             return;
         }
 
@@ -181,9 +219,9 @@ var App = App || {};
             Storage.set(Storage.KEYS.xtreamPass, parsed.password);
             Storage.flush();
             fingerprint = App.catalogSourceFingerprint();
-            if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+            if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
             trackCancellation(Xtream.load(parsed.base, parsed.username, parsed.password, loadOptions,
-                xtreamDone, xtreamFail));
+                loaded, failed));
             return;
         }
 
@@ -191,15 +229,15 @@ var App = App || {};
             finishRefreshUi();
             if (!App.hasCatalogContent()) {
                 App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-                App.showSettings();
+                if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+                else { App.showSettings(); }
             }
             return;
         }
 
-        if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+        if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
         trackCancellation(Playlist.load(url, function (list, epgUrl, cats) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
-            finishRefreshUi();
             var liveItems = [];
             for (var i = 0; i < list.length; i++) {
                 var ch = list[i] || {};
@@ -220,12 +258,8 @@ var App = App || {};
                 series: App.emptyBucket(),
                 epgUrl: epgUrl || ''
             });
-            App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft });
-        }, function (err) {
-            if (!stillCurrent()) { finishRefreshUi(); return; }
-            finishRefreshUi();
-            App.onCatalogRefreshError(err, { soft: soft });
-        }));
+            loaded(catalog);
+        }, failed));
     }
 
     /* Actualisation manuelle du catalogue (anti double-trigger). */
@@ -233,7 +267,8 @@ var App = App || {};
         if (App.catalogRefreshing) { return; }
         if (!App.catalogSourceFingerprint()) {
             App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-            App.showSettings();
+            if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+            else { App.showSettings(); }
             return;
         }
         App.catalogRefreshing = true;
@@ -283,8 +318,11 @@ var App = App || {};
         var fingerprint = App.catalogSourceFingerprint();
 
         if (!fingerprint) {
-            App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-            App.showSettings();
+            if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+            else {
+                App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
+                App.showSettings();
+            }
             return;
         }
 
@@ -354,6 +392,7 @@ var App = App || {};
             Player.setTimeUpdate(App.onPlayerTimeUpdate);
             Player.setSubtitleHandler(App.setSubtitleText);
             App.registerTvKeys();
+            App.startNetworkMonitor();
             App.bindHomeBrandActions();
             if (typeof App.bindBrowseListClicks === 'function') {
                 App.bindBrowseListClicks();
@@ -361,8 +400,19 @@ var App = App || {};
             if (typeof App.bindSearchShellEvents === 'function') {
                 App.bindSearchShellEvents();
             }
+            window.addEventListener('resize', function () {
+                if (App.livePreviewActive) { App.applyLivePreviewDisplayRect(); }
+                if (App.uiState === 'browse' && App.isHomeDash()) {
+                    App.updateHomeFocusUi();
+                    App.loadVisibleHomeImages();
+                } else if (App.uiState === 'browse' && App.isCategoryPosterGrid()) {
+                    App.renderPosterWindow(false);
+                }
+            });
             document.addEventListener('keydown', App.onKeyDown);
+            window.addEventListener('blur', App.resetBrowseHold);
             document.addEventListener('keyup', function (e) {
+                App.onBrowseHoldKeyUp(e);
                 if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||
                     e.keyCode === App.KEY.MEDIA_REWIND || e.keyCode === App.KEY.MEDIA_FF) {
                     if (typeof App.resetScrubHold === 'function') {
@@ -371,6 +421,7 @@ var App = App || {};
                 }
             });
             document.addEventListener('visibilitychange', function () {
+                if (App.dataResetStarted) { return; }
                 if (document.hidden) {
                     if (App.hideNextEpisodePrompt) { App.hideNextEpisodePrompt(true); }
                     App.persistResumePosition(true);
@@ -384,6 +435,7 @@ var App = App || {};
                 }
             });
             App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS);
+            App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000);
             Storage.hydrate(function () {
                 try {
                     /* Boot: cache si possible ; refresh réseau seulement sans cache. */
@@ -404,8 +456,10 @@ var App = App || {};
     App.setBackgroundSuspended = function (hidden) {
         App.backgroundSuspended = hidden;
         if (hidden) {
+            if (App.resetBrowseHold) { App.resetBrowseHold(); }
             if (App.stopResumeSaveLoop) { App.stopResumeSaveLoop(); }
             clearInterval(App.epgRefreshTimer); App.epgRefreshTimer = null;
+            clearInterval(App.liveProgrammeTimer); App.liveProgrammeTimer = null;
             clearTimeout(App._followRefreshTimer);
             App._followGeneration = (App._followGeneration || 0) + 1;
             App._followRefreshBusy = false;
@@ -418,6 +472,8 @@ var App = App || {};
             if (App.stopLivePreview) { App.stopLivePreview(); }
         } else {
             if (!App.epgRefreshTimer) { App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS); }
+            if (!App.liveProgrammeTimer) { App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000); }
+            App.refreshLiveProgrammes();
             if (App.uiState === 'search' && App.runSearchFilter) { App.runSearchFilter(true); }
             if (App.scheduleFollowedSeriesRefresh) { App.scheduleFollowedSeriesRefresh({ rebuildHome: true }); }
             if (!EPG.isLoaded || !EPG.isLoaded()) { App.loadEpg(); }

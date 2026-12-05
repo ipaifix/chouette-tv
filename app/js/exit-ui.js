@@ -5,20 +5,33 @@ var App = App || {};
 
     /* ---------- exit ---------- */
 
-    App.showExit = function () {
+    var restoreOnCancel;
+    App.showExit = function (onCancel) {
+        restoreOnCancel = onCancel;
         App.persistResumePosition(true);
         App.exitReturnState = App.uiState;
         App.exitSettingsReturnState = App.settingsReturnState;
         var keepBrowse = (App.uiState === 'browse' || App.uiState === 'search');
         App.settingsReturnState = keepBrowse ? 'browse' : 'watch';
         App.uiState = 'exit';
-        App.exitChoiceYes = true;
+        App.exitChoiceYes = typeof onCancel !== 'function';
         App.updateExitChoice();
         App.setExclusiveOverlays({ exit: true, dim: true });
     }
 
     App.hideExit = function () {
         if (App.$exit) { App.$exit.classList.add('hidden'); }
+        if (typeof restoreOnCancel === 'function') {
+            var restore = restoreOnCancel;
+            restoreOnCancel = null;
+            App.settingsReturnState = App.exitSettingsReturnState;
+            restore();
+            return;
+        }
+        if (App.exitReturnState === 'wizard' && typeof App.showSetupWizard === 'function') {
+            App.showSetupWizard(true);
+            return;
+        }
         if (App.exitReturnState === 'settings') {
             App.showSettings(true);
             App.settingsReturnState = App.exitSettingsReturnState;

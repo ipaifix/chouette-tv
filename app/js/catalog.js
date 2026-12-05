@@ -51,30 +51,22 @@ var App = App || {};
         return App.bucketFor(type).items;
     }
 
+    App.catalogFocusKey = function (item) {
+        if (!item) { return ''; }
+        if (item.kind === 'vod') { return App.resumeKeyFor(item); }
+        var key = item.kind === 'series' ? App.favoriteSeriesKeyFor(item) : App.favoriteKeyFor(item);
+        return key ? item.kind + ':' + key : '';
+    };
+
     /*
      * Playlist titles often look like "|FR| TF1 FHD".
-     * Split leading |CODE| for display; keep raw name for matching/favorites.
+     * Hide the leading |CODE| for display; keep raw name for matching/favorites.
      */
-    App.splitCatalogTitle = function (raw) {
-        var full = String(raw == null ? '' : raw);
-        var country = '';
-        var title = full;
-        var m = title.match(/^\s*\|\s*([^|]+?)\s*\|\s*/);
-        if (m) {
-            country = String(m[1] || '').trim();
-            title = title.slice(m[0].length);
-        }
-        title = title.replace(/^\s*\|+\s*/, '').replace(/\s*\|+\s*$/, '').trim();
-        if (!title) { title = full.replace(/\|/g, '').trim() || full.trim(); }
-        return { title: title, country: country };
-    }
-
     App.displayCatalogTitle = function (raw) {
-        return App.splitCatalogTitle(raw).title;
-    }
-
-    App.catalogTitleCountry = function (raw) {
-        return App.splitCatalogTitle(raw).country;
+        var full = String(raw == null ? '' : raw);
+        var title = full.replace(/^\s*\|\s*[^|]+?\s*\|\s*/, '');
+        title = title.replace(/^\s*\|+\s*/, '').replace(/\s*\|+\s*$/, '').trim();
+        return title || full.replace(/\|/g, '').trim() || full.trim();
     }
 
     App.setContentType = function (type) {
@@ -176,6 +168,9 @@ var App = App || {};
             if (App.contentType === 'vod') { return I18n.t('Tous les films'); }
             if (App.contentType === 'series') { return I18n.t('Toutes les séries'); }
             return I18n.t('Toutes les chaînes');
+        }
+        if (catId === App.OTHER_CAT_ID) {
+            return App.categories.length ? I18n.t('Sans catégorie') : App.categoryName(null);
         }
         if (catId === App.RECENT_CAT_ID) { return I18n.t('Derniers ajouts'); }
         for (var i = 0; i < App.categories.length; i++) {
@@ -321,6 +316,7 @@ var App = App || {};
      */
     App.applyCatalogSoft = function (cat) {
         var playing = App.playingItem();
+        var previousCategory = App.activeCategoryId;
         cat = App.normalizeCatalog(cat);
         App.catalog = {
             live: cat.live,
@@ -353,7 +349,8 @@ var App = App || {};
                 App.listLevel = App.categories.length ? 'categories' : 'content';
             }
         }
-        if (App.activeCategoryId && !App.isRecentCategory(App.activeCategoryId)) {
+        if (App.activeCategoryId && App.activeCategoryId !== App.OTHER_CAT_ID &&
+            !App.isRecentCategory(App.activeCategoryId)) {
             var hasCategory = false;
             for (var c = 0; c < App.categories.length; c++) {
                 if (App.categories[c].id === App.activeCategoryId) {
@@ -368,7 +365,11 @@ var App = App || {};
             App.buildVisibleIndices(App.activeCategoryId);
         }
         var preferred = (playing && playing.kind) || 'live';
-        App.rebuildZapList(preferred);
+        if (playing && preferred === 'live' && App.liveZapScope) {
+            App.setLiveZapList(playing, App.liveZapScope.favorites);
+        } else {
+            App.rebuildZapList(preferred);
+        }
         App.playingIndex = -1;
         if (playing) {
             for (var z = 0; z < App.zapList.length; z++) {
@@ -389,7 +390,9 @@ var App = App || {};
             }
         }
         if (App.uiState === 'browse' && typeof App.renderList === 'function') {
-            try { App.renderList(); } catch (eRender) {}
+            try {
+                App.renderList(keepType === previousType && App.activeCategoryId === previousCategory);
+            } catch (eRender) {}
         }
         if (App.headerEpgUrl && App.headerEpgUrl !== prevEpg && typeof App.loadEpg === 'function') {
             App.loadEpg();
@@ -443,7 +446,7 @@ var App = App || {};
             ((cat[type] && cat[type].items) || []).forEach(function (item) {
                 var id = item.streamId || item.id;
                 if (item.url) { return; }
-                item.url = type === 'live' ? Xtream.liveStreamUrl(base, creds.user, creds.pass, id, 'ts')
+                item.url = type === 'live' ? Xtream.liveStreamUrl(base, creds.user, creds.pass, id, Xtream.liveFormat())
                     : Xtream.movieUrl(base, creds.user, creds.pass, id, item.extension);
             });
         });

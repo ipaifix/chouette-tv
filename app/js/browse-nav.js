@@ -10,6 +10,9 @@ var App = App || {};
         App.activeSeason = null;
         App.seriesSeasons = [];
         App.homeBrandFocused = false;
+        App.seriesBackFocus = null;
+        App.seasonsBackFocus = null;
+        App.categoriesBackFocus = null;
         if (typeof App.buildHomeRows === 'function') {
             App.buildHomeRows();
         } else {
@@ -55,12 +58,13 @@ var App = App || {};
         App.renderList();
     }
 
-    App.openCategories = function (restoreFocus) {
+    App.openCategories = function (restoreFocus, focusZone) {
         App.listLevel = 'categories';
         App.activeCategoryId = null;
         App.activeSeries = null;
         App.activeSeason = null;
         App.seriesSeasons = [];
+        App.categoriesBackFocus = null;
         if (typeof App.markListWindowDirty === 'function') {
             App.markListWindowDirty();
         }
@@ -71,7 +75,7 @@ var App = App || {};
             App.focusedIndex = App.defaultListFocusIndex();
         }
         App.homeFocus = App.homeFocus || {};
-        App.homeFocus.zone = 'content';
+        App.homeFocus.zone = focusZone || 'content';
         App.homeFocus.railIndex = typeof App.homeRailIndexForType === 'function'
             ? App.homeRailIndexForType(App.contentType) : 0;
         App.renderList();
@@ -146,6 +150,8 @@ var App = App || {};
         App.activeSeries = null;
         App.activeSeason = null;
         App.seriesSeasons = [];
+        App.seriesBackFocus = null;
+        App.seasonsBackFocus = null;
         if (typeof App.markPosterSourceDirty === 'function') {
             App.markPosterSourceDirty();
         }
@@ -176,6 +182,7 @@ var App = App || {};
 
     App.openSeasons = function (seasons, restoreFocus) {
         App.seriesSeasons = seasons || [];
+        App.seasonsBackFocus = null;
         App.activeSeason = null;
         App.listLevel = 'seasons';
         App.buildListRows();
@@ -199,18 +206,20 @@ var App = App || {};
         App.renderList();
     }
 
-    App.enterType = function (type) {
+    App.enterType = function (type, focusZone) {
         App.setContentType(type);
         if (!App.channels.length) {
             App.toast(I18n.t('Aucun contenu pour {type}', { type: App.typeLabel(type) }));
             return;
         }
         App.homeFocus = App.homeFocus || {};
-        App.homeFocus.zone = 'content';
+        App.homeFocus.zone = focusZone || 'content';
         App.homeFocus.railIndex = typeof App.homeRailIndexForType === 'function'
             ? App.homeRailIndexForType(type) : 0;
-        if (App.categories.length) {
-            App.openCategories();
+        App.homeFocus.rowIndex = 0;
+        App.homeFocus.itemIndex = 0;
+        if ((App.usesBrowseShell && App.usesBrowseShell()) || App.categories.length) {
+            App.openCategories(null, focusZone);
         } else {
             App.openContentList(null);
         }
@@ -305,7 +314,7 @@ var App = App || {};
         }
 
         /* content */
-        if (mem.categoryId && App.categories.length) {
+        if (mem.categoryId && mem.categoryId !== App.OTHER_CAT_ID && App.categories.length) {
             if (!App.isRecentCategory(mem.categoryId)) {
                 var found = false;
                 for (var i = 0; i < App.categories.length; i++) {
@@ -479,10 +488,12 @@ var App = App || {};
             return;
         }
         if (row.kind === 'continue') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openContinueWatching(row.filter);
             return;
         }
         if (row.kind === 'favorites') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openFavorites();
             return;
         }
@@ -498,6 +509,7 @@ var App = App || {};
                 return;
             }
             if (App.contentType === 'series' || favItem.kind === 'series') {
+                App.seriesBackFocus = App.focusedIndex;
                 if (App.showDetails) { App.showDetails(favItem); return; }
                 App.openedFromFavorites = true;
                 App.activeSeries = favItem;
@@ -524,11 +536,11 @@ var App = App || {};
             }
             if (App.livePreviewActive && App.playingItem && App.playingItem() &&
                 App.playingItem().url === favItem.url) {
-                if (App.promoteLivePreviewToWatch) { App.promoteLivePreviewToWatch(); }
-                else { App.playItem(favItem, 'live'); }
+                if (App.promoteLivePreviewToWatch) { App.promoteLivePreviewToWatch(true); }
+                else { App.playItem(favItem, 'live', { liveFavorites: true }); }
                 return;
             }
-            App.playItem(favItem, 'live');
+            App.playItem(favItem, 'live', { liveFavorites: true });
             return;
         }
         if (row.kind === 'settings') {
@@ -544,6 +556,7 @@ var App = App || {};
             return;
         }
         if (row.kind === 'category') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openContentList(row.catId);
             App.rememberMenu();
             return;
@@ -564,6 +577,7 @@ var App = App || {};
         }
         if (row.kind === 'series') {
             var seriesItem = App.channels[row.channelIndex];
+            App.seriesBackFocus = App.focusedIndex;
             if (App.showDetails && seriesItem) { App.showDetails(seriesItem); return; }
             if (!seriesItem) {
                 App.toast(I18n.t('Série introuvable'));
@@ -589,6 +603,7 @@ var App = App || {};
             return;
         }
         if (row.kind === 'season') {
+            App.seasonsBackFocus = App.focusedIndex;
             App.openEpisodes(App.seriesSeasons[row.seasonIndex]);
             App.rememberMenu();
             return;
@@ -627,14 +642,16 @@ var App = App || {};
             if (App.continueFilter === 'vod' || App.continueFilter === 'series') {
                 App.setContentType(App.continueFilter);
                 if (App.categories.length) {
-                    App.openCategories();
+                    App.openCategories(App.categoriesBackFocus != null
+                        ? App.categoriesBackFocus : undefined);
                 } else {
                     App.openContentList(null);
                 }
             } else if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -650,7 +667,8 @@ var App = App || {};
                 App.setContentType('live');
             }
             if (App.categories.length) {
-                App.openCategories();
+                App.openCategories(App.categoriesBackFocus != null
+                    ? App.categoriesBackFocus : undefined);
             } else if (App.useTypeMenu()) {
                 App.openTypes();
             } else {
@@ -661,7 +679,8 @@ var App = App || {};
         }
         if (App.listLevel === 'episodes') {
             App.rememberMenu();
-            App.openSeasons(App.seriesSeasons);
+            App.openSeasons(App.seriesSeasons, App.seasonsBackFocus != null
+                ? App.seasonsBackFocus : undefined);
             App.rememberMenu();
             return;
         }
@@ -669,23 +688,26 @@ var App = App || {};
             App.rememberMenu();
             if (App.openedFromFavorites) {
                 App.openedFromFavorites = false;
-                App.openFavorites();
+                App.openFavorites(App.seriesBackFocus != null
+                    ? App.seriesBackFocus : undefined);
                 App.rememberMenu();
                 return;
             }
-            App.openContentList(App.activeCategoryId);
+            App.openContentList(App.activeCategoryId, App.seriesBackFocus != null
+                ? App.seriesBackFocus : undefined);
             App.rememberMenu();
             return;
         }
         if (App.listLevel === 'content') {
             App.rememberMenu();
-            if (App.categories.length) {
-                App.openCategories();
+            if ((App.usesBrowseShell && App.usesBrowseShell()) || App.categories.length) {
+                App.openCategories(App.categoriesBackFocus != null
+                    ? App.categoriesBackFocus : undefined);
             } else if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: App.homeRailIndexForHome
-                        ? App.homeRailIndexForHome() : 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -701,8 +723,8 @@ var App = App || {};
             if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: App.homeRailIndexForHome
-                        ? App.homeRailIndexForHome() : 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });

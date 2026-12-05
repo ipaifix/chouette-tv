@@ -4,6 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..');
+// Exact public support address explicitly chosen for publication. Other addresses remain flagged.
+const PUBLIC_EMAILS = new Set(['chouette-tv@ouifix.fr']);
 const BINARY = /\.(png|jpe?g|pdf|kra|wgt|p12|pfx|zip)$/i;
 const PRIVATE_FILE = /(?:^|\/)(?:private|\.git|Debug|Release|Build|Test|\.tizen-rds|\.sign)(?:\/|$)|(?:^|\/)(?:creeds\.ignore|\.DS_Store|author-signature\.xml|signature1\.xml)$|\.(?:eml|p12|pfx|pem|key|wgt|local\.json)$/i;
 const personalBrand = new RegExp('chou' + 'choux', 'i');
@@ -31,7 +33,7 @@ function scanText(text, location, privatePatterns = []) {
         const emails = value.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
         for (const mail of emails) {
             const host = mail.split('@')[1];
-            if (host !== 'users.noreply.github.com' && !syntheticHost(host)) add('email-address', line);
+            if (!PUBLIC_EMAILS.has(mail) && host !== 'users.noreply.github.com' && !syntheticHost(host)) add('email-address', line);
         }
         const urls = value.match(/https?:\/\/[^\s<>"'`]+/g) || [];
         for (const raw of urls) {

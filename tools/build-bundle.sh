@@ -35,6 +35,7 @@ FILES=(
   browse-nav.js
   search-ui.js
   settings-ui.js
+  setup-wizard.js
   exit-ui.js
   favorites.js
   live-favorite-ui.js

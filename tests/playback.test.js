@@ -46,7 +46,7 @@ function avplayHarness() {
     return { ...context, avplay, callbacks, listeners, statuses, calls };
 }
 
-test('preferred tracks select VF without subtitles and VOSTFR using original-language metadata', () => {
+test('preferred tracks select interface audio without subtitles and original audio with interface subtitles', () => {
     const h = avplayHarness();
     const selected = [], silent = [];
     h.avplay.getTotalTrackInfo = () => [
@@ -69,6 +69,22 @@ test('preferred tracks select VF without subtitles and VOSTFR using original-lan
     assert.deepEqual(selected, [['TEXT', 2]]);
 });
 
+test('AVPlay uses Full HD coordinates for full-screen video and preview at every viewport size', () => {
+    const h = avplayHarness();
+    const rectangles = [];
+    h.avplay.setDisplayRect = (...rectangle) => rectangles.push(rectangle);
+    for (const [width, height] of [[1280, 720], [1920, 1080], [3840, 2160], [7680, 4320]]) {
+        h.window.innerWidth = width;
+        h.window.innerHeight = height;
+        h.Player.play('https://example.test/stream');
+        assert.deepEqual(rectangles.at(-1), [0, 0, 1920, 1080]);
+        h.Player.setDisplayRect(width / 2, height / 4, width / 4, height / 4);
+        assert.deepEqual(rectangles.at(-1), [960, 270, 480, 270]);
+        h.Player.clearDisplayRect();
+        assert.deepEqual(rectangles.at(-1), [0, 0, 1920, 1080]);
+    }
+});
+
 test('AVPlay ignores prepare and listener callbacks after a channel change', () => {
     const h = avplayHarness();
     h.Player.play('https://example.test/a');
@@ -84,6 +100,27 @@ test('AVPlay ignores prepare and listener callbacks after a channel change', () 
     h.callbacks[1].ok();
     assert.equal(h.calls.play, 1);
     assert.equal(h.statuses.at(-1)[0], 'playing');
+});
+
+test('screensaver follows playback, pause, background, errors and stale stream callbacks', () => {
+    const h = avplayHarness(), states = [];
+    h.webapis.appcommon = { AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
+        setScreenSaver(state) { states.push(state); } };
+    h.avplay.getState = () => 'PLAYING';
+    h.avplay.pause = () => {};
+    h.Player.play('https://example.test/first'); h.callbacks[0].ok();
+    assert.equal(states.at(-1), 0);
+    h.Player.suspend(); assert.equal(states.at(-1), 1);
+    h.listeners[0].onbufferingcomplete(); assert.equal(states.at(-1), 1);
+    h.Player.restore(); assert.equal(states.at(-1), 0);
+    h.Player.pause(); assert.equal(states.at(-1), 1);
+    h.avplay.getState = () => 'PAUSED';
+    h.Player.resume(); assert.equal(states.at(-1), 0);
+    h.listeners[0].onerror('failed'); assert.equal(states.at(-1), 1);
+    h.Player.play('https://example.test/second');
+    h.listeners[0].onbufferingcomplete(); assert.equal(states.at(-1), 1);
+    h.callbacks[1].ok(); assert.equal(states.at(-1), 0);
+    h.Player.stop(); assert.equal(states.at(-1), 1);
 });
 
 test('AVPlay cannot restart playback when preparation finishes after Stop', () => {
@@ -147,6 +184,31 @@ test('late hls.js load cannot attach the previous stream after a channel change'
     assert.equal(h.video.src, 'https://example.test/b.mp4');
 });
 
+test('fatal incompatible HLS codecs surface in the live preview', () => {
+    const h = html5Harness();
+    const placeholder = {};
+    let onError;
+    class Hls {
+        on(event, handler) { onError = handler; }
+        attachMedia() {}
+        loadSource() {}
+    }
+    Hls.isSupported = () => true;
+    Hls.Events = { ERROR: 'error' };
+    h.window.Hls = Hls;
+    const App = {
+        $livePreviewPlaceholder: placeholder,
+        setLivePreviewPlayingUi() {}, setLivePreviewLoadingUi() {}
+    };
+    load(vm.createContext({ App, I18n: frenchI18n() }), 'live-preview.js');
+    App.livePreviewActive = true;
+    h.Player.init(App.onLivePreviewPlayerStatus);
+    h.Player.play('https://example.test/live.m3u8');
+
+    onError('error', { fatal: true, type: 'mediaError', details: 'manifestIncompatibleCodecsError' });
+    assert.equal(placeholder.textContent, 'Codecs incompatibles avec ce navigateur');
+});
+
 test('stopping a blocked HTML5 stream removes its gesture listeners', async () => {
     const h = html5Harness();
     h.video.play = () => Promise.reject({ name: 'NotAllowedError' });
@@ -191,6 +253,37 @@ function appHarness() {
     load(context, 'playback.js');
     return { App, Player, context, clock };
 }
+
+test('live zapping wraps inside the selected category or favorite list', () => {
+    const { App } = appHarness();
+    const [one, two, three] = ['one', 'two', 'three'].map((url, index) => ({
+        kind: 'live', url, categoryId: index === 1 ? 'other' : 'news'
+    }));
+    App.catalogItems = () => [one, two, three];
+    App.listFavoriteChannels = () => [two, three];
+    App.isGroupHeader = () => false;
+    const played = [];
+    App.playItem = (item, kind, opts) => {
+        assert.equal(kind, 'live');
+        assert.equal(opts.keepZapList, true);
+        played.push(item.url);
+        App.playingIndex = App.findZapIndexByUrl(item.url);
+    };
+
+    App.setLiveZapList(three);
+    App.playingIndex = App.findZapIndexByUrl(three.url);
+    App.zap(1);
+    App.zap(-1);
+    App.setLiveZapList(three, true);
+    App.playingIndex = App.findZapIndexByUrl(three.url);
+    App.zap(1);
+    App.zap(-1);
+    App.setLiveZapList(two);
+    App.playingIndex = 0;
+    App.zap(1);
+
+    assert.deepEqual(played, ['one', 'three', 'two', 'three']);
+});
 
 test('delayed resume seek belongs only to the playback that scheduled it', () => {
     const { App, Player, clock } = appHarness();

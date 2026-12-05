@@ -2,7 +2,7 @@
 
 시행일: 2026년 10월 22일. 게시자: **Leroy Pierre-Yves**. 이 안내문의
 영구 버전은
-<https://github.com/ipaifix/chouette-tv/blob/main/store/privacy.ko.md>에서
+<https://github.com/ipaifix/chouette-tv/blob/main/docs/privacy.ko.md>에서
 확인할 수 있습니다. 문의: **chouette-tv@ouifix.fr**.
 
 Chouette TV는 미디어 플레이어입니다. 채널, 구독, 재생목록 또는 콘텐츠

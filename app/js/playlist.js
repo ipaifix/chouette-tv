@@ -58,7 +58,7 @@ var Playlist = (function createPlaylistReader() {
                         output.categories.push({ name: group, id: category });
                     }
                 }
-                record = { name: metadata.label || I18n.t('Unknown'), logo: fields['tvg-logo'] || '',
+                record = { name: metadata.label || I18n.t('Inconnu'), logo: fields['tvg-logo'] || '',
                     id: fields['tvg-id'] || '', kind: 'live', categoryId: category,
                     referrer: '', userAgent: '' };
                 return;

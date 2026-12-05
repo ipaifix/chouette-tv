@@ -1,0 +1,9 @@
+#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:2
+#EXT-X-MEDIA-SEQUENCE:0
+#EXTINF:2.000,
+generated/segments/4320p/seg-00001.ts
+#EXTINF:2.000,
+generated/segments/4320p/seg-00002.ts
+#EXT-X-ENDLIST

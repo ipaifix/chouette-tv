@@ -5,6 +5,14 @@ var App = App || {};
     var cancelDetails = null;
     var controls = [], focus = 0, returnState = 'browse', generation = 0;
     var guide = null, surfaceType = '';
+    App.isShellGuide = function () {
+        return App.uiState === 'feature' && surfaceType === 'guide' && returnState === 'browse' &&
+            App.usesBrowseShell && App.usesBrowseShell();
+    };
+    App.focusGuideContent = function () { focusAt(focus); };
+    App.clearGuideFocus = function () {
+        controls.forEach(function (el) { el.classList.remove('focused'); });
+    };
     function node(tag, text, cls, parent) {
         var el = document.createElement(tag);
         if (text != null) { el.textContent = text; }
@@ -36,6 +44,9 @@ var App = App || {};
         var fy = from.top + from.height / 2;
         var best = -1;
         var bestScore = Infinity;
+        var nearestRow = Infinity;
+        var profiles = surfaceType === 'profiles-boot' || surfaceType === 'profiles';
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
         for (var i = 0; i < controls.length; i++) {
             if (i === focus || !controls[i] || !controls[i].getBoundingClientRect || controls[i].disabled) { continue; }
             var rect = controls[i].getBoundingClientRect();
@@ -51,23 +62,43 @@ var App = App || {};
             else if (key === App.KEY.DOWN && dy > 1) { primary = dy; cross = Math.abs(dx); }
             else { continue; }
             var score = primary * 4 + cross;
+            if (profiles) {
+                var sameRow = rect.top < from.bottom && rect.bottom > from.top;
+                if (horizontal !== sameRow) { continue; }
+                if (!horizontal) {
+                    var rowDistance = Math.abs(rect.top - from.top);
+                    if (rowDistance > nearestRow) { continue; }
+                    if (rowDistance < nearestRow) { bestScore = Infinity; }
+                    nearestRow = rowDistance;
+                }
+                score = horizontal ? primary : cross;
+            }
             if (score < bestScore) { bestScore = score; best = i; }
         }
         if (best >= 0) { focusAt(best); }
+        else if (key === App.KEY.UP && App.isShellGuide()) { App.focusShellRail(); }
     }
     function control(el, action) {
         var index = controls.length;
         controls.push(el);
         el.addEventListener('focus', function () {
+            if (App.isShellGuide() && App.isShellRailFocused()) {
+                App.homeFocus.zone = 'content';
+                App.updateRailFocusUi();
+            }
             focus = index;
+            if (guide && index < guide.toolbarSize) {
+                guide.toolbarFocus = el.getAttribute('data-guide-control');
+            }
             controls.forEach(function (c, i) { c.classList.toggle('focused', i === index); });
         });
         if (action) { el.addEventListener('click', action); }
         return el;
     }
-    function button(text, action, parent) {
+    function button(text, action, parent, icon) {
         var el = node('button', text, 'feature-button', parent || App.$featurePanel);
         el.type = 'button';
+        if (icon) { el.setAttribute('data-ui-icon', icon); }
         return control(el, action);
     }
     function surface(title, type) {
@@ -84,8 +115,6 @@ var App = App || {};
         if (!App.$featurePanel) {
             App.$featurePanel = node('section', null, '', document.body);
             App.$featurePanel.id = 'feature-panel';
-            App.$featurePanel.setAttribute('role', 'dialog');
-            App.$featurePanel.setAttribute('aria-modal', 'true');
         }
         generation++;
         surfaceType = type;
@@ -93,16 +122,25 @@ var App = App || {};
         focus = 0;
         guide = null;
         App.uiState = 'feature';
-        App.setExclusiveOverlays({ feature: true });
+        var shellGuide = App.isShellGuide();
+        App.setExclusiveOverlays(shellGuide ? { feature: true, list: true } : { feature: true });
+        App.$featurePanel.setAttribute('role', shellGuide ? 'region' : 'dialog');
+        if (shellGuide) { App.$featurePanel.removeAttribute('aria-modal'); }
+        else { App.$featurePanel.setAttribute('aria-modal', 'true'); }
         App.$featurePanel.className = 'feature-panel feature-' + type;
         App.$featurePanel.textContent = '';
         App.$featurePanel.scrollTop = 0;
         App.$featurePanel.setAttribute('aria-label', title);
-        button(I18n.t('← Retour'), function () { App.closeFeature(); });
         node('h1', title, 'feature-title', App.$featurePanel);
         return App.$featurePanel;
     }
     App.closeFeature = function (restore) {
+        if (App.dataResetBusy) { return; }
+        if (surfaceType === 'reset' && !App.dataResetStarted && restore !== false) {
+            App.showDataPrivacy();
+            return;
+        }
+        if (App.dataResetStarted) { window.location.reload(); return; }
         if (cancelDetails) { cancelDetails(); cancelDetails = null; }
         if (App.releaseHomeArtwork) { App.releaseHomeArtwork(App.$featurePanel); }
         generation++;
@@ -115,7 +153,7 @@ var App = App || {};
         App.uiState = returnState;
         if (restore === false) { return; }
         if (returnState === 'search') {
-            App.setExclusiveOverlays({ list: true, search: true, dim: true });
+            App.setExclusiveOverlays({ list: true, dim: true });
             App.updateSearchFocusUi();
         } else if (returnState === 'settings') {
             App.setExclusiveOverlays({ list: true, settings: true });
@@ -129,81 +167,141 @@ var App = App || {};
         }
     };
     App.onFeatureKeys = function (e) {
+        if (App.dataResetBusy) { e.preventDefault(); return; }
         var key = e.keyCode;
         var current = controls[focus];
         if (key === App.KEY.RETURN || key === App.KEY.ESC) {
-            App.closeFeature();
+            if (surfaceType === 'profiles-boot') {
+                App.showExit(function () {
+                    App.uiState = 'feature';
+                    App.setExclusiveOverlays({ feature: true });
+                    App.$featurePanel.classList.remove('hidden');
+                    focusAt(focus);
+                });
+            } else { App.closeFeature(); }
         } else if (current && current.tagName === 'INPUT' &&
             key !== App.KEY.UP && key !== App.KEY.DOWN && key !== App.KEY.ENTER && key !== 9) {
             return; /* Native text entry and caret movement. */
-        } else if (guide && current && current.getAttribute('data-guide-channel') &&
-            (key === App.KEY.LEFT || key === App.KEY.RIGHT)) {
-            guide.offset = Math.max(0, Math.min(12, guide.offset + (key === App.KEY.RIGHT ? 2 : -2)));
-            App.showLiveGuide(guide);
         } else if (key === 9 && e.shiftKey) {
-            focusAt(focus - 1);
+            if (focus === 0 && App.isShellGuide()) { App.focusShellRail(); }
+            else { focusAt(focus - 1); }
         } else if (key === 9) {
             focusAt(focus + 1);
         } else if (key === App.KEY.UP || key === App.KEY.LEFT ||
             key === App.KEY.DOWN || key === App.KEY.RIGHT) {
-            if (key === App.KEY.DOWN && guide && focus === controls.length - 1 && guide.start + 8 < guide.count) {
-                guide.start += 8; App.showLiveGuide(guide);
-            } else { moveFocusSpatial(key); }
+            if (guide) { moveGuideFocus(key, current); }
+            else { moveFocusSpatial(key); }
         } else if (key === App.KEY.ENTER && current) {
             if (current.tagName === 'INPUT') { focusAt(focus + 1); }
             else { current.click(); }
         }
         e.preventDefault();
     };
-    App.showProfiles = function () {
-        var keepFocus = App.uiState === 'feature' && surfaceType === 'profiles' ? focus : 1;
-        var host = surface(I18n.t('Qui regarde ?'), 'profiles');
+
+    App.showDataPrivacy = function () {
+        var host = surface(I18n.t('Données et confidentialité'), 'privacy');
+        node('p', I18n.t('Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.'), 'feature-muted', host);
+        node('p', I18n.t('Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.'), 'feature-muted', host);
+        node('p', I18n.t('Aucune télémétrie du projet.'), 'feature-muted', host);
+        var project = node('a', 'github.com/ipaifix/chouette-tv', 'privacy-link', host);
+        project.href = 'https://github.com/ipaifix/chouette-tv';
+        project.target = '_blank';
+        project.rel = 'noopener noreferrer';
+        control(project);
+        button(I18n.t('Effacer toutes les données…'), function () { App.showDataResetConfirmation(); }, host);
+        focusAt(1);
+    };
+
+    App.showDataResetConfirmation = function () {
+        var host = surface(I18n.t('Effacer toutes les données ?'), 'reset');
+        node('p', I18n.t('Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.'), 'feature-muted', host);
+        button(I18n.t('Annuler'), function () { App.showDataPrivacy(); }, host);
+        var erase = button(I18n.t('Confirmer l’effacement'), function () {
+            if (App.dataResetBusy) { return; }
+            App.dataResetBusy = true; App.dataResetStarted = true;
+            controls.forEach(function (el) { el.disabled = true; });
+            erase.textContent = I18n.t('Effacement…');
+            App.catalogLoadGen = (App.catalogLoadGen || 0) + 1;
+            if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
+            if (App.setBackgroundSuspended) { App.setBackgroundSuspended(true); }
+            Player.stop();
+            Storage.clearAll(function (ok) {
+                App.dataResetBusy = false;
+                if (ok) { window.location.reload(); return; }
+                erase.disabled = false; erase.textContent = I18n.t('Réessayer l’effacement');
+                node('p', I18n.t('L’effacement complet n’a pas pu être confirmé. Certaines données peuvent subsister. Réessayez.'), 'feature-muted', host);
+                focusAt(controls.indexOf(erase));
+            });
+        }, host);
+        focusAt(0);
+    };
+    App.showProfilePicker = function (opts) {
+        opts = opts || {};
+        var boot = !!opts.boot;
+        var host = surface(I18n.t('Qui regarde ?'), boot ? 'profiles-boot' : 'profiles');
+        var people = node('div', null, 'profile-picker-grid', host);
         var viewer = App.currentViewer();
-        var people = node('div', null, 'feature-actions', host);
+        var currentIndex = 0;
+        var personIndex = 0;
         App.loadViewers().list.forEach(function (person) {
-            button((person.id === viewer.id ? '✓ ' : '') + person.name, function () {
+            var card = node('button', null, 'profile-picker-card', people);
+            card.type = 'button';
+            if (person.id === viewer.id) {
+                card.classList.add('is-current');
+                currentIndex = personIndex;
+            }
+            var img = node('img', null, 'profile-picker-avatar', card);
+            img.src = typeof App.viewerAvatarSrc === 'function'
+                ? App.viewerAvatarSrc(person.avatar) : '';
+            img.alt = '';
+            img.width = 112;
+            img.height = 112;
+            node('span', person.name, 'profile-picker-name', card);
+            control(card, function () {
+                App.sessionProfilePicked = true;
+                if (boot) {
+                    App.closeFeature(false);
+                    if (person.id !== viewer.id) {
+                        App.switchViewer(person.id);
+                    } else if (typeof App.enterBrowseFromCatalog === 'function') {
+                        App.enterBrowseFromCatalog();
+                    }
+                    return;
+                }
                 if (person.id === viewer.id) {
                     App.closeFeature();
                     return;
                 }
                 App.closeFeature(false);
                 App.switchViewer(person.id);
-            }, people);
+            });
+            personIndex += 1;
         });
-        node('h2', I18n.t('Préférences de {name}', { name: viewer.name }), '', host);
-        node('p', I18n.t('Audio et sous-titres : {preset}', { preset: App.viewerPresetLabel() }), 'feature-muted', host);
-        var presets = node('div', null, 'feature-actions', host);
-        App.viewerPresets.forEach(function (preset) {
-            button((App.viewerMatchesPreset(viewer, preset) ? '✓ ' : '') + preset.name,
-                function () {
-                    App.updateViewer({ audio: preset.audio, subtitles: preset.subtitles });
-                    if (App.playingItem()) { App.applyStoredTrackPrefs(); }
-                    App.showProfiles();
-                }, presets);
-        });
-        node('p', I18n.t('La VO utilise la langue originale renseignée ou une piste identifiée « original ». Sinon, la piste actuelle est conservée.'), 'feature-muted', host);
-        button(I18n.t('Épisode suivant automatique : {state}', { state: viewer.autoplay ? I18n.t('oui') : I18n.t('non') }), function () {
-            App.updateViewer({ autoplay: !viewer.autoplay }); App.showProfiles();
-        });
-        var form = node('div', null, 'feature-actions', host);
-        var label = node('label', I18n.t('Nom du profil'), '', form);
-        var input = node('input', null, 'feature-input', label);
-        input.type = 'text'; input.maxLength = 24; input.value = viewer.name;
-        input.setAttribute('aria-label', I18n.t('Nom du profil'));
-        control(input);
-        button(I18n.t('Renommer'), function () {
-            var name = input.value.trim().slice(0, 24);
-            if (name) { App.updateViewer({ name: name }); App.showProfiles(); }
-        }, form);
-        button(I18n.t('Créer un profil avec ce nom'), function () {
-            var id = App.addViewer(input.value);
-            if (id) { App.closeFeature(false); App.switchViewer(id); }
-        }, form);
-        node('p', I18n.t('Chaque profil conserve ses reprises, favoris, recherches et séries suivies. Les profils sont enregistrés sur cet appareil.'), 'feature-muted', host);
-        focusAt(keepFocus);
+        if (!boot) {
+            button(I18n.t('Profils'), function () {
+                App.closeFeature(false);
+                if (typeof App.showSettings === 'function') {
+                    App.showSettings();
+                    App.openSettingsDestination('profile');
+                }
+            });
+        }
+        focusAt(currentIndex);
     };
 
-    /* Visible actions replace the former long-press shortcuts. */
+    App.showProfileManage = function () {
+        if (typeof App.showSettings === 'function') {
+            App.showSettings();
+            App.openSettingsDestination('profile');
+            return;
+        }
+        App.showProfilePicker({ boot: false });
+    };
+
+    App.showProfiles = function () {
+        App.showProfilePicker({ boot: false });
+    };
+
     App.showItemActions = function (item, opts) {
         opts = opts || {};
         /* Live TV never pauses on an intermediate menu. */
@@ -244,7 +342,7 @@ var App = App || {};
         if (!playable) {
             node('p', I18n.t('Ce contenu n’est plus disponible, mais il peut être retiré de la liste.'), 'feature-muted', host);
         }
-        focusAt(1);
+        focusAt(0);
         host.scrollTop = 0;
     };
 
@@ -269,24 +367,25 @@ var App = App || {};
         }
         if (!isSeries) {
             var entry = App.getResumeEntry(item);
-            button(App.shouldOfferResume(entry) ? I18n.t('Reprendre') : I18n.t('Lire'), function () { start(item, null, entry); }, actions);
+            button(App.shouldOfferResume(entry) ? I18n.t('Reprendre') : I18n.t('Lire'), function () { start(item, null, entry); }, actions, 'play');
         } else {
             var primaryEpisode = null, primarySeason = null, primaryEntry = null;
             var primaryButton = button(I18n.t('Chargement des épisodes…'), function () {
                 if (primaryEpisode) { start(primaryEpisode, primarySeason, primaryEntry); }
-            }, actions);
+            }, actions, 'play');
             primaryButton.disabled = true;
             var seriesFavorite = App.isFavoriteSeries && App.isFavoriteSeries(item);
             var favoriteButton = button(seriesFavorite ? I18n.t('Retirer des favoris') : I18n.t('Ajouter aux favoris'), function () {
                 App.toggleFavoriteSeries(item);
                 App.showDetails(item);
-            }, actions);
+            }, actions, 'favorite');
             if (seriesFavorite) { favoriteButton.classList.add('is-destructive'); }
-            button(App.isFollowedSeries(item) ? I18n.t('✓ Série suivie — retirer') : I18n.t('+ Suivre cette série'), function () {
+            var followed = App.isFollowedSeries(item);
+            button(followed ? I18n.t('Série suivie — retirer') : I18n.t('Suivre cette série'), function () {
                 App.toggleFollowSeries(item);
                 if (seasons && App.isFollowedSeries(item)) { App.applyFollowedSeasons(item, seasons); }
                 App.showDetails(item);
-            }, actions);
+            }, actions, followed ? 'check' : 'add');
         }
         function render(details) {
             if (!valid()) { return; }
@@ -295,8 +394,7 @@ var App = App || {};
             if (details.originalLanguage) { item.originalLanguage = details.originalLanguage; }
             var picture = details.poster || item.logo;
             if (/^https?:\/\//i.test(picture || '')) {
-                var imageClass = 'detail-image is-poster';
-                var img = node('img', null, imageClass, body);
+                var img = node('img', null, 'detail-image', body);
                 img.alt = ''; img.width = 300; img.height = 450;
                 img.onerror = function () { this.style.display = 'none'; };
                 if (App.loadHomeCardImage) {
@@ -304,12 +402,13 @@ var App = App || {};
                     App.loadHomeCardImage(body);
                 } else { img.src = picture; }
             }
-            node('p', [details.year, details.duration, details.genre, details.rating ? I18n.t('Note : {rating}', { rating: details.rating }) : ''].filter(Boolean).join(' · '), 'detail-meta', body);
-            node('p', details.plot || I18n.t('Synopsis non fourni par la source.'), 'detail-plot', body);
-            if (details.cast) { node('p', I18n.t('Avec : {cast}', { cast: details.cast }), '', body); }
-            if (details.director) { node('p', I18n.t('Réalisation : {director}', { director: details.director }), '', body); }
-            if (details.originalLanguage) { node('p', I18n.t('Langue originale : {language}', { language: details.originalLanguage }), '', body); }
-            node('p', I18n.t('{viewer} · {preset} · selon les pistes disponibles', { viewer: App.currentViewer().name, preset: App.viewerPresetLabel() }), 'feature-muted', body);
+            var summary = node('div', null, 'detail-summary', body);
+            node('p', [details.year, details.duration, details.genre, details.rating ? I18n.t('Note : {rating}', { rating: details.rating }) : ''].filter(Boolean).join(' · '), 'detail-meta', summary);
+            node('p', details.plot || I18n.t('Synopsis non fourni par la source.'), 'detail-plot', summary);
+            if (details.cast) { node('p', I18n.t('Avec : {cast}', { cast: details.cast }), '', summary); }
+            if (details.director) { node('p', I18n.t('Réalisation : {director}', { director: details.director }), '', summary); }
+            if (details.originalLanguage) { node('p', I18n.t('Langue originale : {language}', { language: details.originalLanguage }), '', summary); }
+            node('p', I18n.t('{viewer} · {preset} · selon les pistes disponibles', { viewer: App.currentViewer().name, preset: App.viewerPresetLabel() }), 'feature-muted', summary);
         }
         function renderSeasons(loaded) {
             if (!valid()) { return; }
@@ -342,7 +441,14 @@ var App = App || {};
             var episodeArea = node('div', null, 'detail-episodes', host);
             var actionControls = controls.slice();
             var seasonControlCount;
+            var seasonButtons = [];
             function chooseSeason(season, keepCurrentFocus, page) {
+                seasonButtons.forEach(function (choice) {
+                    var selected = choice.season === season;
+                    choice.button.setAttribute('aria-pressed', String(selected));
+                    if (selected) { choice.button.setAttribute('data-ui-icon', 'check'); }
+                    else { choice.button.removeAttribute('data-ui-icon'); }
+                });
                 controls = controls.slice(0, seasonControlCount);
                 episodeArea.textContent = '';
                 page = page || 0;
@@ -352,27 +458,30 @@ var App = App || {};
                 if (episodes.length > pageSize) {
                     node('p', I18n.t('Épisodes {from} — {to} / {total}', { from: page * pageSize + 1, to: Math.min(episodes.length, (page + 1) * pageSize), total: episodes.length }), 'feature-muted', episodeArea);
                 }
-                if (page > 0) { button(I18n.t('← Épisodes précédents'), function () { chooseSeason(season, false, page - 1); }, episodeArea); }
+                if (page > 0) { button(I18n.t('Épisodes précédents'), function () { chooseSeason(season, false, page - 1); }, episodeArea, 'previous'); }
                 if (App.beginResumeSnap) { App.beginResumeSnap(); }
                 episodes.slice(page * pageSize, (page + 1) * pageSize).forEach(function (episode) {
                     var rec = App.getResumeEntry(episode);
-                    button((rec && rec.done ? I18n.t('✓ Vu · {name}', { name: episode.name }) : rec && rec.pos > 0 ? I18n.t('Reprendre · {name}', { name: episode.name }) : episode.name),
-                        function () { start(episode, season); }, episodeArea);
+                    button((rec && rec.done ? I18n.t('Vu · {name}', { name: episode.name }) : rec && rec.pos > 0 ? I18n.t('Reprendre · {name}', { name: episode.name }) : episode.name),
+                        function () { start(episode, season); }, episodeArea, rec && rec.done ? 'check' : 'play');
                 });
                 if (App.endResumeSnap) { App.endResumeSnap(); }
                 if ((page + 1) * pageSize < episodes.length) {
-                    button(I18n.t('Épisodes suivants →'), function () { chooseSeason(season, false, page + 1); }, episodeArea);
+                    button(I18n.t('Épisodes suivants'), function () { chooseSeason(season, false, page + 1); }, episodeArea, 'next');
                 }
                 if (!keepCurrentFocus) { focusAt(seasonControlCount + (page > 0 ? 1 : 0)); }
             }
             function seasonPage(from, keepFocus) {
                 area.textContent = '';
+                seasonButtons = [];
                 controls = actionControls.slice();
-                if (from > 0) { button(I18n.t('← Saisons précédentes'), function () { seasonPage(Math.max(0, from - 12), false); }, area); }
+                if (from > 0) { button(I18n.t('Saisons précédentes'), function () { seasonPage(Math.max(0, from - 12), false); }, area, 'previous'); }
                 loaded.slice(from, from + 12).forEach(function (season) {
-                    button(season.name.replace(/^Season\b/, I18n.t('Saison')), function () { chooseSeason(season, false); }, area);
+                    var choice = button(season.name.replace(/^Season\b/, I18n.t('Saison')),
+                        function () { chooseSeason(season, false); }, area);
+                    seasonButtons.push({ season: season, button: choice });
                 });
-                if (from + 12 < loaded.length) { button(I18n.t('Saisons suivantes →'), function () { seasonPage(from + 12, false); }, area); }
+                if (from + 12 < loaded.length) { button(I18n.t('Saisons suivantes'), function () { seasonPage(from + 12, false); }, area, 'next'); }
                 seasonControlCount = controls.length;
                 if (loaded[from]) { chooseSeason(loaded[from], keepFocus); }
             }
@@ -380,7 +489,7 @@ var App = App || {};
             focusAt(focus);
         }
         var c = App.xtreamCreds;
-        if (!c || !c.base) { render({}); focusAt(1); return; }
+        if (!c || !c.base) { render({}); focusAt(isSeries ? 1 : 0); return; }
         function fail() {
             if (!valid()) { return; }
             render({});
@@ -389,65 +498,174 @@ var App = App || {};
         }
         if (isSeries) { cancelDetails = Xtream.getSeriesInfo(c.base, c.username, c.password, item.seriesId, renderSeasons, fail); }
         else { cancelDetails = Xtream.getVodDetails(c.base, c.username, c.password, item.id || item.streamId, render, fail); }
-        focusAt(1);
+        focusAt(controls[0].disabled ? 1 : 0);
     };
 
-    App.guideChannels = function (favoritesOnly, nowOnly) {
-        var channels = favoritesOnly ? App.listFavoriteChannels() : App.catalogItems('live');
+    App.guideChannels = function (favoritesOnly, nowOnly, favorites) {
+        favorites = favorites || App.listFavoriteChannels();
+        var seen = Object.create(null);
+        var channels = favoritesOnly ? favorites : favorites.concat(App.catalogItems('live'));
         return channels.filter(function (ch) {
-            if (!ch || !ch.url || App.isGroupHeader(ch)) { return false; }
+            if (!ch || !ch.url || App.isGroupHeader(ch) || seen[ch.url]) { return false; }
+            seen[ch.url] = true;
             var nn = nowOnly ? EPG.nowNext(ch.id) : null;
             return !nowOnly || !!(nn && nn.now);
         });
     };
-    App.showLiveGuide = function (state) {
+
+    function focusGuideControl(key) {
+        for (var i = 0; i < controls.length; i++) {
+            if (controls[i].getAttribute('data-guide-control') === key) { focusAt(i); return true; }
+        }
+        return false;
+    }
+
+    function moveGuideFocus(key, current) {
+        if (!current) { return; }
+        var id = current.getAttribute('data-guide-control');
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
+        var back = key === App.KEY.LEFT || key === App.KEY.UP;
+        if (focus < guide.toolbarSize) {
+            guide.toolbarFocus = id;
+            if (horizontal) {
+                focusAt(Math.max(0, Math.min(guide.toolbarSize - 1, focus + (back ? -1 : 1))));
+            } else if (key === App.KEY.UP) {
+                if (App.isShellGuide()) { App.focusShellRail(); }
+            } else { focusGuideControl('channel-0'); }
+            return;
+        }
+        var row = focus - guide.toolbarSize;
+        if (row >= guide.visibleCount) {
+            if (horizontal) { focusGuideControl(back ? 'previous-page' : 'next-page'); }
+            else if (back) { focusGuideControl('channel-' + (guide.visibleCount - 1)); }
+            return;
+        }
+        if (horizontal) {
+            guide.offset = Math.max(0, Math.min(12, guide.offset + (back ? -2 : 2)));
+            App.showLiveGuide(guide, id);
+        } else if (row === 0 && back) {
+            focusGuideControl(guide.toolbarFocus || 'favorites');
+        } else if (row + 1 === guide.visibleCount && !back) {
+            if (!focusGuideControl('next-page')) { focusGuideControl('previous-page'); }
+        } else { focusAt(focus + (back ? -1 : 1)); }
+    }
+
+    App.showLiveGuide = function (state, focusKey) {
+        var playing = App.uiState === 'watch' ? App.playingItem() : null;
         state = state || { start: 0, offset: 0, favorites: false, now: false };
+        var opening = !App.isShellGuide();
         var host = surface(I18n.t('Guide TV'), 'guide');
+        if (opening && App.isShellGuide()) {
+            App.homeFocus.zone = 'content';
+            App.updateRailFocusUi();
+        }
         guide = state;
         var toolbar = node('div', null, 'feature-actions', host);
-        button(I18n.t('Favoris : {state}', { state: state.favorites ? I18n.t('oui') : I18n.t('non') }), function () {
-            state.favorites = !state.favorites; state.start = 0; App.showLiveGuide(state);
-        }, toolbar);
-        button(state.now ? I18n.t('Programmes en cours : oui') : I18n.t('Programmes en cours : tous'), function () {
-            state.now = !state.now; state.start = 0; state.offset = 0; App.showLiveGuide(state);
-        }, toolbar);
-        button(I18n.t('Chaîne précédente'), function () {
+        function guideButton(id, label, action, icon, parent) {
+            var el = button(label, action, parent || toolbar, icon);
+            el.setAttribute('data-guide-control', id);
+            return el;
+        }
+        guideButton('favorites', I18n.t('Favoris'), function () {
+            state.favorites = !state.favorites;
+            state.start = 0;
+            App.showLiveGuide(state, 'favorites');
+        }, 'favorite').setAttribute('aria-pressed', String(state.favorites));
+        guideButton('now-only', I18n.t('Programmes en cours'), function () {
+            state.now = !state.now;
+            state.start = 0;
+            state.offset = 0;
+            App.showLiveGuide(state, 'now-only');
+        }, 'live').setAttribute('aria-pressed', String(state.now));
+        guideButton('earlier', I18n.t('2 h'), function () {
+            state.offset = Math.max(0, state.offset - 2);
+            App.showLiveGuide(state, 'earlier');
+        }, 'previous');
+        guideButton('now', I18n.t('Maintenant'), function () {
+            state.offset = 0;
+            App.showLiveGuide(state, 'now');
+        }, 'guide');
+        guideButton('later', I18n.t('+ 2 h'), function () {
+            state.offset = Math.min(12, state.offset + 2);
+            App.showLiveGuide(state, 'later');
+        }, 'next');
+        guideButton('previous-live', I18n.t('Chaîne précédente'), function () {
             var previous = App.previousLive;
             if (!previous) { App.toast(I18n.t('Aucune chaîne précédente')); return; }
-            App.closeFeature(false); App.playItem(previous, 'live');
-        }, toolbar);
-        button(I18n.t('← 2 h'), function () { state.offset = Math.max(0, state.offset - 2); App.showLiveGuide(state); }, toolbar);
-        button(I18n.t('Maintenant'), function () { state.offset = 0; App.showLiveGuide(state); }, toolbar);
-        button(I18n.t('+ 2 h →'), function () { state.offset = Math.min(12, state.offset + 2); App.showLiveGuide(state); }, toolbar);
-        var channels = App.guideChannels(state.favorites, state.now);
-        state.count = channels.length;
-        var from = Date.now() + state.offset * 3600000;
+            App.closeFeature(false);
+            App.playItem(previous, 'live');
+        }, 'live');
+        state.toolbarSize = controls.length;
+
+        var favorites = App.listFavoriteChannels();
+        var channels = App.guideChannels(state.favorites, state.now, favorites);
+        var viewportHeight = window.innerHeight || 1080;
+        var pageSize = viewportHeight <= 580 ? 2 : (viewportHeight <= 800 ? 4 : 8);
+        if (playing) {
+            for (var i = 0; i < channels.length; i++) {
+                if (channels[i].url !== playing.url) { continue; }
+                state.start = i;
+                focusKey = 'channel-' + (i % pageSize);
+                break;
+            }
+        }
+        state.start = Math.floor(Math.min(state.start, Math.max(0, channels.length - 1)) / pageSize) * pageSize;
+        var now = Date.now();
+        var from = now + state.offset * 3600000;
         var until = from + 7200000;
-        node('p', I18n.t('{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes', { from: EPG.fmtTime(from), to: EPG.fmtTime(until) }), 'feature-muted', host);
-        if (!channels.length) { node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host); }
-        channels.slice(state.start, state.start + 8).forEach(function (ch) {
-            var row = button('', function () { App.closeFeature(false); App.playItem(ch, 'live'); }, host);
+        var hours = node('div', null, 'guide-hours feature-muted', host);
+        node('span', EPG.fmtTime(from), '', hours);
+        node('span', EPG.fmtTime(from + 3600000), '', hours);
+        node('span', EPG.fmtTime(until), '', hours);
+        if (!channels.length) {
+            node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host);
+        }
+        var visible = channels.slice(state.start, state.start + pageSize);
+        state.visibleCount = visible.length;
+        var favoriteUrls = Object.create(null);
+        favorites.forEach(function (ch) { favoriteUrls[ch.url] = true; });
+        visible.forEach(function (ch, index) {
+            var row = guideButton('channel-' + index, '', function () {
+                App.closeFeature(false);
+                App.playItem(ch, 'live', { liveFavorites: state.favorites });
+            }, null, host);
             row.classList.add('guide-row');
-            row.setAttribute('data-guide-channel', '1');
-            node('span', App.displayCatalogTitle(ch.name), 'guide-channel', row);
+            var channel = node('span', App.displayCatalogTitle(ch.name), 'guide-channel', row);
+            if (favoriteUrls[ch.url]) { channel.setAttribute('data-ui-icon', 'favorite'); }
             var timeline = node('span', null, 'guide-timeline', row);
             var programs = EPG.schedule(ch.id).filter(function (p) { return p.stop > from && p.start < until; });
             if (!programs.length) { node('span', I18n.t('Programme non renseigné'), 'guide-empty', timeline); }
             programs.forEach(function (p) {
                 var cell = node('span', EPG.fmtTime(p.start) + ' ' + p.title, 'guide-program', timeline);
+                if (p.start <= now && p.stop > now) { cell.classList.add('is-current'); }
                 cell.style.left = (Math.max(0, p.start - from) / 7200000 * 100) + '%';
                 cell.style.width = ((Math.min(until, p.stop) - Math.max(from, p.start)) / 7200000 * 100) + '%';
                 cell.title = p.title;
             });
         });
-        if (state.start > 0) { button(I18n.t('↑ Chaînes précédentes'), function () { state.start = Math.max(0, state.start - 8); App.showLiveGuide(state); }); }
-        if (state.start + 8 < channels.length) { button(I18n.t('↓ Chaînes suivantes'), function () { state.start += 8; App.showLiveGuide(state); }); }
-        focusAt(channels.length ? 7 : 1);
+        var pager = node('div', null, 'guide-pager', host);
+        if (state.start > 0) {
+            guideButton('previous-page', I18n.t('Chaînes précédentes'), function () {
+                state.start -= pageSize;
+                App.showLiveGuide(state, 'channel-' + (pageSize - 1));
+            }, 'up', pager);
+        }
+        if (state.start + pageSize < channels.length) {
+            guideButton('next-page', I18n.t('Chaînes suivantes'), function () {
+                state.start += pageSize;
+                App.showLiveGuide(state, 'channel-0');
+            }, 'down', pager);
+        }
+        if (App.isShellGuide() && App.isShellRailFocused()) { return; }
+        if (!focusGuideControl(focusKey || 'channel-0') && !focusGuideControl('channel-0')) { focusAt(0); }
     };
+
     App.refreshVisibleGuide = function () {
         if (App.uiState !== 'feature' || surfaceType !== 'guide' || !guide) { return; }
+        var current = controls[focus];
+        var railFocused = App.isShellGuide() && App.isShellRailFocused();
         var previousFocus = focus;
-        App.showLiveGuide(guide);
-        focusAt(previousFocus);
+        App.showLiveGuide(guide, current && current.getAttribute('data-guide-control'));
+        if (railFocused) { focus = Math.min(previousFocus, controls.length - 1); }
     };
 })(App);

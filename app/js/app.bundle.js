@@ -214,7 +214,7 @@ var DataJobs = (function () {
 
 
 /* ==== storage.js ==== */
-/* Persistent settings: localStorage + tizen.preference + documents/ file.
+/* Persistent settings: localStorage + tizen.preference + app-private files.
  * Each build has its own namespace; legacy migration is explicitly opt-in. */
 var Storage = (function () {
     'use strict';
@@ -228,7 +228,7 @@ var Storage = (function () {
         'playlistUrl', 'epgUrl',
         'xtreamServer', 'xtreamUser', 'xtreamPass',
         'resumeMap', 'prefAudioLang', 'prefSubLang',
-        'favChannels', 'favSeries', 'searchHistory', 'followedSeries',
+        'favChannels', 'favSeries', 'searchHistory', 'followedSeries', 'watchLater',
         'profileRegistry', 'profileMigration', 'viewers',
         'menuType', 'menuLevel', 'menuCat', 'menuFocus', 'menuExpanded',
         'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang'
@@ -243,16 +243,17 @@ var Storage = (function () {
     }
 
     var SETTINGS_FILE_NAME = brand.storageNamespace + '-settings.json';
-    var SETTINGS_FILE = 'documents/' + SETTINGS_FILE_NAME;
+    var PRIVATE_ROOT = 'wgt-private';
+    var SETTINGS_FILE = PRIVATE_ROOT + '/' + SETTINGS_FILE_NAME;
     var SETTINGS_FILE_NAME_LEGACY = brand.legacyStorageNamespace ? brand.legacyStorageNamespace + '-settings.json' : '';
-    var SETTINGS_FILE_LEGACY = SETTINGS_FILE_NAME_LEGACY ? 'documents/' + SETTINGS_FILE_NAME_LEGACY : '';
+    var SETTINGS_FILE_LEGACY = SETTINGS_FILE_NAME_LEGACY ? PRIVATE_ROOT + '/' + SETTINGS_FILE_NAME_LEGACY : '';
 
     /* Catalogue snapshot (live/vod/series) — fichier séparé, trop gros pour settings. */
     var CATALOG_FILE_NAME = brand.storageNamespace + '-catalog.json';
-    var CATALOG_FILE = 'documents/' + CATALOG_FILE_NAME;
+    var CATALOG_FILE = PRIVATE_ROOT + '/' + CATALOG_FILE_NAME;
     var CATALOG_LS_KEY = PREFIX_NEW + 'catalogCache';
     var CATALOG_JOURNAL_NAME = brand.storageNamespace + '-catalog.jsonl';
-    var CATALOG_JOURNAL = 'documents/' + CATALOG_JOURNAL_NAME;
+    var CATALOG_JOURNAL = PRIVATE_ROOT + '/' + CATALOG_JOURNAL_NAME;
     var CATALOG_PENDING_NAME = brand.storageNamespace + '-catalog.pending.jsonl';
     var catalogWriting = false;
     var catalogPending = null;
@@ -261,16 +262,17 @@ var Storage = (function () {
         KEYS.playlistUrl, KEYS.epgUrl,
         KEYS.xtreamServer, KEYS.xtreamUser, KEYS.xtreamPass,
         KEYS.resumeMap, KEYS.prefAudioLang, KEYS.prefSubLang,
-        KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries,
+        KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater,
         KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang
     ];
     var PROFILE_KEYS = [KEYS.resumeMap, KEYS.favChannels, KEYS.favSeries,
-        KEYS.searchHistory, KEYS.followedSeries];
+        KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater];
 
     var storeCache = Object.create(null);
     var fileFlushTimer = null;
     var fileFlushInProgress = false;
     var fileFlushAgain = false;
+    var resetting = false, resetBusy = false, classicWrites = 0;
 
     function hasTizenPreference() {
         return typeof tizen !== 'undefined' && tizen.preference &&
@@ -290,6 +292,7 @@ var Storage = (function () {
     }
 
     function readRaw(key) {
+        if (resetting) { return ''; }
         if (Object.prototype.hasOwnProperty.call(storeCache, key)) {
             return storeCache[key];
         }
@@ -330,6 +333,7 @@ var Storage = (function () {
     }
 
     function writeRaw(key, value) {
+        if (resetting) { return; }
         value = value == null ? '' : String(value);
         /* Keep empty values too: a failed deletion must not revive stale storage. */
         storeCache[key] = value;
@@ -375,6 +379,7 @@ var Storage = (function () {
     }
 
     function applySettingsObject(obj, onlyIfEmpty) {
+        if (resetting) { return; }
         if (!obj || typeof obj !== 'object') { return; }
         var k;
         for (k in obj) {
@@ -398,7 +403,7 @@ var Storage = (function () {
 
     function isScopedKey(key) {
         return key.indexOf(PREFIX_NEW) === 0 &&
-            /^profile\.[0-9a-f]{16}\.(resumeMap|favChannels|favSeries|searchHistory|followedSeries)$/.test(key.substring(PREFIX_NEW.length));
+            /^profile\.[0-9a-f]{16}\.(resumeMap|favChannels|favSeries|searchHistory|followedSeries|watchLater)$/.test(key.substring(PREFIX_NEW.length));
     }
 
     function parseRegistry(raw) {
@@ -503,6 +508,7 @@ var Storage = (function () {
     function flush() {
         clearTimeout(fileFlushTimer);
         fileFlushTimer = null;
+        if (resetting) { return; }
         if (fileFlushInProgress) {
             fileFlushAgain = true;
             return;
@@ -525,6 +531,7 @@ var Storage = (function () {
     }
 
     function scheduleFlush() {
+        if (resetting) { return; }
         clearTimeout(fileFlushTimer);
         fileFlushTimer = setTimeout(flush, 50);
     }
@@ -599,10 +606,13 @@ var Storage = (function () {
     }
 
     function writeNamedFileClassic(fileName, json, done) {
+        if (resetting) { if (done) { done(false); } return; }
+        classicWrites++;
         var completed = false;
         function finish(ok) {
             if (completed) { return; }
             completed = true;
+            classicWrites--;
             if (done) { done(ok); }
         }
         if (!hasTizenFilesystem() || typeof tizen.filesystem.resolve !== 'function') {
@@ -634,7 +644,7 @@ var Storage = (function () {
             }
         }
         try {
-            tizen.filesystem.resolve('documents', resolved, function () { finish(false); }, 'rw');
+            tizen.filesystem.resolve(PRIVATE_ROOT, resolved, function () { finish(false); }, 'rw');
         } catch (eResolve) {
             if (completed) { throw eResolve; }
             finish(false);
@@ -660,6 +670,7 @@ var Storage = (function () {
     }
 
     function saveCatalogCache(payload, done) {
+        if (resetting) { if (done) { done(false); } return; }
         var size = 0;
         ['live', 'vod', 'series'].forEach(function (type) {
             size += payload && payload.catalog && payload.catalog[type] && payload.catalog[type].items.length || 0;
@@ -722,7 +733,7 @@ var Storage = (function () {
         /* Never truncate the working cache. Only replace it after the temporary journal is closed. */
         if (!hasTizenFilesystem() || typeof tizen.filesystem.resolve !== 'function') { finish(false); return; }
         try {
-            tizen.filesystem.resolve('documents', function (dir) {
+            tizen.filesystem.resolve(PRIVATE_ROOT, function (dir) {
                 if (typeof dir.moveTo !== 'function') { finish(false); return; }
                 var file;
                 try { file = dir.resolve(CATALOG_PENDING_NAME); }
@@ -733,7 +744,10 @@ var Storage = (function () {
                 try {
                     file.openStream('w', function (opened) {
                         stream = opened;
-                        DataJobs.writeCatalog(payload, function (chunk) { stream.write(chunk); }, function () {
+                        DataJobs.writeCatalog(payload, function (chunk) {
+                            if (resetting) { throw new Error('Storage reset'); }
+                            stream.write(chunk);
+                        }, function () {
                             try { stream.close(); stream = null; }
                             catch (eClose) { finish(false); return; }
                             try {
@@ -771,7 +785,7 @@ var Storage = (function () {
                                 else { loadLegacyCatalogCache(done); }
                             }, function (item, type) {
                                 if (typeof Xtream === 'undefined' || !base || !user || !pass) { return item; }
-                                if (type === 'live') { item.url = Xtream.liveStreamUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, 'ts'); }
+                                if (type === 'live') { item.url = Xtream.liveStreamUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, Xtream.liveFormat()); }
                                 if (type === 'vod') { item.url = Xtream.movieUrl(Xtream.normalizeBase(base), user, pass, item.streamId || item.id, item.extension); }
                                 return item;
                             });
@@ -807,6 +821,92 @@ var Storage = (function () {
         });
     }
 
+    /* Freeze writers until page reload, drain in-flight writes, then delete only
+     * this build's namespaces. Never read shared documents during startup: an
+     * old development file must not resurrect credentials after reinstall. */
+    function clearAll(done) {
+        if (resetBusy) { return; }
+        resetBusy = true;
+        var keys = Object.keys(storeCache).concat(SETTINGS_KEYS, [CATALOG_LS_KEY]);
+        Object.keys(KEYS).forEach(function (name) { keys.push(KEYS[name]); });
+        keys = keys.concat(parseRegistry(readRaw(KEYS.profileRegistry)));
+        resetting = true;
+        clearTimeout(fileFlushTimer); fileFlushTimer = null; fileFlushAgain = false;
+        if (catalogPending && catalogPending.done) { catalogPending.done(false); }
+        catalogPending = null;
+        var completed = false, ok = true;
+        function finish(success) {
+            if (completed) { return; }
+            completed = true; resetBusy = false; clearTimeout(timeout);
+            storeCache = Object.create(null);
+            if (done) { done(success); }
+        }
+        var timeout = setTimeout(function () { finish(false); }, 10000);
+        function owned(key) {
+            return typeof key === 'string' && (key.indexOf(PREFIX_NEW) === 0 ||
+                (PREFIX_OLD && key.indexOf(PREFIX_OLD) === 0));
+        }
+        function removeValues() {
+            try {
+                var local = window.localStorage;
+                for (var j = 0; j < local.length; j++) { keys.push(local.key(j)); }
+                if (hasTizenPreference() && typeof tizen.preference.getAll === 'function') {
+                    tizen.preference.getAll().forEach(function (entry) { keys.push(entry.key); });
+                }
+            } catch (eList) { ok = false; }
+            var original = keys.slice();
+            original.forEach(function (key) { var legacy = legacyKeyFor(key); if (legacy) { keys.push(legacy); } });
+            keys.filter(function (key, index) { return owned(key) && keys.indexOf(key) === index; }).forEach(function (key) {
+                try { window.localStorage.removeItem(key); } catch (eLocal) { ok = false; }
+                if (hasTizenPreference()) {
+                    try {
+                        if (tizen.preference.exists(key)) { tizen.preference.remove(key); }
+                    } catch (ePref) { ok = false; }
+                }
+            });
+        }
+        function removeFiles() {
+            if (!hasTizenFilesystem()) { finish(ok); return; }
+            var names = [], roots = [PRIVATE_ROOT, 'documents'];
+            [brand.storageNamespace, brand.legacyStorageNamespace].forEach(function (namespace) {
+                if (!namespace) { return; }
+                ['-settings.json', '-catalog.json', '-catalog.jsonl', '-catalog.pending.jsonl'].forEach(function (suffix) {
+                    names.push(namespace + suffix);
+                });
+            });
+            function nextRoot() {
+                if (completed) { return; }
+                if (!roots.length) { finish(ok); return; }
+                var root = roots.shift();
+                try {
+                    tizen.filesystem.resolve(root, function (dir) {
+                        var queue = names.slice();
+                        function nextFile() {
+                            if (completed) { return; }
+                            if (!queue.length) { nextRoot(); return; }
+                            var file;
+                            try { file = dir.resolve(queue.shift()); }
+                            catch (eMissing) { if (!eMissing || eMissing.name !== 'NotFoundError') { ok = false; } nextFile(); return; }
+                            try { dir.deleteFile(file.fullPath, nextFile, function () { ok = false; nextFile(); }); }
+                            catch (eDelete) { ok = false; nextFile(); }
+                        }
+                        nextFile();
+                    }, function (error) {
+                        if (!error || error.name !== 'NotFoundError') { ok = false; }
+                        nextRoot();
+                    }, 'rw');
+                } catch (eRoot) { ok = false; nextRoot(); }
+            }
+            nextRoot();
+        }
+        function drain() {
+            if (completed) { return; }
+            if (fileFlushInProgress || catalogWriting || classicWrites) { setTimeout(drain, 10); return; }
+            removeValues(); removeFiles();
+        }
+        drain();
+    }
+
     return {
         KEYS: KEYS,
         LEGACY_KEYS: LEGACY_KEYS,
@@ -818,6 +918,7 @@ var Storage = (function () {
         scopedKey: scopedKey,
         flush: flush,
         hydrate: hydrate,
+        clearAll: clearAll,
         saveCatalogCache: saveCatalogCache,
         loadCatalogCache: loadCatalogCache
     };
@@ -827,7 +928,7 @@ var Storage = (function () {
 /* ==== i18n.js ==== */
 /* Interface languages. French strings in the code are the lookup keys; English and Dutch come from
  * the tables below, and anything missing falls back to the French source. The language is the saved
- * choice, else the TV language (nl → Dutch, fr → French, anything else → English), else English. */
+ * choice, else the TV language, except in setup where the default is English. */
 var I18n = (function () {
     'use strict';
 
@@ -835,6 +936,11 @@ var I18n = (function () {
     var NAMES = { fr: 'Français', en: 'English', nl: 'Nederlands' };
     var TABLES = {
         en: {
+            "Impossible de charger l’épisode à reprendre": "Could not load the episode to watch",
+            "À regarder plus tard": "Watch later",
+            "Ma liste": "My list",
+            "Ajouté à la liste à regarder": "Added to Watch later",
+            "Retiré de la liste à regarder": "Removed from Watch later",
             "Accueil": "Home",
             "En direct": "Live TV",
             "Guide TV": "TV guide",
@@ -842,7 +948,6 @@ var I18n = (function () {
             "Séries": "Series",
             "Recherche": "Search",
             "Rechercher": "Search",
-            "Profil": "Profile",
             "Réglages": "Settings",
             "Chaîne": "Channel",
             "chaîne": "channel",
@@ -866,33 +971,54 @@ var I18n = (function () {
             "Contenu": "Content",
             "Fiche": "Details",
             "Favoris": "Favorites",
-            "★ Favoris": "★ Favorites",
-            "☆ Favori": "☆ Favorite",
-            "TV favoris": "Favorite channels",
+            "Favori": "Favorite",
             "Continuer à regarder": "Continue watching",
             "Derniers ajouts": "Recently added",
             "Tous les films": "All movies",
             "Toutes les séries": "All series",
             "Toutes les chaînes": "All channels",
+            "Sans catégorie": "Uncategorized",
             "Quitter": "Exit",
             "Quitter {app} ?": "Exit {app}?",
             "Oui": "Yes",
             "Non": "No",
-            "oui": "yes",
-            "non": "no",
-            "Options": "Options",
             "Menu principal": "Main menu",
             "Rubriques": "Sections",
-            "Unknown": "Unknown",
-            "Maison": "Home",
+            "Inconnu": "Unknown",
+            "Athéna": "Athena",
+            "Bienvenue": "Welcome",
+            "Votre source": "Your source",
+            "Votre profil": "Your profile",
+            "Choisissez la langue de l’interface.": "Choose the interface language.",
+            "Comment souhaitez-vous connecter vos chaînes ?": "How do you want to connect your channels?",
+            "Playlist M3U": "M3U playlist",
+            "Continuer": "Continue",
+            "Choisissez le nom affiché pour ce profil sur l’appareil.": "Choose the name shown for this profile on the device.",
+            "Nom du profil": "Profile name",
+            "Profil « {name} » prêt — chargement du catalogue…": "Profile “{name}” ready — loading catalog…",
+            "Guide TV (facultatif)": "TV guide (optional)",
+            "Source active : {source}": "Active source: {source}",
+            "Aucune source enregistrée": "No saved source",
+            "Source IPTV": "IPTV source",
+            "Langue": "Language",
+            "Profils": "Profiles",
             "Stéréo": "Stereo",
             "Aspect": "Aspect",
+            "Aspect · {mode}": "Aspect · {mode}",
+            "Aspect : {mode}": "Aspect: {mode}",
+            "Original": "Original",
+            "Étiré": "Stretch",
+            "Boîtes aux lettres": "Letterbox",
+            "Large 4:3": "Wide 4:3",
             "Audio": "Audio",
-            "Subtitles": "Subtitles",
-            "Off": "Off",
+            "Sous-titres": "Subtitles",
+            "Désactivé": "Off",
+            "Audio {n}": "Audio {n}",
+            "Sous-titres {n}": "Subtitle {n}",
+            "Programme — {name}": "Schedule — {name}",
+            "Actualisation…": "Refreshing…",
             "Choisis TV, Films ou Séries": "Choose TV, Movies or Series",
             "Choisissez TV, Films ou Séries": "Choose TV, Movies or Series",
-            "Sélectionnez le logo pour actualiser": "Select the logo to refresh",
             "Actualiser le catalogue {app}": "Refresh the {app} catalog",
             "Récemment ajouté dans Séries": "Recently added in Series",
             "Récemment ajouté dans Films": "Recently added in Movies",
@@ -912,25 +1038,12 @@ var I18n = (function () {
             "Chargement": "Loading",
             "Erreur sur l’accueil : {error}": "Home screen error: {error}",
             "Erreur du menu : {error}": "Menu error: {error}",
-            "{count} · OK ouvrir les options": "{count} · OK open options",
-            "{count} · OK regarder": "{count} · OK watch",
-            "{count} · OK ouvrir la fiche": "{count} · OK open details",
-            "{count} · OK pour lire": "{count} · OK to play",
-            "Films en cours · OK pour les options": "Movies in progress · OK for options",
-            "Séries en cours · OK pour les options": "Series in progress · OK for options",
+            "Films en cours": "Movies in progress",
+            "Séries en cours": "Series in progress",
             "Reprendre ou retirer un contenu avec le menu Options": "Resume or remove an item with the Options menu",
-            "Séries favorites · OK pour ouvrir la fiche": "Favorite series · OK to open details",
-            "Chaînes favorites · OK pour les options": "Favorite channels · OK for options",
+            "Séries favorites": "Favorite series",
+            "Chaînes favorites": "Favorite channels",
             "Choisir une saison": "Choose a season",
-            "OK pour lire · plein écran": "OK to play · full screen",
-            "OK pour regarder ou gérer le favori": "OK to watch or manage the favorite",
-            "OK pour ouvrir la série": "OK to open the series",
-            "▲▼◀▶ naviguer · OK ouvrir · ◀ menu · BACK retour": "▲▼◀▶ navigate · OK open · ◀ menu · BACK back",
-            "▲▼ naviguer · OK ouvrir · BACK quitter": "▲▼ navigate · OK open · BACK exit",
-            "▲▼ aperçu · OK options · ◀ menu · BACK remonter": "▲▼ preview · OK options · ◀ menu · BACK up",
-            "▲▼ naviguer · OK ouvrir la fiche · ◀ menu · BACK remonter": "▲▼ navigate · OK open details · ◀ menu · BACK up",
-            "▲▼ naviguer · OK options · BACK remonter": "▲▼ navigate · OK options · BACK up",
-            "▲▼ naviguer · OK ouvrir · ◀ menu · BACK remonter": "▲▼ navigate · OK open · ◀ menu · BACK up",
             "Guide TV chargé ({n} chaînes)": "TV guide loaded ({n} channels)",
             "Catalogue partiel — rubriques indisponibles conservées": "Partial catalog — unavailable sections kept",
             "Catalogue à jour": "Catalog up to date",
@@ -968,18 +1081,17 @@ var I18n = (function () {
             "Pas de programme EPG": "No EPG program",
             "EPG non chargé": "EPG not loaded",
             "Programme non renseigné": "No program information",
-            "Favoris : {state}": "Favorites: {state}",
-            "Programmes en cours : oui": "Show: on now only",
-            "Programmes en cours : tous": "Show: all programs",
+            "Programmes en cours": "On now",
+            "Progression de lecture": "Playback progress",
+            "En pause": "Paused",
             "Chaîne précédente": "Previous channel",
             "Aucune chaîne précédente": "No previous channel",
-            "← 2 h": "← 2 h",
+            "2 h": "2 h",
             "Maintenant": "Now",
-            "+ 2 h →": "+ 2 h →",
-            "{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes": "{from} — {to} · OK: watch · ← →: times · ↑ ↓: channels",
+            "+ 2 h": "+ 2 h",
             "Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.": "No channels for this filter. Turn it off to show all channels.",
-            "↑ Chaînes précédentes": "↑ Previous channels",
-            "↓ Chaînes suivantes": "↓ Next channels",
+            "Chaînes précédentes": "Previous channels",
+            "Chaînes suivantes": "Next channels",
             "À suivre  {time}   {title}": "Next  {time}   {title}",
             "Aperçu…": "Preview…",
             "Aperçu": "Preview",
@@ -987,22 +1099,20 @@ var I18n = (function () {
             "Sélectionnez une chaîne": "Select a channel",
             "Erreur de démarrage : {error}": "Start-up error: {error}",
             "Lecture en cours": "Playing",
-            "Lecture automatique bloquée — cliquez ou appuyez sur une touche": "Autoplay blocked — click or press a key",
+            "Lecture automatique bloquée": "Autoplay blocked",
             "Lecture terminée": "Playback finished",
-            "Lecture impossible : {reason} — CH+/- pour changer de chaîne": "Can’t play: {reason} — CH+/- to change channel",
+            "Lecture impossible : {reason}": "Can’t play: {reason}",
             "cause inconnue": "unknown cause",
             "Lecteur vidéo HTML5 introuvable": "HTML5 video player not found",
             "Ce navigateur ne peut pas lire cette vidéo": "This browser can’t play this video",
+            "Codecs incompatibles avec ce navigateur": "Codecs incompatible with this browser",
             "Lecture HLS indisponible dans ce navigateur": "HLS playback not available in this browser",
             "Lecture HLS interrompue : {type}": "HLS playback interrupted: {type}",
             "Lecture vidéo indisponible": "Video playback unavailable",
             "Commandes du direct": "Live controls",
             "Commandes de lecture": "Playback controls",
-            "◀▶ boutons · OK activer · ▼ guide · BACK fermer": "◀▶ buttons · OK select · ▼ guide · BACK close",
-            "▲▼ timeline ↔ boutons · ◀▶ avance · OK activer · Play/Pause · BACK fermer": "▲▼ timeline ↔ buttons · ◀▶ seek · OK select · Play/Pause · BACK close",
             "Audio & sous-titres": "Audio & subtitles",
             "Audio et sous-titres": "Audio and subtitles",
-            "▲▼ naviguer · OK sélectionner · BACK fermer": "▲▼ navigate · OK select · BACK close",
             "Aucune piste audio": "No audio tracks",
             "Aucune piste de sous-titres": "No subtitle tracks",
             "Impossible de changer de piste audio": "Couldn’t change the audio track",
@@ -1020,13 +1130,12 @@ var I18n = (function () {
             "Ajouter aux favoris": "Add to favorites",
             "Retirer « {name} » des favoris ?": "Remove “{name}” from favorites?",
             "Ajouter « {name} » aux favoris ?": "Add “{name}” to favorites?",
-            "◀▶ choisir · OK confirmer · BACK annuler": "◀▶ choose · OK confirm · BACK cancel",
             "Impossible de suivre cette série": "Couldn’t follow this series",
             "Série retirée du suivi": "Series unfollowed",
             "Série suivie — les nouveaux épisodes iront dans Continuer à regarder": "Following — new episodes will appear in Continue watching",
             "Série suivie": "Following",
-            "✓ Série suivie — retirer": "✓ Following — unfollow",
-            "+ Suivre cette série": "+ Follow this series",
+            "Série suivie — retirer": "Following — unfollow",
+            "Suivre cette série": "Follow this series",
             "Suivre": "Follow",
             "Suivie": "Following",
             "Nouvel épisode · {name}": "New episode · {name}",
@@ -1049,19 +1158,19 @@ var I18n = (function () {
             "Recommencer depuis le début": "Start over from the beginning",
             "Lire": "Play",
             "Épisode suivant": "Next episode",
-            "OK lancer · BACK fermer": "OK start · BACK close",
             "{name} · Lecture dans {n} s": "{name} · Playing in {n} s",
             "Fin de la série": "End of series",
-            "← Retour": "← Back",
             "Qui regarde ?": "Who’s watching?",
-            "Préférences de {name}": "Preferences for {name}",
-            "Audio et sous-titres : {preset}": "Audio and subtitles: {preset}",
-            "La VO utilise la langue originale renseignée ou une piste identifiée « original ». Sinon, la piste actuelle est conservée.": "Original audio uses the listed original language or a track marked “original”. Otherwise the current track is kept.",
-            "Épisode suivant automatique : {state}": "Autoplay next episode: {state}",
             "Nom du profil": "Profile name",
-            "Renommer": "Rename",
-            "Créer un profil avec ce nom": "Create a profile with this name",
-            "Chaque profil conserve ses reprises, favoris, recherches et séries suivies. Les profils sont enregistrés sur cet appareil.": "Each profile keeps its own resume points, favorites, searches and followed series. Profiles are stored on this device.",
+            "Connexion impossible. Vérifiez la source puis réessayez.": "Connection failed. Check the source and try again.",
+            "Ajouter un profil": "Add a profile",
+            "Avatar": "Avatar",
+            "Sans genre": "Neutral",
+            "Homme": "Male",
+            "Femme": "Female",
+            "Enfant": "Child",
+            "Choisissez un nom pour ce profil": "Choose a name for this profile",
+            "Choisissez un avatar pour ce profil.": "Choose an avatar for this profile.",
             "8 profils maximum": "8 profiles maximum",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "This item is no longer available, but it can be removed from the list.",
             "Chargement des informations…": "Loading information…",
@@ -1070,34 +1179,26 @@ var I18n = (function () {
             "Langue originale : {language}": "Original language: {language}",
             "{viewer} · {preset} · selon les pistes disponibles": "{viewer} · {preset} · depending on available tracks",
             "Épisodes {from} — {to} / {total}": "Episodes {from} — {to} / {total}",
-            "← Épisodes précédents": "← Previous episodes",
-            "✓ Vu · {name}": "✓ Watched · {name}",
+            "Épisodes précédents": "Previous episodes",
+            "Vu · {name}": "Watched · {name}",
             "Reprendre · {name}": "Resume · {name}",
-            "Épisodes suivants →": "Next episodes →",
-            "← Saisons précédentes": "← Previous seasons",
-            "Saisons suivantes →": "Next seasons →",
+            "Épisodes suivants": "Next episodes",
+            "Saisons précédentes": "Previous seasons",
+            "Saisons suivantes": "Next seasons",
             "Informations indisponibles. Vous pouvez réessayer.": "Information unavailable. You can try again.",
             "Réessayer": "Try again",
-            "VF · sans sous-titres": "English audio · no subtitles",
-            "VOSTFR": "Original audio · English subtitles",
-            "VF · sous-titres français": "English audio · English subtitles",
+            "Audio interface · sans sous-titres": "Interface audio · no subtitles",
+            "VO · sous-titres interface": "Original audio · interface subtitles",
+            "Audio interface · sous-titres interface": "Interface audio · interface subtitles",
             "VO · sans sous-titres": "Original audio · no subtitles",
             "Personnalisé · {audio} / {subtitles}": "Custom · {audio} / {subtitles}",
             "Récent": "Recent",
             "Recherches récentes": "Recent searches",
             "Recherche…": "Searching…",
-            "Recherches récentes · OK pour relancer": "Recent searches · OK to search again",
-            "Saisissez une chaîne, un film ou une série": "Enter a channel, movie or series",
-            "OK pour commencer la saisie": "OK to start typing",
-            "Aucun résultat": "No results",
-            "{n} résultat": "{n} result",
-            "{n} résultats": "{n} results",
-            "Tape une recherche pour afficher TV, Films et Séries.": "Type a search to show TV, Movies and Series.",
             "Aucun résultat pour « {query} ».": "No results for “{query}”.",
-            "← Précédents": "← Previous",
+            "Précédents": "Previous",
+            "Suivants": "Next",
             "Chaîne, film, série…": "Channel, movie, series…",
-            "▲▼ naviguer · OK éditer · BACK fermer": "▲▼ navigate · OK edit · BACK close",
-            "Configurez votre source IPTV. Les réglages et profils sont enregistrés sur cet appareil.": "Set up your IPTV source. Settings and profiles are stored on this device.",
             "Compte IPTV (Xtream)": "IPTV account (Xtream)",
             "Adresse du serveur": "Server address",
             "Identifiant": "Username",
@@ -1105,13 +1206,10 @@ var I18n = (function () {
             "Mot de passe": "Password",
             "Votre mot de passe": "Your password",
             "•••• (enregistré)": "•••• (saved)",
-            "Playlist et guide (facultatif)": "Playlist and guide (optional)",
             "Adresse de la playlist M3U": "M3U playlist address",
-            "Adresse du guide TV": "TV guide address",
             "Enregistrer et recharger": "Save and reload",
-            "Actualiser le catalogue": "Refresh the catalog",
+            "Actualiser la source enregistrée": "Refresh the saved source",
             "Annuler": "Cancel",
-            "Xtream est prioritaire. Le guide de la source est utilisé si aucune adresse EPG n’est renseignée.": "Xtream takes priority. The source’s own guide is used when no EPG address is entered.",
             "Enregistrez d’abord un compte IPTV ou une playlist M3U": "Save an IPTV account or an M3U playlist first",
             "Renseignez le serveur, le compte et son mot de passe": "Enter the server, the account and its password",
             "Renseignez un compte Xtream ou une URL M3U": "Enter an Xtream account or an M3U address",
@@ -1121,9 +1219,29 @@ var I18n = (function () {
             "Avec : {cast}": "Cast: {cast}",
             "Réalisation : {director}": "Director: {director}",
             "Audio : {track}": "Audio: {track}",
-            "Langue : {name}": "Language: {name}"
+            "Langue : {name}": "Language: {name}",
+            "Données et confidentialité": "Data and privacy",
+            "Connexion réseau interrompue. Vérifiez la connexion du téléviseur.": "Network connection lost. Check the TV’s network connection.",
+            "Connexion réseau rétablie": "Network connection restored",
+            "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "This player supplies no channels, playlist or subscription. Only use sources you are allowed to access.",
+            "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV access details, profiles, favorites, searches and playback positions are stored on this device. Access details are not encrypted by the application. Your provider and image hosts receive your requests and IP address.",
+            "Aucune télémétrie du projet.": "No project telemetry.",
+            "Profil enregistré": "Profile saved",
+            "Langue enregistrée": "Language saved",
+            "Effacer toutes les données…": "Erase all data…",
+            "Effacer toutes les données ?": "Erase all data?",
+            "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV access details, every profile, favorite, history and cache for this app will be removed. You will need to set up your source again.",
+            "Confirmer l’effacement": "Confirm erasure",
+            "Effacement…": "Erasing…",
+            "Réessayer l’effacement": "Retry erasure",
+            "L’effacement complet n’a pas pu être confirmé. Certaines données peuvent subsister. Réessayez.": "Full erasure could not be confirmed. Some data may remain. Try again.",
         },
         nl: {
+            "Impossible de charger l’épisode à reprendre": "De aflevering kon niet worden geladen",
+            "À regarder plus tard": "Later kijken",
+            "Ma liste": "Mijn lijst",
+            "Ajouté à la liste à regarder": "Toegevoegd aan Later kijken",
+            "Retiré de la liste à regarder": "Verwijderd uit Later kijken",
             "Accueil": "Start",
             "En direct": "Live tv",
             "Guide TV": "Tv-gids",
@@ -1131,7 +1249,6 @@ var I18n = (function () {
             "Séries": "Series",
             "Recherche": "Zoeken",
             "Rechercher": "Zoeken",
-            "Profil": "Profiel",
             "Réglages": "Instellingen",
             "Chaîne": "Zender",
             "chaîne": "zender",
@@ -1155,33 +1272,54 @@ var I18n = (function () {
             "Contenu": "Inhoud",
             "Fiche": "Details",
             "Favoris": "Favorieten",
-            "★ Favoris": "★ Favorieten",
-            "☆ Favori": "☆ Favoriet",
-            "TV favoris": "Favoriete zenders",
+            "Favori": "Favoriet",
             "Continuer à regarder": "Verder kijken",
             "Derniers ajouts": "Recent toegevoegd",
             "Tous les films": "Alle films",
             "Toutes les séries": "Alle series",
             "Toutes les chaînes": "Alle zenders",
+            "Sans catégorie": "Zonder categorie",
             "Quitter": "Afsluiten",
             "Quitter {app} ?": "{app} afsluiten?",
             "Oui": "Ja",
             "Non": "Nee",
-            "oui": "ja",
-            "non": "nee",
-            "Options": "Opties",
             "Menu principal": "Hoofdmenu",
             "Rubriques": "Rubrieken",
-            "Unknown": "Onbekend",
-            "Maison": "Thuis",
+            "Inconnu": "Onbekend",
+            "Athéna": "Athena",
+            "Bienvenue": "Welkom",
+            "Votre source": "Jouw bron",
+            "Votre profil": "Jouw profiel",
+            "Choisissez la langue de l’interface.": "Kies de taal van de interface.",
+            "Comment souhaitez-vous connecter vos chaînes ?": "Hoe wil je je zenders verbinden?",
+            "Playlist M3U": "M3U-afspeellijst",
+            "Continuer": "Doorgaan",
+            "Choisissez le nom affiché pour ce profil sur l’appareil.": "Kies de naam die voor dit profiel op het apparaat wordt getoond.",
+            "Nom du profil": "Profielnaam",
+            "Profil « {name} » prêt — chargement du catalogue…": "Profiel “{name}” klaar — catalogus laden…",
+            "Guide TV (facultatif)": "Tv-gids (optioneel)",
+            "Source active : {source}": "Actieve bron: {source}",
+            "Aucune source enregistrée": "Geen bron opgeslagen",
+            "Source IPTV": "IPTV-bron",
+            "Langue": "Taal",
+            "Profils": "Profielen",
             "Stéréo": "Stereo",
             "Aspect": "Beeldverhouding",
+            "Aspect · {mode}": "Beeldverhouding · {mode}",
+            "Aspect : {mode}": "Beeldverhouding: {mode}",
+            "Original": "Origineel",
+            "Étiré": "Uitrekken",
+            "Boîtes aux lettres": "Letterbox",
+            "Large 4:3": "Breed 4:3",
             "Audio": "Audio",
-            "Subtitles": "Ondertitels",
-            "Off": "Uit",
+            "Sous-titres": "Ondertitels",
+            "Désactivé": "Uit",
+            "Audio {n}": "Audio {n}",
+            "Sous-titres {n}": "Ondertitel {n}",
+            "Programme — {name}": "Programma — {name}",
+            "Actualisation…": "Vernieuwen…",
             "Choisis TV, Films ou Séries": "Kies tv, Films of Series",
             "Choisissez TV, Films ou Séries": "Kies tv, Films of Series",
-            "Sélectionnez le logo pour actualiser": "Selecteer het logo om te vernieuwen",
             "Actualiser le catalogue {app}": "{app}-catalogus vernieuwen",
             "Récemment ajouté dans Séries": "Recent toegevoegd in Series",
             "Récemment ajouté dans Films": "Recent toegevoegd in Films",
@@ -1201,25 +1339,12 @@ var I18n = (function () {
             "Chargement": "Laden",
             "Erreur sur l’accueil : {error}": "Fout op het startscherm: {error}",
             "Erreur du menu : {error}": "Menufout: {error}",
-            "{count} · OK ouvrir les options": "{count} · OK opties openen",
-            "{count} · OK regarder": "{count} · OK kijken",
-            "{count} · OK ouvrir la fiche": "{count} · OK details openen",
-            "{count} · OK pour lire": "{count} · OK om af te spelen",
-            "Films en cours · OK pour les options": "Films bezig · OK voor opties",
-            "Séries en cours · OK pour les options": "Series bezig · OK voor opties",
+            "Films en cours": "Films bezig",
+            "Séries en cours": "Series bezig",
             "Reprendre ou retirer un contenu avec le menu Options": "Hervat of verwijder een item via het menu Opties",
-            "Séries favorites · OK pour ouvrir la fiche": "Favoriete series · OK om details te openen",
-            "Chaînes favorites · OK pour les options": "Favoriete zenders · OK voor opties",
+            "Séries favorites": "Favoriete series",
+            "Chaînes favorites": "Favoriete zenders",
             "Choisir une saison": "Kies een seizoen",
-            "OK pour lire · plein écran": "OK om af te spelen · volledig scherm",
-            "OK pour regarder ou gérer le favori": "OK om te kijken of de favoriet te beheren",
-            "OK pour ouvrir la série": "OK om de serie te openen",
-            "▲▼◀▶ naviguer · OK ouvrir · ◀ menu · BACK retour": "▲▼◀▶ navigeren · OK openen · ◀ menu · BACK terug",
-            "▲▼ naviguer · OK ouvrir · BACK quitter": "▲▼ navigeren · OK openen · BACK afsluiten",
-            "▲▼ aperçu · OK options · ◀ menu · BACK remonter": "▲▼ voorbeeld · OK opties · ◀ menu · BACK omhoog",
-            "▲▼ naviguer · OK ouvrir la fiche · ◀ menu · BACK remonter": "▲▼ navigeren · OK details openen · ◀ menu · BACK omhoog",
-            "▲▼ naviguer · OK options · BACK remonter": "▲▼ navigeren · OK opties · BACK omhoog",
-            "▲▼ naviguer · OK ouvrir · ◀ menu · BACK remonter": "▲▼ navigeren · OK openen · ◀ menu · BACK omhoog",
             "Guide TV chargé ({n} chaînes)": "Tv-gids geladen ({n} zenders)",
             "Catalogue partiel — rubriques indisponibles conservées": "Gedeeltelijke catalogus — niet-beschikbare rubrieken behouden",
             "Catalogue à jour": "Catalogus is bijgewerkt",
@@ -1257,18 +1382,17 @@ var I18n = (function () {
             "Pas de programme EPG": "Geen EPG-programma",
             "EPG non chargé": "EPG niet geladen",
             "Programme non renseigné": "Geen programma-informatie",
-            "Favoris : {state}": "Favorieten: {state}",
-            "Programmes en cours : oui": "Tonen: alleen wat nu loopt",
-            "Programmes en cours : tous": "Tonen: alle programma’s",
+            "Programmes en cours": "Nu op tv",
+            "Progression de lecture": "Afspeelvoortgang",
+            "En pause": "Gepauzeerd",
             "Chaîne précédente": "Vorige zender",
             "Aucune chaîne précédente": "Geen vorige zender",
-            "← 2 h": "← 2 u",
+            "2 h": "2 u",
             "Maintenant": "Nu",
-            "+ 2 h →": "+ 2 u →",
-            "{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes": "{from} — {to} · OK: kijken · ← →: tijden · ↑ ↓: zenders",
+            "+ 2 h": "+ 2 u",
             "Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.": "Geen zenders voor dit filter. Zet het uit om alle zenders te tonen.",
-            "↑ Chaînes précédentes": "↑ Vorige zenders",
-            "↓ Chaînes suivantes": "↓ Volgende zenders",
+            "Chaînes précédentes": "Vorige zenders",
+            "Chaînes suivantes": "Volgende zenders",
             "À suivre  {time}   {title}": "Hierna  {time}   {title}",
             "Aperçu…": "Voorbeeld…",
             "Aperçu": "Voorbeeld",
@@ -1276,22 +1400,20 @@ var I18n = (function () {
             "Sélectionnez une chaîne": "Selecteer een zender",
             "Erreur de démarrage : {error}": "Fout bij starten: {error}",
             "Lecture en cours": "Wordt afgespeeld",
-            "Lecture automatique bloquée — cliquez ou appuyez sur une touche": "Automatisch afspelen geblokkeerd — klik of druk op een toets",
+            "Lecture automatique bloquée": "Automatisch afspelen geblokkeerd",
             "Lecture terminée": "Afspelen voltooid",
-            "Lecture impossible : {reason} — CH+/- pour changer de chaîne": "Afspelen mislukt: {reason} — CH+/- om van zender te wisselen",
+            "Lecture impossible : {reason}": "Afspelen mislukt: {reason}",
             "cause inconnue": "onbekende oorzaak",
             "Lecteur vidéo HTML5 introuvable": "HTML5-videospeler niet gevonden",
             "Ce navigateur ne peut pas lire cette vidéo": "Deze browser kan deze video niet afspelen",
+            "Codecs incompatibles avec ce navigateur": "Codecs zijn niet compatibel met deze browser",
             "Lecture HLS indisponible dans ce navigateur": "HLS-afspelen niet beschikbaar in deze browser",
             "Lecture HLS interrompue : {type}": "HLS-afspelen onderbroken: {type}",
             "Lecture vidéo indisponible": "Video afspelen niet beschikbaar",
             "Commandes du direct": "Live-bediening",
             "Commandes de lecture": "Afspeelbediening",
-            "◀▶ boutons · OK activer · ▼ guide · BACK fermer": "◀▶ knoppen · OK kiezen · ▼ gids · BACK sluiten",
-            "▲▼ timeline ↔ boutons · ◀▶ avance · OK activer · Play/Pause · BACK fermer": "▲▼ tijdlijn ↔ knoppen · ◀▶ spoelen · OK kiezen · Play/Pause · BACK sluiten",
             "Audio & sous-titres": "Audio & ondertitels",
             "Audio et sous-titres": "Audio en ondertitels",
-            "▲▼ naviguer · OK sélectionner · BACK fermer": "▲▼ navigeren · OK selecteren · BACK sluiten",
             "Aucune piste audio": "Geen audiosporen",
             "Aucune piste de sous-titres": "Geen ondertitelsporen",
             "Impossible de changer de piste audio": "Kan audiospoor niet wijzigen",
@@ -1309,13 +1431,12 @@ var I18n = (function () {
             "Ajouter aux favoris": "Toevoegen aan favorieten",
             "Retirer « {name} » des favoris ?": "‘{name}’ uit favorieten verwijderen?",
             "Ajouter « {name} » aux favoris ?": "‘{name}’ aan favorieten toevoegen?",
-            "◀▶ choisir · OK confirmer · BACK annuler": "◀▶ kiezen · OK bevestigen · BACK annuleren",
             "Impossible de suivre cette série": "Kan deze serie niet volgen",
             "Série retirée du suivi": "Serie niet meer gevolgd",
             "Série suivie — les nouveaux épisodes iront dans Continuer à regarder": "Gevolgd — nieuwe afleveringen komen in Verder kijken",
             "Série suivie": "Gevolgd",
-            "✓ Série suivie — retirer": "✓ Gevolgd — ontvolgen",
-            "+ Suivre cette série": "+ Deze serie volgen",
+            "Série suivie — retirer": "Gevolgd — ontvolgen",
+            "Suivre cette série": "Deze serie volgen",
             "Suivre": "Volgen",
             "Suivie": "Gevolgd",
             "Nouvel épisode · {name}": "Nieuwe aflevering · {name}",
@@ -1338,19 +1459,19 @@ var I18n = (function () {
             "Recommencer depuis le début": "Opnieuw vanaf het begin",
             "Lire": "Afspelen",
             "Épisode suivant": "Volgende aflevering",
-            "OK lancer · BACK fermer": "OK starten · BACK sluiten",
             "{name} · Lecture dans {n} s": "{name} · Speelt over {n} s",
             "Fin de la série": "Einde van de serie",
-            "← Retour": "← Terug",
             "Qui regarde ?": "Wie kijkt er?",
-            "Préférences de {name}": "Voorkeuren van {name}",
-            "Audio et sous-titres : {preset}": "Audio en ondertitels: {preset}",
-            "La VO utilise la langue originale renseignée ou une piste identifiée « original ». Sinon, la piste actuelle est conservée.": "Originele audio gebruikt de opgegeven oorspronkelijke taal of een spoor gemarkeerd als ‘original’. Anders blijft het huidige spoor behouden.",
-            "Épisode suivant automatique : {state}": "Volgende aflevering automatisch: {state}",
             "Nom du profil": "Profielnaam",
-            "Renommer": "Hernoemen",
-            "Créer un profil avec ce nom": "Profiel met deze naam maken",
-            "Chaque profil conserve ses reprises, favoris, recherches et séries suivies. Les profils sont enregistrés sur cet appareil.": "Elk profiel bewaart eigen hervatpunten, favorieten, zoekopdrachten en gevolgde series. Profielen worden op dit apparaat opgeslagen.",
+            "Connexion impossible. Vérifiez la source puis réessayez.": "Verbinding mislukt. Controleer de bron en probeer opnieuw.",
+            "Ajouter un profil": "Profiel toevoegen",
+            "Avatar": "Avatar",
+            "Sans genre": "Neutraal",
+            "Homme": "Man",
+            "Femme": "Vrouw",
+            "Enfant": "Kind",
+            "Choisissez un nom pour ce profil": "Kies een naam voor dit profiel",
+            "Choisissez un avatar pour ce profil.": "Kies een avatar voor dit profiel.",
             "8 profils maximum": "Maximaal 8 profielen",
             "Ce contenu n’est plus disponible, mais il peut être retiré de la liste.": "Dit item is niet meer beschikbaar, maar kan uit de lijst worden verwijderd.",
             "Chargement des informations…": "Informatie laden…",
@@ -1359,34 +1480,26 @@ var I18n = (function () {
             "Langue originale : {language}": "Oorspronkelijke taal: {language}",
             "{viewer} · {preset} · selon les pistes disponibles": "{viewer} · {preset} · afhankelijk van beschikbare sporen",
             "Épisodes {from} — {to} / {total}": "Afleveringen {from} — {to} / {total}",
-            "← Épisodes précédents": "← Vorige afleveringen",
-            "✓ Vu · {name}": "✓ Bekeken · {name}",
+            "Épisodes précédents": "Vorige afleveringen",
+            "Vu · {name}": "Bekeken · {name}",
             "Reprendre · {name}": "Hervatten · {name}",
-            "Épisodes suivants →": "Volgende afleveringen →",
-            "← Saisons précédentes": "← Vorige seizoenen",
-            "Saisons suivantes →": "Volgende seizoenen →",
+            "Épisodes suivants": "Volgende afleveringen",
+            "Saisons précédentes": "Vorige seizoenen",
+            "Saisons suivantes": "Volgende seizoenen",
             "Informations indisponibles. Vous pouvez réessayer.": "Informatie niet beschikbaar. Je kunt het opnieuw proberen.",
             "Réessayer": "Opnieuw proberen",
-            "VF · sans sous-titres": "Nederlandse audio · geen ondertitels",
-            "VOSTFR": "Originele audio · Nederlandse ondertitels",
-            "VF · sous-titres français": "Nederlandse audio · Nederlandse ondertitels",
+            "Audio interface · sans sous-titres": "Interface-audio · geen ondertitels",
+            "VO · sous-titres interface": "Originele audio · interface-ondertitels",
+            "Audio interface · sous-titres interface": "Interface-audio · interface-ondertitels",
             "VO · sans sous-titres": "Originele audio · geen ondertitels",
             "Personnalisé · {audio} / {subtitles}": "Aangepast · {audio} / {subtitles}",
             "Récent": "Recent",
             "Recherches récentes": "Recente zoekopdrachten",
             "Recherche…": "Zoeken…",
-            "Recherches récentes · OK pour relancer": "Recente zoekopdrachten · OK om opnieuw te zoeken",
-            "Saisissez une chaîne, un film ou une série": "Voer een zender, film of serie in",
-            "OK pour commencer la saisie": "OK om te beginnen met typen",
-            "Aucun résultat": "Geen resultaten",
-            "{n} résultat": "{n} resultaat",
-            "{n} résultats": "{n} resultaten",
-            "Tape une recherche pour afficher TV, Films et Séries.": "Typ een zoekopdracht om tv, Films en Series te tonen.",
             "Aucun résultat pour « {query} ».": "Geen resultaten voor ‘{query}’.",
-            "← Précédents": "← Vorige",
+            "Précédents": "Vorige",
+            "Suivants": "Volgende",
             "Chaîne, film, série…": "Zender, film, serie…",
-            "▲▼ naviguer · OK éditer · BACK fermer": "▲▼ navigeren · OK bewerken · BACK sluiten",
-            "Configurez votre source IPTV. Les réglages et profils sont enregistrés sur cet appareil.": "Stel je IPTV-bron in. Instellingen en profielen worden op dit apparaat opgeslagen.",
             "Compte IPTV (Xtream)": "IPTV-account (Xtream)",
             "Adresse du serveur": "Serveradres",
             "Identifiant": "Gebruikersnaam",
@@ -1394,13 +1507,10 @@ var I18n = (function () {
             "Mot de passe": "Wachtwoord",
             "Votre mot de passe": "Je wachtwoord",
             "•••• (enregistré)": "•••• (opgeslagen)",
-            "Playlist et guide (facultatif)": "Afspeellijst en gids (optioneel)",
             "Adresse de la playlist M3U": "Adres van de M3U-afspeellijst",
-            "Adresse du guide TV": "Adres van de tv-gids",
             "Enregistrer et recharger": "Opslaan en herladen",
-            "Actualiser le catalogue": "Catalogus vernieuwen",
+            "Actualiser la source enregistrée": "Opgeslagen bron vernieuwen",
             "Annuler": "Annuleren",
-            "Xtream est prioritaire. Le guide de la source est utilisé si aucune adresse EPG n’est renseignée.": "Xtream heeft voorrang. De gids van de bron wordt gebruikt als er geen EPG-adres is ingevuld.",
             "Enregistrez d’abord un compte IPTV ou une playlist M3U": "Sla eerst een IPTV-account of M3U-afspeellijst op",
             "Renseignez le serveur, le compte et son mot de passe": "Vul de server, het account en het wachtwoord in",
             "Renseignez un compte Xtream ou une URL M3U": "Vul een Xtream-account of een M3U-adres in",
@@ -1410,7 +1520,22 @@ var I18n = (function () {
             "Avec : {cast}": "Met: {cast}",
             "Réalisation : {director}": "Regie: {director}",
             "Audio : {track}": "Audio: {track}",
-            "Langue : {name}": "Taal: {name}"
+            "Langue : {name}": "Taal: {name}",
+            "Données et confidentialité": "Gegevens en privacy",
+            "Connexion réseau interrompue. Vérifiez la connexion du téléviseur.": "Netwerkverbinding verbroken. Controleer de netwerkverbinding van de tv.",
+            "Connexion réseau rétablie": "Netwerkverbinding hersteld",
+            "Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.": "Deze speler levert geen zenders, afspeellijst of abonnement. Gebruik alleen bronnen die je mag raadplegen.",
+            "Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.": "IPTV-toegang, profielen, favorieten, zoekopdrachten en afspeelposities worden op dit apparaat opgeslagen. Toegangsgegevens worden niet door de app versleuteld. Je provider en de hosts van afbeeldingen ontvangen je verzoeken en IP-adres.",
+            "Aucune télémétrie du projet.": "Geen projecttelemetrie.",
+            "Profil enregistré": "Profiel opgeslagen",
+            "Langue enregistrée": "Taal opgeslagen",
+            "Effacer toutes les données…": "Alle gegevens wissen…",
+            "Effacer toutes les données ?": "Alle gegevens wissen?",
+            "Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.": "IPTV-toegang, alle profielen, favorieten, geschiedenis en caches van deze app worden verwijderd. Je moet je bron opnieuw instellen.",
+            "Confirmer l’effacement": "Wissen bevestigen",
+            "Effacement…": "Bezig met wissen…",
+            "Réessayer l’effacement": "Wissen opnieuw proberen",
+            "L’effacement complet n’a pas pu être confirmé. Certaines données peuvent subsister. Réessayez.": "Volledig wissen kon niet worden bevestigd. Sommige gegevens zijn mogelijk nog aanwezig. Probeer het opnieuw.",
         }
     };
 
@@ -1459,16 +1584,50 @@ var I18n = (function () {
         });
     }
 
+    function lookup(fr, lang) {
+        var table = TABLES[lang];
+        if (table && Object.prototype.hasOwnProperty.call(table, fr)) { return table[fr]; }
+        return null;
+    }
+
     function t(fr, params) {
-        var table = TABLES[current];
-        var s = table && Object.prototype.hasOwnProperty.call(table, fr) ? table[fr] : fr;
+        var s = null;
+        if (current === 'fr') {
+            s = fr;
+        } else {
+            s = lookup(fr, current);
+            if (s === null && current !== 'en') { s = lookup(fr, 'en'); }
+            if (s === null) {
+                try {
+                    if (typeof console !== 'undefined' && console.warn) {
+                        console.warn('I18n missing [' + current + ']: ' + fr);
+                    }
+                } catch (e) { /* ignore */ }
+                s = fr;
+            }
+        }
         return fill(s, params);
+    }
+
+    function plural(n, oneKey, manyKey, params) {
+        var key = (Number(n) === 1) ? oneKey : manyKey;
+        var p = params ? params : {};
+        if (!Object.prototype.hasOwnProperty.call(p, 'n')) { p.n = n; }
+        return t(key, p);
     }
 
     function setLang(l) {
         if (!isSupported(l)) { return false; }
         current = l;
         try { Storage.set(Storage.KEYS.uiLang, l); } catch (e) { /* kept for this run only */ }
+        return true;
+    }
+
+    function useSetupLanguage() {
+        var saved = savedLang();
+        var language = isSupported(saved) ? saved : 'en';
+        if (current === language) { return false; }
+        current = language;
         return true;
     }
 
@@ -1514,8 +1673,10 @@ var I18n = (function () {
 
     return {
         t: t,
+        plural: plural,
         lang: function () { return current; },
         setLang: setLang,
+        useSetupLanguage: useSetupLanguage,
         next: next,
         languageName: function (l) { return NAMES[l] || l; },
         contentLang: function () { return current; },
@@ -1586,7 +1747,7 @@ var Playlist = (function createPlaylistReader() {
                         output.categories.push({ name: group, id: category });
                     }
                 }
-                record = { name: metadata.label || I18n.t('Unknown'), logo: fields['tvg-logo'] || '',
+                record = { name: metadata.label || I18n.t('Inconnu'), logo: fields['tvg-logo'] || '',
                     id: fields['tvg-id'] || '', kind: 'live', categoryId: category,
                     referrer: '', userAgent: '' };
                 return;
@@ -1694,6 +1855,19 @@ var Xtream = (function () {
         seriesInfoCache = Object.create(null);
     }
 
+    function isTizenAvplay() {
+        try {
+            return typeof webapis === 'object' && !!webapis.avplay;
+        } catch (unavailable) {
+            return false;
+        }
+    }
+
+    /* Browsers play HLS (.m3u8); the Tizen AVPlay transport expects raw .ts. */
+    function liveFormat() {
+        return isTizenAvplay() ? 'ts' : 'm3u8';
+    }
+
     function liveStreamUrl(base, user, pass, streamId, format) {
         var ext = (format === 'm3u8') ? 'm3u8' : 'ts';
         return base + '/live/' + encodeURIComponent(user) + '/' + encodeURIComponent(pass) +
@@ -1750,9 +1924,13 @@ var Xtream = (function () {
         if (catData && catData.length) {
             for (i = 0; i < catData.length; i++) {
                 var cat = catData[i];
-                if (!cat || cat.category_id == null) { continue; }
-                var cid = String(cat.category_id);
-                var cname = cat.category_name || ('Category ' + cid);
+                if (!cat) { continue; }
+                /* Real Xtream servers return { num, name, stream_id, stream_icon };
+                   some forks use { category_id, category_name }. Accept both. */
+                var rawId = cat.category_id != null ? cat.category_id : (cat.stream_id != null ? cat.stream_id : null);
+                if (rawId == null || rawId === '') { continue; }
+                var cid = String(rawId);
+                var cname = cat.category_name || cat.name || ('Category ' + cid);
                 catMap[cid] = cname;
                 categories.push({ id: cid, name: cname });
             }
@@ -1831,6 +2009,7 @@ var Xtream = (function () {
                 logo: s.stream_icon || '',
                 extension: ext,
                 addedAt: parseAddedAt(s),
+                originalLanguage: typeof s.original_language === 'string' ? s.original_language.trim() : '',
                 userAgent: '',
                 referrer: ''
             });
@@ -1852,6 +2031,7 @@ var Xtream = (function () {
                 categoryId: s.category_id != null ? String(s.category_id) : '',
                 logo: s.cover || '',
                 addedAt: parseAddedAt(s),
+                originalLanguage: typeof s.original_language === 'string' ? s.original_language.trim() : '',
                 userAgent: '',
                 referrer: ''
             });
@@ -1883,7 +2063,7 @@ var Xtream = (function () {
             return loadIncremental(base, user, pass, opts, onDone, onError);
         }
 
-        var format = opts.format || 'ts';
+        var format = opts.format || liveFormat();
         var pending = 6;
         var liveCats = { data: [] };
         var liveStreams = null;
@@ -1995,6 +2175,7 @@ var Xtream = (function () {
     function loadIncremental(base, user, pass, opts, onDone, onError) {
         var cancelled = false, active = 0, completed = 0, next = 0;
         var cancellations = [], failed = [], success = 0, finished = false;
+        var categoryData = { live: [], vod: [], series: [] };
         var cat = { live: { items: [], categories: [] }, vod: { items: [], categories: [] },
             series: { items: [], categories: [] }, base: base, username: user, password: pass,
             epgUrl: epgUrl(base, user, pass), partialTypes: failed };
@@ -2014,7 +2195,7 @@ var Xtream = (function () {
             if (completed === jobs.length) {
                 finished = true;
                 ['live', 'vod', 'series'].forEach(function (type) {
-                    cat[type].categories = buildCategories(cat[type].categories, cat[type].items, cat[type]._categoryCounts);
+                    cat[type].categories = buildCategories(categoryData[type], cat[type].items, cat[type]._categoryCounts);
                 });
                 if (!success) { onError(I18n.t('Xtream : aucun contenu disponible')); }
                 else { onDone(cat); }
@@ -2025,13 +2206,13 @@ var Xtream = (function () {
             var type = job[0], categories = job[2];
             function settle(items, error) {
                 if (cancelled) { return; }
-                if (categories) { cat[type].categories = items || []; }
+                if (categories) { categoryData[type] = items || []; }
                 else {
                     cat[type].items = items || [];
                     if (error) { failed.push(type); }
                     else {
                         if (items.length) { success++; }
-                        cat[type].categories = buildCategories([], items, cat[type]._categoryCounts);
+                        cat[type].categories = buildCategories(categoryData[type], items, cat[type]._categoryCounts);
                         if (items.length && opts.onProgress) { opts.onProgress(cat); }
                     }
                 }
@@ -2146,7 +2327,7 @@ var Xtream = (function () {
                 var episodes = [];
                 for (var e = 0; e < eps.length; e++) {
                     var ep = eps[e];
-                    if (!ep || ep.id == null) { continue; }
+                    if (!ep || ep.id == null || String(ep.id).trim() === '') { continue; }
                     var ext = ep.container_extension || 'mp4';
                     var epNum = ep.episode_num != null ? ep.episode_num : (e + 1);
                     var title = ep.title || ep.name || ('Episode ' + epNum);
@@ -2167,6 +2348,9 @@ var Xtream = (function () {
                     });
                 }
                 if (!episodes.length) { continue; }
+                episodes.sort(function (a, b) {
+                    return (parseInt(a.episodeNum, 10) || 0) - (parseInt(b.episodeNum, 10) || 0);
+                });
                 seasons.push({
                     season: String(seasonKey),
                     name: seasonNames[seasonKey] || ('Season ' + seasonKey),
@@ -2205,6 +2389,7 @@ var Xtream = (function () {
         parseM3uCredentials: parseM3uCredentials,
         movieUrl: movieUrl,
         liveStreamUrl: liveStreamUrl,
+        liveFormat: liveFormat,
         epgUrl: epgUrl,
         seriesEpisodeUrl: seriesEpisodeUrl
     };
@@ -2477,19 +2662,37 @@ var EPG = (function createGuideRepository() {
 var Player = (function createPlaybackController() {
     'use strict';
     var projectionProfiles = [
-        ['Original', 'AUTO_ASPECT_RATIO', 'contain', 1],
-        ['Stretch', 'FULL_SCREEN', 'fill', 1],
-        ['Letterbox', 'LETTER_BOX', 'contain', 1],
-        ['Wide 4:3', 'FULL_SCREEN', 'contain', 4 / 3]
+        ['original', 'AUTO_ASPECT_RATIO', 'contain', 1],
+        ['stretch', 'FULL_SCREEN', 'fill', 1],
+        ['letterbox', 'LETTER_BOX', 'contain', 1],
+        ['wide43', 'FULL_SCREEN', 'contain', 4 / 3]
     ];
     var hasAvplay;
     try { hasAvplay = typeof webapis === 'object' && !!webapis.avplay; }
     catch (unavailable) { hasAvplay = false; }
-    var modeIndex = 0, videoEl = null, customRect = null;
+    var modeIndex = 0, videoEl = null, customRect = null, customRectViewport = null;
     var statusCb = function () {}, timeCb = function () {}, subtitleCb = function () {};
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
     var pausedFlag = false, timePollTimer = null, TIME_POLL_MS = 500;
     var subtitlesSilent = false, selectedAudioIndex = -1, selectedTextIndex = -1;
+    var activeVideo = false, background = false;
+
+    function updateScreenSaver() {
+        attempt(function () {
+            var common = webapis.appcommon;
+            if (!common || !common.setScreenSaver) { return; }
+            var states = common.AppCommonScreenSaverState;
+            common.setScreenSaver(activeVideo && !background ? states.SCREEN_SAVER_OFF : states.SCREEN_SAVER_ON,
+                function () {}, function () {});
+        });
+    }
+
+    function reportStatus(status) {
+        if (status === 'playing') { activeVideo = true; }
+        else if (status === 'paused' || status === 'ended' || status === 'error' || status === 'blocked') { activeVideo = false; }
+        updateScreenSaver();
+        statusCb.apply(null, arguments);
+    }
 
     function attempt(operation) {
         try { return operation(); } catch (unsupported) { return undefined; }
@@ -2497,6 +2700,7 @@ var Player = (function createPlaybackController() {
 
     function init(onStatus) {
         if (typeof onStatus === 'function') { statusCb = onStatus; }
+        updateScreenSaver();
         if (hasAvplay) { return; }
         videoEl = document.getElementById('html5-player');
         if (!videoEl) { return; }
@@ -2507,10 +2711,10 @@ var Player = (function createPlaybackController() {
             timeupdate: emitTime,
             pause: function () { pausedFlag = true; },
             play: function () { pausedFlag = false; },
-            seeking: function () { statusCb('seeking'); },
-            seeked: function () { statusCb('seeked'); emitTime(); },
-            waiting: function () { statusCb('buffering'); },
-            canplay: function () { if (!videoEl.paused) { statusCb('playing'); } }
+            seeking: function () { reportStatus('seeking'); },
+            seeked: function () { reportStatus('seeked'); emitTime(); },
+            waiting: function () { reportStatus('buffering'); },
+            canplay: function () { if (!videoEl.paused) { reportStatus('playing'); } }
         };
         Object.keys(callbacks).forEach(function (event) { videoEl.addEventListener(event, callbacks[event]); });
     }
@@ -2560,6 +2764,9 @@ var Player = (function createPlaybackController() {
             bits.push(String(extra.fourCC));
         }
         if (bits.length) { return bits.join(' · '); }
+        if (typeof I18n !== 'undefined' && I18n.t) {
+            return I18n.t(type === 'AUDIO' ? 'Audio {n}' : 'Sous-titres {n}', { n: index + 1 });
+        }
         return (type === 'AUDIO' ? 'Audio' : 'Subtitle') + ' ' + (index + 1);
     }
 
@@ -2586,6 +2793,23 @@ var Player = (function createPlaybackController() {
         timeCb = typeof cb === 'function' ? cb : function () {};
     }
 
+    // AVPlay always addresses a 1920 × 1080 plane, including on UHD TVs.
+    var AVPLAY_WIDTH = 1920, AVPLAY_HEIGHT = 1080;
+
+    function setNativeDisplayRect(native, rectangle) {
+        if (!rectangle) {
+            native.setDisplayRect(0, 0, AVPLAY_WIDTH, AVPLAY_HEIGHT);
+            return;
+        }
+        var scaleX = AVPLAY_WIDTH / (window.innerWidth || AVPLAY_WIDTH);
+        var scaleY = AVPLAY_HEIGHT / (window.innerHeight || AVPLAY_HEIGHT);
+        var left = Math.round(rectangle.x * scaleX);
+        var top = Math.round(rectangle.y * scaleY);
+        var right = Math.round((rectangle.x + rectangle.w) * scaleX);
+        var bottom = Math.round((rectangle.y + rectangle.h) * scaleY);
+        native.setDisplayRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
+    }
+
     function applyDisplayMode() {
         var profile = projectionProfiles[modeIndex];
         var screenWidth = window.innerWidth || 1920, screenHeight = window.innerHeight || 1080;
@@ -2599,11 +2823,11 @@ var Player = (function createPlaybackController() {
                 webapis.avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_' + method);
             });
             var accepted = attempt(function () {
-                webapis.avplay.setDisplayRect(rectangle.x, rectangle.y, rectangle.w, rectangle.h);
+                setNativeDisplayRect(webapis.avplay, customRect || (profile[3] === 1 ? null : rectangle));
                 return true;
             });
             if (!accepted) {
-                attempt(function () { webapis.avplay.setDisplayRect(0, 0, screenWidth, screenHeight); });
+                attempt(function () { setNativeDisplayRect(webapis.avplay, null); });
             }
         } else if (videoEl) {
             var layout = customRect ? { left: rectangle.x + 'px', top: rectangle.y + 'px',
@@ -2618,8 +2842,10 @@ var Player = (function createPlaybackController() {
     function setDisplayRect(x, y, width, height) {
         var rectangle = x == null || width == null || height == null ? null
             : { x: Math.round(x), y: Math.round(y), w: Math.max(1, Math.round(width)), h: Math.max(1, Math.round(height)) };
-        var changed = JSON.stringify(customRect) !== JSON.stringify(rectangle);
+        var viewport = rectangle && hasAvplay ? window.innerWidth + ':' + window.innerHeight : null;
+        var changed = JSON.stringify(customRect) !== JSON.stringify(rectangle) || viewport !== customRectViewport;
         customRect = rectangle;
+        customRectViewport = viewport;
         if (changed) { applyDisplayMode(); }
         return getDisplayRect();
     }
@@ -2629,7 +2855,15 @@ var Player = (function createPlaybackController() {
         if (!customRect) { return null; }
         return JSON.parse(JSON.stringify(customRect));
     }
-    function currentModeLabel() { return projectionProfiles[modeIndex][0]; }
+    function currentModeLabel() {
+        if (typeof I18n === 'undefined' || !I18n.t) {
+            return projectionProfiles[modeIndex][0];
+        }
+        if (modeIndex === 1) { return I18n.t('Étiré'); }
+        if (modeIndex === 2) { return I18n.t('Boîtes aux lettres'); }
+        if (modeIndex === 3) { return I18n.t('Large 4:3'); }
+        return I18n.t('Original');
+    }
     function cycleDisplayMode(direction) {
         var count = projectionProfiles.length;
         modeIndex = ((modeIndex + (direction || 1)) % count + count) % count;
@@ -2637,6 +2871,8 @@ var Player = (function createPlaybackController() {
     }
 
     function stop() {
+        activeVideo = false;
+        updateScreenSaver();
         playbackToken++;
         clearAutoplayResume();
         stopTimePoll();
@@ -2667,25 +2903,24 @@ var Player = (function createPlaybackController() {
         function guarded(action) {
             return function () { if (session === playbackToken) { action.apply(null, arguments); } };
         }
-        function failure(error) { statusCb('error', error && error.message ? error.message : error); }
+        function failure(error) { reportStatus('error', error && error.message ? error.message : error); }
         try {
             var native = webapis.avplay;
             native.open(address);
             [['userAgent', 'USER_AGENT'], ['cookie', 'COOKIE']].forEach(function (setting) {
                 if (options[setting[0]]) { attempt(function () { native.setStreamingProperty(setting[1], options[setting[0]]); }); }
             });
-            var viewport = customRect || { x: 0, y: 0, w: window.innerWidth || 1920, h: window.innerHeight || 1080 };
-            native.setDisplayRect(viewport.x, viewport.y, viewport.w, viewport.h);
+            setNativeDisplayRect(native, customRect);
             native.setListener({
                 onerror: guarded(failure),
-                onbufferingstart: guarded(function () { statusCb('buffering'); }),
+                onbufferingstart: guarded(function () { reportStatus('buffering'); }),
                 oncurrentplaytime: guarded(emitTime),
-                onbufferingcomplete: guarded(function () { if (!pausedFlag) { statusCb('playing'); } emitTime(); }),
+                onbufferingcomplete: guarded(function () { if (!pausedFlag) { reportStatus('playing'); } emitTime(); }),
                 onsubtitlechange: guarded(function (duration, text) { emitSubtitle(subtitlesSilent ? '' : text); }),
                 onstreamcompleted: guarded(function () {
                     playbackToken++;
                     attempt(function () { native.stop(); });
-                    stopTimePoll(); pausedFlag = false; emitSubtitle(''); statusCb('ended');
+                    stopTimePoll(); pausedFlag = false; emitSubtitle(''); reportStatus('ended');
                 })
             });
             native.prepareAsync(guarded(function () {
@@ -2695,7 +2930,7 @@ var Player = (function createPlaybackController() {
                     subtitlesSilent = false;
                     native.play();
                     pausedFlag = false;
-                    startTimePoll(); refreshSelectedFromStream(); statusCb('playing'); emitTime();
+                    startTimePoll(); refreshSelectedFromStream(); reportStatus('playing'); emitTime();
                 } catch (error) { failure(error); }
             }), guarded(failure));
         } catch (error) { failure(error); }
@@ -2717,20 +2952,20 @@ var Player = (function createPlaybackController() {
 
     function openBrowser(address) {
         var session = playbackToken;
-        if (!videoEl) { statusCb('error', I18n.t('Lecteur vidéo HTML5 introuvable')); return; }
+        if (!videoEl) { reportStatus('error', I18n.t('Lecteur vidéo HTML5 introuvable')); return; }
         function current() { return session === playbackToken; }
         videoEl.onplaying = function () {
             if (!current()) { return; }
-            clearAutoplayResume(); pausedFlag = false; statusCb('playing'); emitTime();
+            clearAutoplayResume(); pausedFlag = false; reportStatus('playing'); emitTime();
         };
         videoEl.onended = function () {
-            if (current()) { playbackToken++; clearAutoplayResume(); pausedFlag = false; statusCb('ended'); }
+            if (current()) { playbackToken++; clearAutoplayResume(); pausedFlag = false; reportStatus('ended'); }
         };
         videoEl.onerror = function () {
-            if (current()) { statusCb('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo')); }
+            if (current()) { reportStatus('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo')); }
         };
         applyDisplayMode();
-        statusCb('buffering');
+        reportStatus('buffering');
         var hls = /\.m3u8(?:[?#]|$)/i.test(address);
         if (!hls || videoEl.canPlayType('application/vnd.apple.mpegurl')) {
             videoEl.src = address;
@@ -2739,10 +2974,15 @@ var Player = (function createPlaybackController() {
         }
         requestHls(function (Library) {
             if (!current()) { return; }
-            if (!Library || !Library.isSupported()) { statusCb('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
+            if (!Library || !Library.isSupported()) { reportStatus('error', I18n.t('Lecture HLS indisponible dans ce navigateur')); return; }
             hlsInstance = new Library();
             hlsInstance.on(Library.Events.ERROR, function (event, error) {
-                if (current() && error.fatal) { statusCb('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type })); }
+                if (!current() || !error.fatal) { return; }
+                if (error.details === 'manifestIncompatibleCodecsError') {
+                    reportStatus('error', I18n.t('Codecs incompatibles avec ce navigateur'));
+                } else {
+                    reportStatus('error', I18n.t('Lecture HLS interrompue : {type}', { type: error.type }));
+                }
             });
             hlsInstance.attachMedia(videoEl);
             hlsInstance.loadSource(address);
@@ -2762,14 +3002,19 @@ var Player = (function createPlaybackController() {
         if (session !== playbackToken || !videoEl) { return; }
         var promise;
         try { promise = videoEl.play(); }
-        catch (error) { statusCb('error', I18n.t('Lecture vidéo indisponible')); return; }
+        catch (error) { reportStatus('error', I18n.t('Lecture vidéo indisponible')); return; }
         if (!promise || typeof promise.catch !== 'function') { return; }
         promise.catch(function (error) {
-            if (session !== playbackToken || !error || error.name !== 'NotAllowedError') { return; }
+            if (session !== playbackToken || !error) { return; }
+            if (error.name === 'NotSupportedError') {
+                reportStatus('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo'));
+                return;
+            }
+            if (error.name !== 'NotAllowedError') { return; }
             clearAutoplayResume();
             autoplayResume = function () { clearAutoplayResume(); tryPlay(session); };
             ['click', 'keydown'].forEach(function (event) { document.addEventListener(event, autoplayResume); });
-            statusCb('blocked');
+            reportStatus('blocked');
         });
     }
 
@@ -2780,7 +3025,7 @@ var Player = (function createPlaybackController() {
                 if (st === 'PLAYING') {
                     webapis.avplay.pause();
                     pausedFlag = true;
-                    statusCb('paused');
+                    reportStatus('paused');
                     emitTime();
                     return true;
                 }
@@ -2790,7 +3035,7 @@ var Player = (function createPlaybackController() {
         if (videoEl && !videoEl.paused) {
             videoEl.pause();
             pausedFlag = true;
-            statusCb('paused');
+            reportStatus('paused');
             emitTime();
             return true;
         }
@@ -2804,14 +3049,14 @@ var Player = (function createPlaybackController() {
                 if (st === 'PAUSED') {
                     webapis.avplay.play();
                     pausedFlag = false;
-                    statusCb('playing');
+                    reportStatus('playing');
                     emitTime();
                     return true;
                 }
                 if (st === 'READY' || st === 'IDLE') {
                     webapis.avplay.play();
                     pausedFlag = false;
-                    statusCb('playing');
+                    reportStatus('playing');
                     return true;
                 }
             } catch (e) {}
@@ -2820,7 +3065,7 @@ var Player = (function createPlaybackController() {
         if (videoEl && videoEl.paused) {
             tryPlay();
             pausedFlag = false;
-            statusCb('playing');
+            reportStatus('playing');
             emitTime();
             return true;
         }
@@ -2892,22 +3137,22 @@ var Player = (function createPlaybackController() {
         if (hasAvplay) {
             try {
                 var ms = Math.round(seconds * 1000);
-                statusCb('seeking');
+                reportStatus('seeking');
                 webapis.avplay.seekTo(ms, function () {
                     if (token !== playbackToken) { return; }
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                 }, function () {
                     if (token !== playbackToken) { return; }
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                 });
                 return true;
             } catch (e) {
                 try {
                     webapis.avplay.seekTo(Math.round(seconds * 1000));
                     emitTime();
-                    statusCb('seeked');
+                    reportStatus('seeked');
                     return true;
                 } catch (e2) {
                     return false;
@@ -2929,8 +3174,8 @@ var Player = (function createPlaybackController() {
     function decoderLifecycle(method) {
         if (hasAvplay) { attempt(function () { webapis.avplay[method](); }); }
     }
-    function suspend() { decoderLifecycle('suspend'); }
-    function restore() { decoderLifecycle('restore'); }
+    function suspend() { background = true; updateScreenSaver(); decoderLifecycle('suspend'); }
+    function restore() { background = false; decoderLifecycle('restore'); updateScreenSaver(); }
 
     function refreshSelectedFromStream() {
         if (hasAvplay) {
@@ -3003,7 +3248,8 @@ var Player = (function createPlaybackController() {
                     index: a,
                     type: 'AUDIO',
                     lang: String(at.language || '').trim(),
-                    label: (at.label || at.language || ('Audio ' + (a + 1))),
+                    label: (at.label || at.language || (typeof I18n !== 'undefined' && I18n.t
+                        ? I18n.t('Audio {n}', { n: a + 1 }) : ('Audio ' + (a + 1)))),
                     extra: {}
                 });
                 if (at.enabled) { selectedAudioIndex = a; }
@@ -3018,7 +3264,8 @@ var Player = (function createPlaybackController() {
                     index: s,
                     type: 'TEXT',
                     lang: String(st.language || '').trim(),
-                    label: (st.label || st.language || ('Subtitle ' + (s + 1))),
+                    label: (st.label || st.language || (typeof I18n !== 'undefined' && I18n.t
+                        ? I18n.t('Sous-titres {n}', { n: s + 1 }) : ('Subtitle ' + (s + 1)))),
                     extra: {}
                 });
                 if (st.mode === 'showing') { selectedTextIndex = s; }
@@ -3201,6 +3448,8 @@ var Player = (function createPlaybackController() {
         h = Number(h) || 0;
         var longEdge = Math.max(w, h);
         var shortEdge = Math.min(w, h);
+        if (longEdge >= 7600 || shortEdge >= 4300) { return '8K UHD'; }
+        if (longEdge >= 5000 || shortEdge >= 2700) { return '5K UHD'; }
         if (longEdge >= 3800 || shortEdge >= 2100) { return '4K UHD'; }
         if (longEdge >= 2500 || shortEdge >= 1400) { return 'QHD'; }
         if (longEdge >= 1800 || shortEdge >= 1000) { return 'FHD'; }
@@ -3385,7 +3634,7 @@ var App = App || {};
      *   EPG: saved URL, else Xtream xmltv.php, else url-tvg="" from M3U header
      *
      * Persistence: Storage module (localStorage + preference + documents file).
-     * Catalogue: snapshot documents/<namespace>-catalog.json — chargé au boot depuis
+     * Catalogue: snapshot wgt-private/<namespace>-catalog.json — chargé au boot depuis
      *   le cache ; actualisation réseau manuelle depuis Réglages.
      */
 
@@ -3449,16 +3698,19 @@ var App = App || {};
     App.homeFocus = { zone: 'rail', railIndex: 0, rowIndex: 0, itemIndex: 0 };
     App.homeRows = [];
     App.HOME_ROW_MAX = 14;
-    App.HOME_RAIL = [
-        { id: 'home', label: I18n.t('Accueil'), action: 'home' },
-        { id: 'live', label: I18n.t('En direct'), action: 'type', type: 'live' },
-        { id: 'guide', label: I18n.t('Guide TV'), action: 'guide' },
-        { id: 'vod', label: I18n.t('Films'), action: 'type', type: 'vod' },
-        { id: 'series', label: I18n.t('Séries'), action: 'type', type: 'series' },
-        { id: 'search', label: I18n.t('Recherche'), action: 'search' },
-        { id: 'profiles', label: I18n.t('Profil'), action: 'profiles', section: 'secondary' },
-        { id: 'settings', label: I18n.t('Réglages'), action: 'settings' }
-    ];
+    App.buildHomeRail = function () {
+        App.HOME_RAIL = [
+            { id: 'profile', label: I18n.t('Qui regarde ?'), action: 'profile' },
+            { id: 'home', label: I18n.t('Accueil'), action: 'home' },
+            { id: 'live', label: I18n.t('En direct'), action: 'type', type: 'live' },
+            { id: 'vod', label: I18n.t('Films'), action: 'type', type: 'vod' },
+            { id: 'series', label: I18n.t('Séries'), action: 'type', type: 'series' },
+            { id: 'search', label: I18n.t('Recherche'), action: 'search', section: 'secondary' },
+            { id: 'settings', label: I18n.t('Réglages'), action: 'settings', section: 'secondary' }
+        ];
+        return App.HOME_RAIL;
+    };
+    App.buildHomeRail();
     App.catalogRefreshing = false;
     App.epgFocusIndex = 0;
     App.epgItems = [];
@@ -3484,11 +3736,14 @@ var App = App || {};
     App.seriesLoading = false;
 
 
-    App.TYPE_ROWS = [
-        { type: 'live', label: 'TV' },
-        { type: 'vod', label: I18n.t('Films') },
-        { type: 'series', label: I18n.t('Séries') }
-    ];
+    App.buildTypeRows = function () {
+        App.TYPE_ROWS = [
+            { type: 'live', label: I18n.t('En direct') },
+            { type: 'vod', label: I18n.t('Films') },
+            { type: 'series', label: I18n.t('Séries') }
+        ];
+    };
+    App.buildTypeRows();
 
     var surfaceIds = {
         '$nextEpisodeCancel': 'next-episode-cancel',
@@ -3497,16 +3752,20 @@ var App = App || {};
         '$listBrand': 'channel-list-brand',
         '$listLogo': 'channel-list-logo',
         '$homeRail': 'home-rail',
+        '$homeRailBrand': 'home-rail-brand',
         '$homeRailNav': 'home-rail-nav',
         '$browsePane': 'browse-pane',
         '$homeMain': 'home-main',
+        '$sectionGuideEntry': 'section-guide-entry',
         '$homeRows': 'home-rows',
         '$homeDash': 'home-main',
         '$homeRefreshOverlay': 'home-refresh-overlay',
         '$listTitle': 'channel-list-title',
         '$listSub': 'channel-list-sub',
+        '$posterFocusMeta': 'poster-focus-meta',
+        '$posterFocusTitle': 'poster-focus-title',
+        '$posterFocusSub': 'poster-focus-sub',
         '$listMode': 'channel-list-mode',
-        '$listKeys': 'channel-list-keys',
         '$items': 'channel-items',
         '$browseDim': 'browse-dim',
         '$livePreview': 'live-preview',
@@ -3516,7 +3775,6 @@ var App = App || {};
         '$livePreviewEpg': 'live-preview-epg',
         '$infoBar': 'info-bar',
         '$infoName': 'info-name',
-        '$infoMode': 'info-mode',
         '$infoQuality': 'info-quality',
         '$epgNow': 'epg-now',
         '$epgNext': 'epg-next',
@@ -3526,12 +3784,28 @@ var App = App || {};
         '$toast': 'toast',
         '$subtitleOverlay': 'subtitle-overlay',
         '$tracksPanel': 'tracks-panel',
-        '$tracksItems': 'tracks-items',
+        '$tracksAudio': 'tracks-audio',
+        '$tracksText': 'tracks-text',
         '$search': 'search',
         '$searchMain': 'search-main',
         '$searchShellMeta': 'search-shell-meta',
         '$searchShellRows': 'search-shell-rows',
         '$settings': 'settings',
+        '$settingsTitle': 'settings-title',
+        '$settingsHub': 'settings-hub',
+        '$settingsHubActions': 'settings-hub-actions',
+        '$settingsSource': 'settings-source',
+        '$settingsLanguage': 'settings-language',
+        '$settingsLangActions': 'settings-lang-actions',
+        '$settingsProfile': 'settings-profile',
+        '$settingsProfileName': 'setting-profile-name',
+        '$settingsProfileAvatars': 'settings-profile-avatars',
+        '$settingsProfileCreate': 'setting-profile-create',
+        '$sourceXtream': 'source-xtream',
+        '$sourceM3u': 'source-m3u',
+        '$sourceStatus': 'source-status',
+        '$sourceAccountFields': 'source-account-fields',
+        '$sourcePlaylistFields': 'source-playlist-fields',
         '$settingXtreamServer': 'setting-xtream-server',
         '$settingXtreamUser': 'setting-xtream-user',
         '$settingXtreamPass': 'setting-xtream-pass',
@@ -3541,6 +3815,10 @@ var App = App || {};
         '$settingRefresh': 'setting-refresh',
         '$settingCancel': 'setting-cancel',
         '$settingLang': 'setting-lang',
+        '$settingPrivacy': 'setting-privacy',
+        '$setupWizard': 'setup-wizard',
+        '$wizardTitle': 'wizard-title',
+        '$wizardBody': 'wizard-body',
         '$exit': 'exit-confirm',
         '$exitYes': 'exit-yes',
         '$exitNo': 'exit-no',
@@ -3556,11 +3834,11 @@ var App = App || {};
         '$vodActionAspect': 'vod-action-aspect',
         '$vodActionSubs': 'vod-action-subs',
         '$vodActionFollow': 'vod-action-follow',
-        '$vodPlayStatus': 'vod-play-status',
         '$vodPause': 'vod-pause-indicator',
         '$infoActionAspect': 'info-action-aspect',
         '$infoActionSubs': 'info-action-subs',
         '$infoActionFavorite': 'info-action-favorite',
+        '$infoActionGuide': 'info-action-guide',
         '$liveFavoritePopup': 'live-favorite-popup',
         '$liveFavoriteMessage': 'live-favorite-message',
         '$liveFavoriteConfirm': 'live-favorite-confirm',
@@ -3580,7 +3858,6 @@ var App = App || {};
         document.getElementById('search-query');
     App.$searchScope = null;
     App.$searchScopeValue = null;
-    App.$searchScopeHint = null;
     App.$searchResultsMeta = App.$searchShellMeta;
     App.$searchResults = null;
     App.searchEditing = false;
@@ -3597,13 +3874,35 @@ var App = App || {};
 
 
     App.settingsFocusables = [];
+    App.settingsView = 'hub';
+    App.sessionProfilePicked = false;
     App.refreshSettingsFocusables = function () {
         App.settingsFocusables = [];
-        var raw = [
-            App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass,
-            App.$settingUrl, App.$settingEpg,
-            App.$settingSave, App.$settingRefresh, App.$settingCancel, App.$settingLang
-        ];
+        var raw = [];
+        if (App.settingsView === 'source') {
+            raw = [App.$sourceXtream, App.$sourceM3u].concat(
+                App.settingsSourceKind === 'm3u' ? [App.$settingUrl] :
+                    [App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass],
+                [App.$settingEpg, App.$settingSave]
+            );
+        } else if (App.settingsView === 'language') {
+            if (App.$settingsLangActions) {
+                var langs = App.$settingsLangActions.querySelectorAll('button');
+                for (var l = 0; l < langs.length; l++) { raw.push(langs[l]); }
+            }
+        } else if (App.settingsView === 'profile') {
+            raw.push(App.$settingsProfileName);
+            if (App.$settingsProfileAvatars) {
+                var avatars = App.$settingsProfileAvatars.querySelectorAll('button');
+                for (var a = 0; a < avatars.length; a++) { raw.push(avatars[a]); }
+            }
+            raw.push(App.$settingsProfileCreate);
+        } else {
+            if (App.$settingsHubActions) {
+                var hub = App.$settingsHubActions.querySelectorAll('button');
+                for (var h = 0; h < hub.length; h++) { raw.push(hub[h]); }
+            }
+        }
         for (var i = 0; i < raw.length; i++) {
             if (raw[i]) { App.settingsFocusables.push(raw[i]); }
         }
@@ -3628,6 +3927,7 @@ var App = App || {};
     App.CONTINUE_MAX = 18;
     App.FOLLOW_MAX = 40;
     App.RECENT_MAX = 50;
+    App.OTHER_CAT_ID = '__uncategorized__';
     App.RECENT_CAT_ID = '__recent__';
     App.POSTER_COLS = 7;
     App.POSTER_WINDOW_ROWS = 2; /* fallback; runtime uses getPosterWindowRows() */
@@ -3673,6 +3973,9 @@ var App = App || {};
     App.continueFilter = null; /* null | 'vod' | 'series' for Continue watching */
     App.recentIndices = []; /* indices into App.channels for "Derniers ajouts" */
     App.openedFromFavorites = false; /* series opened from ★ Favoris → back to that list */
+    App.seriesBackFocus = null; /* content/favorites row index of the entered series, restored on Back */
+    App.seasonsBackFocus = null; /* seasons row index of the entered season, restored on Back */
+    App.categoriesBackFocus = null; /* categories row index of the entered entry, restored on Back */
 
 
     App.vodBarVisible = false;
@@ -3687,13 +3990,11 @@ var App = App || {};
     App.nextEpisodeDismissed = false;
     App.lastKnownPos = 0;
     App.lastKnownDur = 0;
-    App.playFlashTimer = null;
     App.settingsReturnState = 'browse';
     App.tracksRows = [];
     App.tracksFocus = 0;
-    App.tracksPrevState = 'watch';
     App.vodFocus = 'seek'; /* 'seek' | 'aspect' | 'subs' | 'follow' */
-    App.infoFocus = 'aspect'; /* 'aspect' | 'subs' | 'favorite' — live overlay actions */
+    App.infoFocus = 'aspect';
     App.liveFavoriteFocus = 'confirm';
     App.scrubTargetSec = null; /* null = follow live position; number = scrubbing */
 
@@ -3773,30 +4074,22 @@ var App = App || {};
         return App.bucketFor(type).items;
     }
 
+    App.catalogFocusKey = function (item) {
+        if (!item) { return ''; }
+        if (item.kind === 'vod') { return App.resumeKeyFor(item); }
+        var key = item.kind === 'series' ? App.favoriteSeriesKeyFor(item) : App.favoriteKeyFor(item);
+        return key ? item.kind + ':' + key : '';
+    };
+
     /*
      * Playlist titles often look like "|FR| TF1 FHD".
-     * Split leading |CODE| for display; keep raw name for matching/favorites.
+     * Hide the leading |CODE| for display; keep raw name for matching/favorites.
      */
-    App.splitCatalogTitle = function (raw) {
-        var full = String(raw == null ? '' : raw);
-        var country = '';
-        var title = full;
-        var m = title.match(/^\s*\|\s*([^|]+?)\s*\|\s*/);
-        if (m) {
-            country = String(m[1] || '').trim();
-            title = title.slice(m[0].length);
-        }
-        title = title.replace(/^\s*\|+\s*/, '').replace(/\s*\|+\s*$/, '').trim();
-        if (!title) { title = full.replace(/\|/g, '').trim() || full.trim(); }
-        return { title: title, country: country };
-    }
-
     App.displayCatalogTitle = function (raw) {
-        return App.splitCatalogTitle(raw).title;
-    }
-
-    App.catalogTitleCountry = function (raw) {
-        return App.splitCatalogTitle(raw).country;
+        var full = String(raw == null ? '' : raw);
+        var title = full.replace(/^\s*\|\s*[^|]+?\s*\|\s*/, '');
+        title = title.replace(/^\s*\|+\s*/, '').replace(/\s*\|+\s*$/, '').trim();
+        return title || full.replace(/\|/g, '').trim() || full.trim();
     }
 
     App.setContentType = function (type) {
@@ -3898,6 +4191,9 @@ var App = App || {};
             if (App.contentType === 'vod') { return I18n.t('Tous les films'); }
             if (App.contentType === 'series') { return I18n.t('Toutes les séries'); }
             return I18n.t('Toutes les chaînes');
+        }
+        if (catId === App.OTHER_CAT_ID) {
+            return App.categories.length ? I18n.t('Sans catégorie') : App.categoryName(null);
         }
         if (catId === App.RECENT_CAT_ID) { return I18n.t('Derniers ajouts'); }
         for (var i = 0; i < App.categories.length; i++) {
@@ -4043,6 +4339,7 @@ var App = App || {};
      */
     App.applyCatalogSoft = function (cat) {
         var playing = App.playingItem();
+        var previousCategory = App.activeCategoryId;
         cat = App.normalizeCatalog(cat);
         App.catalog = {
             live: cat.live,
@@ -4075,7 +4372,8 @@ var App = App || {};
                 App.listLevel = App.categories.length ? 'categories' : 'content';
             }
         }
-        if (App.activeCategoryId && !App.isRecentCategory(App.activeCategoryId)) {
+        if (App.activeCategoryId && App.activeCategoryId !== App.OTHER_CAT_ID &&
+            !App.isRecentCategory(App.activeCategoryId)) {
             var hasCategory = false;
             for (var c = 0; c < App.categories.length; c++) {
                 if (App.categories[c].id === App.activeCategoryId) {
@@ -4090,7 +4388,11 @@ var App = App || {};
             App.buildVisibleIndices(App.activeCategoryId);
         }
         var preferred = (playing && playing.kind) || 'live';
-        App.rebuildZapList(preferred);
+        if (playing && preferred === 'live' && App.liveZapScope) {
+            App.setLiveZapList(playing, App.liveZapScope.favorites);
+        } else {
+            App.rebuildZapList(preferred);
+        }
         App.playingIndex = -1;
         if (playing) {
             for (var z = 0; z < App.zapList.length; z++) {
@@ -4111,7 +4413,9 @@ var App = App || {};
             }
         }
         if (App.uiState === 'browse' && typeof App.renderList === 'function') {
-            try { App.renderList(); } catch (eRender) {}
+            try {
+                App.renderList(keepType === previousType && App.activeCategoryId === previousCategory);
+            } catch (eRender) {}
         }
         if (App.headerEpgUrl && App.headerEpgUrl !== prevEpg && typeof App.loadEpg === 'function') {
             App.loadEpg();
@@ -4165,7 +4469,7 @@ var App = App || {};
             ((cat[type] && cat[type].items) || []).forEach(function (item) {
                 var id = item.streamId || item.id;
                 if (item.url) { return; }
-                item.url = type === 'live' ? Xtream.liveStreamUrl(base, creds.user, creds.pass, id, 'ts')
+                item.url = type === 'live' ? Xtream.liveStreamUrl(base, creds.user, creds.pass, id, Xtream.liveFormat())
                     : Xtream.movieUrl(base, creds.user, creds.pass, id, item.extension);
             });
         });
@@ -4183,12 +4487,39 @@ var App = App || {};
     var viewerRaw = null, viewerCache = null;
     /* 'ui' = the interface language, resolved at playback, so a preset keeps meaning
      * "my language" after the interface language changes. */
-    App.viewerPresets = [
-        { name: I18n.t('VF · sans sous-titres'), audio: 'ui', subtitles: 'off' },
-        { name: I18n.t('VOSTFR'), audio: 'original', subtitles: 'ui' },
-        { name: I18n.t('VF · sous-titres français'), audio: 'ui', subtitles: 'ui' },
-        { name: I18n.t('VO · sans sous-titres'), audio: 'original', subtitles: 'off' }
+    /* Owl logo variants, inlined so preview/TV packages show them without a separate asset fetch. */
+    App.VIEWER_AVATAR_DATA = {
+        neutral: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxMzFmMmIiLz4KICA8cGF0aCBkPSJNMzkyIDcyYTY1IDY1IDAgMSAwIDQ4IDEwOCA1NyA1NyAwIDAgMS00OC0xMDhaIiBmaWxsPSIjZTdiNjZhIi8+CiAgPHBhdGggZD0iTTEyMiAxNzRjMzItMzAgNTctMzkgMTM0LTM5czEwMiA5IDEzNCAzOXYxMjdjMCA3OC02MCAxMzctMTM0IDEzN3MtMTM0LTU5LTEzNC0xMzdaIiBmaWxsPSIjYmU4NzU2Ii8+CiAgPHBhdGggZD0iTTEzOSAyMDNjMjktNDAgODMtNDEgMTE3LTQgMzQtMzcgODgtMzYgMTE3IDQgMjkgNDAgOCAxMDQtNDMgMTE0bC03NCA1NC03NC01NGMtNTEtMTAtNzItNzQtNDMtMTE0WiIgZmlsbD0iI2Y1ZThkNCIvPgogIDxjaXJjbGUgY3g9IjE5OSIgY3k9IjI0OCIgcj0iMjgiIGZpbGw9IiMxMzFmMmIiLz4KICA8Y2lyY2xlIGN4PSIzMTMiIGN5PSIyNDgiIHI9IjI4IiBmaWxsPSIjMTMxZjJiIi8+CiAgPGNpcmNsZSBjeD0iMjA3IiBjeT0iMjQwIiByPSI3IiBmaWxsPSIjZmZmIi8+CiAgPGNpcmNsZSBjeD0iMzIxIiBjeT0iMjQwIiByPSI3IiBmaWxsPSIjZmZmIi8+CiAgPHBhdGggZD0ibTIzOCAyOTAgMTggMzIgMTgtMzJaIiBmaWxsPSIjZTdiNjZhIi8+CiAgPHBhdGggZD0iTTIwNSAzNzlxNTEgMzIgMTAyIDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2Y1ZThkNCIgc3Ryb2tlLXdpZHRoPSIxMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=',
+        masc: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxMzFmMmIiLz4KICA8cGF0aCBkPSJNMzkyIDcyYTY1IDY1IDAgMSAwIDQ4IDEwOCA1NyA1NyAwIDAgMS00OC0xMDhaIiBmaWxsPSIjZDRhMDVhIi8+CiAgPHBhdGggZD0iTTEyMiAxNzRjMzItMzAgNTctMzkgMTM0LTM5czEwMiA5IDEzNCAzOXYxMjdjMCA3OC02MCAxMzctMTM0IDEzN3MtMTM0LTU5LTEzNC0xMzdaIiBmaWxsPSIjYTY3NDQ4Ii8+CiAgPHBhdGggZD0iTTEzOSAyMDNjMjktNDAgODMtNDEgMTE3LTQgMzQtMzcgODgtMzYgMTE3IDQgMjkgNDAgOCAxMDQtNDMgMTE0bC03NCA1NC03NC01NGMtNTEtMTAtNzItNzQtNDMtMTE0WiIgZmlsbD0iI2VmZTBjOCIvPgogIDxjaXJjbGUgY3g9IjE5OSIgY3k9IjI0OCIgcj0iMjgiIGZpbGw9IiMxMzFmMmIiLz4KICA8Y2lyY2xlIGN4PSIzMTMiIGN5PSIyNDgiIHI9IjI4IiBmaWxsPSIjMTMxZjJiIi8+CiAgPGNpcmNsZSBjeD0iMjA3IiBjeT0iMjQwIiByPSI3IiBmaWxsPSIjZmZmIi8+CiAgPGNpcmNsZSBjeD0iMzIxIiBjeT0iMjQwIiByPSI3IiBmaWxsPSIjZmZmIi8+CiAgPHBhdGggZD0ibTIzOCAyOTAgMTggMzIgMTgtMzJaIiBmaWxsPSIjZDRhMDVhIi8+CiAgPHBhdGggZD0iTTIwNSAzNzlxNTEgMzIgMTAyIDAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2VmZTBjOCIgc3Ryb2tlLXdpZHRoPSIxMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTE4NiAzMzBoMTQwYzggMCAxMiAxMCA2IDE2bC03MCA0Mi03MC00MmMtNi02LTItMTYgNi0xNloiIGZpbGw9IiMzZDVhODAiLz4KICA8cmVjdCB4PSIyMzYiIHk9IjM0OCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjI4IiByeD0iNCIgZmlsbD0iI2U3YjY2YSIvPgo8L3N2Zz4K',
+        fem: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxMzFmMmIiLz4KICA8cGF0aCBkPSJNMzkyIDcyYTY1IDY1IDAgMSAwIDQ4IDEwOCA1NyA1NyAwIDAgMS00OC0xMDhaIiBmaWxsPSIjZTdiNjZhIi8+CiAgPHBhdGggZD0iTTEyMiAxNzRjMzItMzAgNTctMzkgMTM0LTM5czEwMiA5IDEzNCAzOXYxMjdjMCA3OC02MCAxMzctMTM0IDEzN3MtMTM0LTU5LTEzNC0xMzdaIiBmaWxsPSIjYzk5NTZhIi8+CiAgPHBhdGggZD0iTTEzOSAyMDNjMjktNDAgODMtNDEgMTE3LTQgMzQtMzcgODgtMzYgMTE3IDQgMjkgNDAgOCAxMDQtNDMgMTE0bC03NCA1NC03NC01NGMtNTEtMTAtNzItNzQtNDMtMTE0WiIgZmlsbD0iI2Y4ZWZlNCIvPgogIDxwYXRoIGQ9Ik0xNjggMjI4YzgtMTQgMjAtMTggMjgtOE0zMTYgMjI4Yy04LTE0LTIwLTE4LTI4LTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzEzMWYyYiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIxOTkiIGN5PSIyNTIiIHI9IjI2IiBmaWxsPSIjMTMxZjJiIi8+CiAgPGNpcmNsZSBjeD0iMzEzIiBjeT0iMjUyIiByPSIyNiIgZmlsbD0iIzEzMWYyYiIvPgogIDxjaXJjbGUgY3g9IjIwNyIgY3k9IjI0NCIgcj0iNyIgZmlsbD0iI2ZmZiIvPgogIDxjaXJjbGUgY3g9IjMyMSIgY3k9IjI0NCIgcj0iNyIgZmlsbD0iI2ZmZiIvPgogIDxwYXRoIGQ9Im0yMzggMjkyIDE4IDI4IDE4LTI4WiIgZmlsbD0iI2U3YjY2YSIvPgogIDxwYXRoIGQ9Ik0yMDUgMzc5cTUxIDMyIDEwMiAwIiBmaWxsPSJub25lIiBzdHJva2U9IiNmOGVmZTQiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xNzAgMTY1YzIwLTI4IDQ4LTM4IDg2LTM4czY2IDEwIDg2IDM4Yy0yOCA4LTU2IDEyLTg2IDEycy01OC00LTg2LTEyWiIgZmlsbD0iIzhiNWE2YiIvPgo8L3N2Zz4K',
+        child: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTYiIGhlaWdodD0iMjU2IiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxYTI4MzgiLz4KICA8cGF0aCBkPSJNMzkyIDg4YTUyIDUyIDAgMSAwIDM4IDg2IDQ2IDQ2IDAgMCAxLTM4LTg2WiIgZmlsbD0iI2YwYzU3YSIvPgogIDxwYXRoIGQ9Ik0xNDggMTk4YzI4LTM0IDU0LTQ2IDEwOC00NnM4MCAxMiAxMDggNDZ2MTEwYzAgNjgtNDggMTE4LTEwOCAxMThzLTEwOC01MC0xMDgtMTE4WiIgZmlsbD0iI2Q0YTA2YSIvPgogIDxwYXRoIGQ9Ik0xNjIgMjIyYzI0LTM2IDY4LTM4IDk0LTQgMjYtMzQgNzAtMzIgOTQgNCAyNCAzNiA2IDkyLTM2IDEwMGwtNTggNDItNTgtNDJjLTQyLTgtNjAtNjQtMzYtMTAwWiIgZmlsbD0iI2ZmZjZlOCIvPgogIDxjaXJjbGUgY3g9IjIxMCIgY3k9IjI2MiIgcj0iMzAiIGZpbGw9IiMxMzFmMmIiLz4KICA8Y2lyY2xlIGN4PSIzMDIiIGN5PSIyNjIiIHI9IjMwIiBmaWxsPSIjMTMxZjJiIi8+CiAgPGNpcmNsZSBjeD0iMjE4IiBjeT0iMjUyIiByPSI4IiBmaWxsPSIjZmZmIi8+CiAgPGNpcmNsZSBjeD0iMzEwIiBjeT0iMjUyIiByPSI4IiBmaWxsPSIjZmZmIi8+CiAgPHBhdGggZD0ibTIzOCAzMDIgMTggMjggMTgtMjhaIiBmaWxsPSIjZjBjNTdhIi8+CiAgPHBhdGggZD0iTTIxNCAzODhxNDIgMjggODQgMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmNmU4IiBzdHJva2Utd2lkdGg9IjE0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIxNjgiIGN5PSIzMTgiIHI9IjE0IiBmaWxsPSIjZTg5YThhIi8+CiAgPGNpcmNsZSBjeD0iMzQ0IiBjeT0iMzE4IiByPSIxNCIgZmlsbD0iI2U4OWE4YSIvPgo8L3N2Zz4K'
+    };
+    App.VIEWER_AVATARS = [
+        { id: 'neutral' },
+        { id: 'masc' },
+        { id: 'fem' },
+        { id: 'child' }
     ];
+    App.viewerAvatarSrc = function (id) {
+        var code = String(id || 'neutral');
+        return App.VIEWER_AVATAR_DATA[code] || App.VIEWER_AVATAR_DATA.neutral;
+    };
+
+    App.viewerAvatarLabel = function (id) {
+        if (id === 'masc') { return I18n.t('Homme'); }
+        if (id === 'fem') { return I18n.t('Femme'); }
+        if (id === 'child') { return I18n.t('Enfant'); }
+        return I18n.t('Sans genre');
+    };
+    App.buildViewerPresets = function () {
+        App.viewerPresets = [
+            { name: I18n.t('Audio interface · sans sous-titres'), audio: 'ui', subtitles: 'off' },
+            { name: I18n.t('VO · sous-titres interface'), audio: 'original', subtitles: 'ui' },
+            { name: I18n.t('Audio interface · sous-titres interface'), audio: 'ui', subtitles: 'ui' },
+            { name: I18n.t('VO · sans sous-titres'), audio: 'original', subtitles: 'off' }
+        ];
+    };
+    App.buildViewerPresets();
     App.resolveTrackLang = function (pref) {
         return pref === 'ui' ? I18n.contentLang() : pref;
     };
@@ -4206,10 +4537,14 @@ var App = App || {};
         if (cacheKey === viewerRaw && viewerCache) { return viewerCache; }
         try { data = JSON.parse(raw || 'null'); } catch (e) {}
         if (!data || !Array.isArray(data.list) || !data.list.length) {
-            data = { active: 'default', list: [{ id: 'default', name: I18n.t('Maison'),
+            data = { active: 'default', list: [{ id: 'default', name: I18n.t('Athéna'),
+                avatar: 'neutral',
                 audio: Storage.get(Storage.KEYS.prefAudioLang) || 'ui',
                 subtitles: Storage.get(Storage.KEYS.prefSubLang) || 'off', autoplay: false }] };
         }
+        data.list.forEach(function (person) {
+            if (!person.avatar) { person.avatar = 'neutral'; }
+        });
         viewerRaw = cacheKey; viewerCache = data;
         return data;
     };
@@ -4225,19 +4560,25 @@ var App = App || {};
         var id = App.currentViewer().id;
         data.list.forEach(function (p) {
             if (p.id !== id) { return; }
-            ['name', 'audio', 'subtitles', 'autoplay'].forEach(function (key) {
+            ['name', 'avatar', 'audio', 'subtitles', 'autoplay'].forEach(function (key) {
                 if (Object.prototype.hasOwnProperty.call(changes, key)) { p[key] = changes[key]; }
             });
         });
         Storage.set(Storage.KEYS.viewers, JSON.stringify(data));
     };
-    App.addViewer = function (name) {
+    App.addViewer = function (name, avatar) {
         name = String(name || '').trim().slice(0, 24);
         if (!name) { return null; }
         var data = App.loadViewers();
         if (data.list.length >= 8) { App.toast(I18n.t('8 profils maximum')); return null; }
         var id = 'user-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-        data.list.push({ id: id, name: name, audio: I18n.contentLang(), subtitles: 'off', autoplay: false });
+        var avatarId = 'neutral';
+        if (avatar) {
+            for (var a = 0; a < App.VIEWER_AVATARS.length; a++) {
+                if (App.VIEWER_AVATARS[a].id === avatar) { avatarId = avatar; break; }
+            }
+        }
+        data.list.push({ id: id, name: name, avatar: avatarId, audio: 'ui', subtitles: 'off', autoplay: false });
         Storage.set(Storage.KEYS.viewers, JSON.stringify(data));
         return id;
     };
@@ -4403,12 +4744,11 @@ var App = App || {};
         App.$infoName.textContent = typeof App.displayCatalogTitle === 'function'
             ? App.displayCatalogTitle(ch.name)
             : ch.name;
-        App.$infoMode.textContent = Player.currentModeLabel();
         App.fillStreamQualityEl(App.$infoQuality, ch.name);
 
         var nn = (ch.kind === 'live' && ch.id) ? EPG.nowNext(ch.id) : null;
         if (nn && nn.now) {
-            App.$epgNow.textContent = 'Maintenant   ' + EPG.fmtTime(nn.now.start) + '–' +
+            App.$epgNow.textContent = I18n.t('Maintenant') + '   ' + EPG.fmtTime(nn.now.start) + '–' +
                 EPG.fmtTime(nn.now.stop) + '   ' + nn.now.title;
         } else if (ch.kind === 'live' && EPG.isLoaded()) {
             App.$epgNow.textContent = I18n.t('Aucun programme disponible pour cette chaîne');
@@ -4423,38 +4763,48 @@ var App = App || {};
         App.updateInfoFocusUi();
     }
 
+    var infoActions = {
+        guide: App.$infoActionGuide,
+        aspect: App.$infoActionAspect,
+        subs: App.$infoActionSubs,
+        favorite: App.$infoActionFavorite
+    };
+    Object.keys(infoActions).forEach(function (action) {
+        if (!infoActions[action]) { return; }
+        infoActions[action].addEventListener('click', function () {
+            App.infoFocus = action;
+            App.activateInfoAction();
+        });
+    });
+
     App.updateInfoFocusUi = function () {
-        if (App.$infoActionAspect) {
-            App.$infoActionAspect.className = 'watch-action' +
-                (App.infoFocus === 'aspect' ? ' focused' : '');
-        }
-        if (App.$infoActionSubs) {
-            App.$infoActionSubs.className = 'watch-action' +
-                (App.infoFocus === 'subs' ? ' focused' : '');
-        }
+        Object.keys(infoActions).forEach(function (action) {
+            var button = infoActions[action];
+            if (button) { button.classList.toggle('focused', App.infoFocus === action); }
+        });
         if (App.$infoActionFavorite) {
             var ch = App.playingItem();
             var favorite = !!(ch && ch.kind === 'live' && App.isFavoriteChannel &&
                 App.isFavoriteChannel(ch));
-            App.$infoActionFavorite.className = 'watch-action' +
-                (App.infoFocus === 'favorite' ? ' focused' : '') +
-                (favorite ? ' is-on' : '');
-            App.$infoActionFavorite.textContent = favorite ? '★ Favori' : '☆ Favori';
+            App.$infoActionFavorite.classList.toggle('is-on', favorite);
+            App.$infoActionFavorite.setAttribute('aria-pressed', String(favorite));
         }
         if (typeof App.updateAspectActionLabels === 'function') {
             App.updateAspectActionLabels();
         }
     }
 
-    App.showInfo = function () {
+    App.showInfo = function (initialFocus) {
         if (!App.playingItem() || App.uiState === 'epg' || App.uiState === 'browse' ||
             App.uiState === 'search' || App.uiState === 'tracks') { return; }
         if (!App.$infoBar) { return; }
         if (App.$infoBar.classList.contains('hidden')) {
-            App.infoFocus = 'aspect';
+            App.infoFocus = initialFocus || 'guide';
         }
         App.renderInfoBar();
         App.$infoBar.classList.remove('hidden');
+        var action = infoActions[App.infoFocus];
+        if (action && typeof action.focus === 'function') { action.focus(); }
         clearTimeout(App.infoTimer);
         App.infoTimer = setTimeout(App.hideInfo, 5000);
     }
@@ -4465,6 +4815,10 @@ var App = App || {};
     }
 
     App.activateInfoAction = function () {
+        if (App.infoFocus === 'guide') {
+            App.showLiveGuide();
+            return;
+        }
         if (App.infoFocus === 'favorite') {
             if (typeof App.showLiveFavoritePopup === 'function') {
                 App.showLiveFavoritePopup();
@@ -4480,7 +4834,7 @@ var App = App || {};
     }
 
     App.moveInfoFocus = function (delta) {
-        var order = ['aspect', 'subs', 'favorite'];
+        var order = Object.keys(infoActions);
         var index = order.indexOf(App.infoFocus);
         if (index < 0) { index = 0; }
         App.infoFocus = order[(index + delta + order.length) % order.length];
@@ -4500,12 +4854,13 @@ var App = App || {};
 
     /*
      * Exclusive overlay layers — only one primary UI surface at a time.
-     * keep: { list, search, settings, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
+     * keep: { list, search, settings, wizard, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
      * Toast + subtitles stay independent (transient / stream-synced).
      */
     App.setExclusiveOverlays = function (keep) {
         keep = keep || {};
         if (!keep.feature && App.$featurePanel) { App.$featurePanel.classList.add('hidden'); }
+        if (!keep.wizard && App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
         if (!keep.liveFavorite && App.$liveFavoritePopup) {
             App.$liveFavoritePopup.classList.add('hidden');
         }
@@ -4538,6 +4893,7 @@ var App = App || {};
         showEl(App.$list, !!keep.list);
         showEl(App.$search, !!keep.search);
         showEl(App.$settings, !!keep.settings);
+        showEl(App.$setupWizard, !!keep.wizard);
         showEl(App.$exit, !!keep.exit);
         showEl(App.$epgPanel, !!keep.epg);
         showEl(App.$tracksPanel, !!keep.tracks);
@@ -4574,13 +4930,14 @@ var App = App || {};
 (function installProgrammeSheet(app) {
     'use strict';
     app.updateEpgPanelClasses = function () {
+        if (!app.epgItems.length) { return; }
         var viewport = app.$epgItems, children = viewport.children;
         Array.prototype.forEach.call(children, function (node, index) {
             node.classList[index === app.epgFocusIndex ? 'add' : 'remove']('focused');
         });
         var selection = children[app.epgFocusIndex];
         if (!selection) { return; }
-        var top = selection.offsetTop - viewport.offsetTop;
+        var top = selection.offsetTop;
         var outside = top < viewport.scrollTop || top + selection.offsetHeight > viewport.scrollTop + viewport.clientHeight;
         if (outside) { viewport.scrollTop = Math.max(0, top - viewport.clientHeight / 2); }
     };
@@ -4590,7 +4947,7 @@ var App = App || {};
         if (!media) { return; }
         var live = media.kind === 'live';
         app.epgItems = live && media.id ? EPG.schedule(media.id) : [];
-        app.$epgTitle.textContent = 'Programme — ' + media.name;
+        app.$epgTitle.textContent = I18n.t('Programme — {name}', { name: app.displayCatalogTitle(media.name) });
         app.$epgItems.innerHTML = '';
         var clock = Date.now();
         var rows = app.epgItems.map(function (programme) {
@@ -4682,8 +5039,17 @@ var App = App || {};
             }
             return;
         }
+        var knownCategories;
+        if (catId === App.OTHER_CAT_ID) {
+            knownCategories = Object.create(null);
+            (App.categories || []).forEach(function (category) {
+                if (category) { knownCategories[String(category.id)] = true; }
+            });
+        }
         for (var i = 0; i < App.channels.length; i++) {
-            if (!catId || App.channels[i].categoryId === catId) {
+            var item = App.channels[i];
+            if (item && (knownCategories ? !knownCategories[String(item.categoryId == null ? '' : item.categoryId)]
+                : !catId || String(item.categoryId) === String(catId))) {
                 App.visibleIndices.push(i);
             }
         }
@@ -4704,18 +5070,53 @@ var App = App || {};
         return false;
     }
 
+    App.isCategoryPosterGrid = function () {
+        return App.listLevel === 'content' && App.activeCategoryId != null;
+    };
+
     App.isLivePosterBrowse = function () {
-        return App.isPosterBrowse() && App.contentType === 'live';
-    }
+        return App.isPosterBrowse() && App.contentType === 'live' &&
+            !App.isCategoryPosterGrid();
+    };
+
+    App.focusLiveGuideEntry = function () {
+        var entry = document.getElementById('live-guide-entry');
+        if (!entry || !App.isLivePosterBrowse()) { return; }
+        App.liveGuideEntryFocused = true;
+        entry.classList.add('focused');
+        entry.focus();
+    };
+    App.bindLiveGuideEntry = function () {
+        var liveGuideEntry = document.getElementById('live-guide-entry');
+        if (!liveGuideEntry || liveGuideEntry.getAttribute('data-bound') === '1') { return; }
+        liveGuideEntry.setAttribute('data-bound', '1');
+        liveGuideEntry.addEventListener('focus', function () {
+            if (App.isLivePosterBrowse()) {
+                App.liveGuideEntryFocused = true;
+                liveGuideEntry.classList.add('focused');
+            }
+        });
+        liveGuideEntry.addEventListener('blur', function () {
+            App.liveGuideEntryFocused = false;
+            liveGuideEntry.classList.remove('focused');
+        });
+        liveGuideEntry.addEventListener('click', function () {
+            if (App.isLivePosterBrowse()) { App.showLiveGuide(); }
+        });
+    };
 
     /* Flat list of cards for the poster grid (skips M3U group headers). */
-    App.rebuildPosterSource = function () {
+    App.rebuildPosterSource = function (keepCatalogFocus) {
         if (!App._posterSourceDirty && App.posterSource && App.posterSource.length >= 0 &&
             App._posterSourceLevel === App.listLevel &&
             App._posterSourceType === App.contentType &&
             App._posterSourceCat === App.activeCategoryId) {
             return;
         }
+        var previous = keepCatalogFocus && App._posterSourceLevel === App.listLevel &&
+            App._posterSourceType === App.contentType && App._posterSourceCat === App.activeCategoryId &&
+            App.posterSource && App.posterSource[App.focusedIndex];
+        var focusKey = previous && App.catalogFocusKey(previous.item);
         App.posterSource = [];
         var i;
         if (App.listLevel === 'favorites') {
@@ -4743,15 +5144,23 @@ var App = App || {};
                 });
             }
         }
+        if (focusKey) {
+            for (i = 0; i < App.posterSource.length; i++) {
+                if (App.catalogFocusKey(App.posterSource[i].item) === focusKey) {
+                    App.focusedIndex = i;
+                    break;
+                }
+            }
+        }
         App._posterSourceDirty = false;
         App._posterSourceLevel = App.listLevel;
         App._posterSourceType = App.contentType;
         App._posterSourceCat = App.activeCategoryId;
     }
 
-    App.browseRowCount = function () {
+    App.browseRowCount = function (keepCatalogFocus) {
         if (App.isPosterBrowse()) {
-            App.rebuildPosterSource();
+            App.rebuildPosterSource(keepCatalogFocus);
             return App.posterSource.length;
         }
         return App.listRows.length;
@@ -4824,7 +5233,7 @@ var App = App || {};
         if (!n) { return; }
         var row = {
             kind: 'favorites',
-            label: I18n.t('★ Favoris'),
+            label: I18n.t('Favoris'),
             count: n
         };
         var insertAt = 0;
@@ -5085,7 +5494,7 @@ var App = App || {};
         art.className = 'home-card-art poster-art';
         var placeholder = document.createElement('span');
         placeholder.className = 'home-card-placeholder poster-placeholder';
-        placeholder.textContent = isLive ? 'TV' : I18n.t('Sans image');
+        placeholder.textContent = isLive ? I18n.t('En direct') : I18n.t('Sans image');
         art.appendChild(placeholder);
 
         if (item && item.logo) {
@@ -5114,35 +5523,34 @@ var App = App || {};
             ? App.displayCatalogTitle(item.name)
             : ((item && item.name) || '');
 
+        if (isLive && title.textContent) {
+            placeholder.textContent = title.textContent;
+            li.setAttribute('aria-label', title.textContent);
+        }
         li.appendChild(art);
         li.appendChild(title);
 
-        var metaText = '';
-        if (isLive && typeof App.homeMetaForLive === 'function') {
-            metaText = App.homeMetaForLive(item) || '';
-        } else if (!isLive && typeof App.homeMetaForCatalogItem === 'function') {
-            metaText = App.homeMetaForCatalogItem(item) || '';
-        }
-        if (metaText) {
-            var meta = document.createElement('div');
-            meta.className = 'home-card-meta';
-            meta.textContent = metaText;
-            li.appendChild(meta);
+        if (isLive && App.appendLiveProgramme) {
+            App.appendLiveProgramme(li, item);
+        } else if (!isLive && App.homeMetaForCatalogItem) {
+            var metaText = App.homeMetaForCatalogItem(item);
+            if (metaText) {
+                var meta = document.createElement('div');
+                meta.className = 'home-card-meta';
+                meta.textContent = metaText;
+                li.appendChild(meta);
+            }
         }
 
         if (item && item.kind === 'series' && App.isFavoriteSeries(item)) {
             li.className += ' is-fav';
             var favBadge = document.createElement('span');
             favBadge.className = 'poster-fav';
-            favBadge.textContent = '★';
+            favBadge.setAttribute('data-ui-icon', 'favorite');
+            favBadge.setAttribute('aria-hidden', 'true');
             art.appendChild(favBadge);
-        } else if (isLive && App.isFavoriteChannel && App.isFavoriteChannel(item)) {
-            li.className += ' is-fav';
-            var favLive = document.createElement('span');
-            favLive.className = 'poster-fav';
-            favLive.textContent = '★';
-            art.appendChild(favLive);
         }
+        if (App.updatePosterSavedBadge) { App.updatePosterSavedBadge(art, item); }
 
         if (item && item.kind === 'vod') {
             App.appendWatchProgress(li, App.getResumeEntry(item));
@@ -5177,16 +5585,23 @@ var App = App || {};
     }
 
     /* How many full poster rows fit in #channel-items at 1080p. */
+    App.posterCols = function () {
+        if (App.isCategoryPosterGrid()) { return 10; }
+        return App.isLivePosterBrowse() ? 5 : (App.POSTER_COLS || 7);
+    };
+
     App.estimatePosterRowHeight = function () {
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var w = App.$items && App.$items.clientWidth ? App.$items.clientWidth : 1824;
         var cellW = w / cols;
-        var artRatio = App.isLivePosterBrowse() ? 1 : 1.5;
+        var artRatio = App.isCategoryPosterGrid() && App.contentType === 'live' ? 1 : 1.5;
         /* art + title (~22) + optional meta (~18) + padding */
         return Math.ceil(cellW * artRatio + (App.isLivePosterBrowse() ? 48 : 34));
     }
 
     App.getPosterWindowRows = function () {
+        /* Live floating-rail: always keep a peek above + focus + peek below. */
+        if (App.isLivePosterBrowse()) { return 3; }
         var fallback = App.POSTER_WINDOW_ROWS || 2;
         var h = App.$items && App.$items.clientHeight ? App.$items.clientHeight : 0;
         var rowH = App.estimatePosterRowHeight();
@@ -5206,7 +5621,7 @@ var App = App || {};
 
     /* Keep focused poster inside the scrollable grid viewport. */
     App.ensurePosterInView = function () {
-        if (!App.$items) { return; }
+        if (!App.$items || App.isLivePosterBrowse()) { return; }
         var focused = App.$items.querySelector('li.is-poster.focused');
         if (!focused) { return; }
         var viewH = App.$items.clientHeight;
@@ -5222,28 +5637,91 @@ var App = App || {};
         }
     }
 
+    App.syncPosterPeekRows = function () {
+        if (!App.$items) { return; }
+        var cols = App.posterCols();
+        var focusRow = Math.floor((App.focusedIndex || 0) / cols);
+        var cards = App.$items.querySelectorAll('li.is-poster');
+        for (var i = 0; i < cards.length; i++) {
+            var idx = parseInt(cards[i].getAttribute('data-index'), 10);
+            if (isNaN(idx)) { continue; }
+            var row = Math.floor(idx / cols);
+            cards[i].classList.remove('is-peek-row', 'is-peek-bottom');
+            if (row === focusRow) { continue; }
+            cards[i].classList.add('is-peek-row');
+            if (row > focusRow) { cards[i].classList.add('is-peek-bottom'); }
+        }
+    };
+
+    App.syncPosterFocusMeta = function () {
+        var meta = App.$posterFocusMeta;
+        var titleEl = App.$posterFocusTitle;
+        var subEl = App.$posterFocusSub;
+        if (!meta || !titleEl || !subEl) { return; }
+        if (!App.isPosterBrowse() || App.isCategoryPosterGrid()) {
+            meta.classList.add('hidden');
+            return;
+        }
+        var entry = App.posterSource && App.posterSource[App.focusedIndex];
+        var item = entry && entry.item;
+        if (!item || (App.isShellRailFocused && App.isShellRailFocused())) {
+            meta.classList.add('hidden');
+            return;
+        }
+        var num = '';
+        if (App.contentType === 'live') {
+            num = String(App.focusedIndex + 1).padStart
+                ? String(App.focusedIndex + 1).padStart(2, '0')
+                : ((App.focusedIndex + 1) < 10 ? '0' : '') + (App.focusedIndex + 1);
+            num += ' · ';
+        }
+        var name = (typeof App.displayCatalogTitle === 'function')
+            ? App.displayCatalogTitle(item.name)
+            : (item.name || '');
+        titleEl.textContent = num + name;
+        var sub = '';
+        if (App.contentType === 'live' && typeof App.homeMetaForLive === 'function') {
+            sub = App.homeMetaForLive(item) || '';
+        } else if (typeof App.homeMetaForCatalogItem === 'function') {
+            sub = App.homeMetaForCatalogItem(item) || '';
+        }
+        subEl.textContent = sub;
+        meta.classList.remove('hidden');
+    };
+
     App.renderPosterWindow = function (force) {
         if (!App.$items) { return; }
+        var previousSource = App.posterSource;
         App.rebuildPosterSource();
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var winRows = App.getPosterWindowRows();
         var n = App.posterSource.length;
         var focusRow = n ? Math.floor(App.focusedIndex / cols) : 0;
         var totalRows = n ? Math.ceil(n / cols) : 0;
+        var live = App.isLivePosterBrowse();
         var maxStart = Math.max(0, totalRows - winRows);
         var startRow = App.posterWindowStart || 0;
 
-        if (focusRow < startRow) { startRow = focusRow; }
-        if (focusRow >= startRow + winRows) {
-            startRow = focusRow - winRows + 1;
-        }
-        startRow = Math.max(0, Math.min(maxStart, startRow));
+        if (live) {
+            /* Keep at most one neighboring row on each side. */
+            startRow = Math.max(0, focusRow - 1);
 
-        var needRebuild = !!force || startRow !== App.posterWindowStart ||
+        } else {
+            if (focusRow < startRow) { startRow = focusRow; }
+            if (focusRow >= startRow + winRows) {
+                startRow = focusRow - winRows + 1;
+            }
+            startRow = Math.max(0, Math.min(maxStart, startRow));
+        }
+
+        var needRebuild = !!force || previousSource !== App.posterSource ||
+            startRow !== App.posterWindowStart ||
+            (live && focusRow !== App._posterFocusRowApplied) ||
             winRows !== (App._posterWinRowsApplied || 0) ||
             !App.$items.querySelector('.is-poster');
         App.posterWindowStart = startRow;
         App._posterWinRowsApplied = winRows;
+        App._posterFocusRowApplied = live ? focusRow : null;
 
         if (!needRebuild) {
             App.updatePosterFocus();
@@ -5251,7 +5729,14 @@ var App = App || {};
         }
 
         var frag = document.createDocumentFragment();
-        App.$items.innerHTML = '';
+        var reusable = {};
+        if (live && !force && previousSource === App.posterSource) {
+            var mounted = App.$items.querySelectorAll('li.is-poster[data-index]');
+            for (var m = 0; m < mounted.length; m++) {
+                reusable[mounted[m].getAttribute('data-index')] = mounted[m];
+            }
+        }
+        App.$items.textContent = '';
         App.$items.scrollTop = 0;
         App._posterFocusedEl = null;
         if (!n) {
@@ -5261,26 +5746,31 @@ var App = App || {};
                 ? I18n.t('Aucune chaîne')
                 : I18n.t('Aucun titre');
             App.$items.appendChild(empty);
+            if (App.$posterFocusMeta) { App.$posterFocusMeta.classList.add('hidden'); }
             return;
         }
 
         var startIdx = startRow * cols;
-        var endIdx = Math.min(n, startIdx + winRows * cols);
+        var endRow = live ? focusRow + 2 : startRow + winRows + (App.isCategoryPosterGrid() ? 1 : 0);
+        var endIdx = Math.min(n, endRow * cols);
         for (var i = startIdx; i < endIdx; i++) {
             var entry = App.posterSource[i];
             var item = entry && entry.item;
             if (!item) { continue; }
-            var card = App.createPosterCard(item, i);
-            if (i === App.focusedIndex &&
-                !(App.isShellRailFocused && App.isShellRailFocused())) {
-                card.classList.add('focused');
-                App._posterFocusedEl = card;
-            }
+            var card = reusable[i] || App.createPosterCard(item, i);
+            var row = Math.floor(i / cols);
+            var col = i % cols;
+            /* Focus row always maps to band 1 (middle). */
+            var band = (row - focusRow) + 1;
+            card.setAttribute('data-row', String(row));
+            card.setAttribute('data-col', String(col));
+            card.setAttribute('data-band', String(band));
+            card.classList.remove('focused');
             frag.appendChild(card);
         }
         App.$items.appendChild(frag);
         App.loadVisiblePosterImages();
-        App.ensurePosterInView();
+        App.updatePosterFocus();
     }
 
     App.updatePosterFocus = function () {
@@ -5301,11 +5791,13 @@ var App = App || {};
             try { next.focus(); } catch (e) {}
         }
         App._posterFocusedEl = next;
+        App.syncPosterPeekRows();
+        App.syncPosterFocusMeta();
         App.ensurePosterInView();
     }
 
     App.movePosterFocus = function (dRow, dCol) {
-        var cols = App.POSTER_COLS || 7;
+        var cols = App.posterCols();
         var n = (App.posterSource && App.posterSource.length) || 0;
         if (!n) {
             App.rebuildPosterSource();
@@ -5384,11 +5876,11 @@ var App = App || {};
         } catch (e) {}
     }
 
-    App.renderList = function () {
+    App.renderList = function (keepCatalogFocus) {
         if (!App.$list) { return; }
         if (App.usesBrowseShell && App.usesBrowseShell()) {
             if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
-                App.renderHomeDash();
+                App.renderHomeDash(keepCatalogFocus === true);
                 return;
             }
             if (typeof App.showCataloguePane === 'function') {
@@ -5404,7 +5896,7 @@ var App = App || {};
                     ? App.currentShellRailIndex() : 0;
             }
         } else if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
-            App.renderHomeDash();
+            App.renderHomeDash(keepCatalogFocus === true);
             return;
         } else if (typeof App.hideBrowseShell === 'function') {
             App.hideBrowseShell();
@@ -5418,7 +5910,7 @@ var App = App || {};
                 App.ensurePlayingGroupExpanded();
             }
             App.buildListRows();
-            var rowCount = App.browseRowCount();
+            var rowCount = App.browseRowCount(keepCatalogFocus === true);
             if (App.focusedIndex < 0) { App.focusedIndex = 0; }
             if (rowCount === 0) {
                 App.focusedIndex = 0;
@@ -5434,7 +5926,8 @@ var App = App || {};
                 App.$list.classList.remove('is-home');
                 App.$list.classList.remove('is-live-preview');
                 App.$list.classList.add('is-poster');
-                if (App.isLivePosterBrowse && App.isLivePosterBrowse()) {
+                App.$list.classList.toggle('is-category-grid', App.isCategoryPosterGrid());
+                if (App.isLivePosterBrowse()) {
                     App.$list.classList.add('is-poster-live');
                 } else {
                     App.$list.classList.remove('is-poster-live');
@@ -5451,29 +5944,18 @@ var App = App || {};
                 if (App.$listSub) {
                     App.rebuildPosterSource();
                     var subCount = App.posterSource.length;
-                    if (App.listLevel === 'favorites') {
-                        App.$listSub.textContent = App.contentType === 'series'
-                            ? I18n.t('{count} · OK ouvrir les options', { count: App.countLabel(subCount, I18n.t('série'), I18n.t('séries')) })
-                            : I18n.t('{count} · OK regarder', { count: App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes')) });
-                    } else if (App.contentType === 'live') {
-                        App.$listSub.textContent = I18n.t('{count} · OK regarder',
-                            { count: App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes')) });
+                    if (App.contentType === 'live') {
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('chaîne'), I18n.t('chaînes'));
                     } else if (App.contentType === 'series') {
-                        App.$listSub.textContent = I18n.t('{count} · OK ouvrir la fiche',
-                            { count: App.countLabel(subCount, I18n.t('série'), I18n.t('séries')) });
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('série'), I18n.t('séries'));
                     } else {
-                        App.$listSub.textContent = I18n.t('{count} · OK pour lire',
-                            { count: App.countLabel(subCount, I18n.t('film'), I18n.t('films')) });
+                        App.$listSub.textContent = App.countLabel(subCount, I18n.t('film'), I18n.t('films'));
                     }
-                }
-                if (App.$listKeys) {
-                    App.$listKeys.textContent =
-                        I18n.t('▲▼◀▶ naviguer · OK ouvrir · ◀ menu · BACK retour');
                 }
                 App.posterWindowStart = 0;
                 App.renderPosterWindow(true);
             } else {
-                App.$list.classList.remove('is-poster');
+                App.$list.classList.remove('is-poster', 'is-category-grid');
                 App.$list.classList.remove('is-poster-live');
 
             if (App.listLevel === 'types') {
@@ -5489,9 +5971,6 @@ var App = App || {};
                 if (App.$listSub) {
                     App.$listSub.textContent = I18n.t('Choisis TV, Films ou Séries');
                 }
-                if (App.$listKeys) {
-                    App.$listKeys.textContent = I18n.t('▲▼ naviguer · OK ouvrir · BACK quitter');
-                }
             } else {
                 App.homeBrandFocused = false;
                 if (App.$listBrand) { App.$listBrand.classList.remove('is-focused'); }
@@ -5504,17 +5983,17 @@ var App = App || {};
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Continuer à regarder'); }
                     if (App.$listSub) {
                         App.$listSub.textContent = App.continueFilter === 'vod'
-                            ? I18n.t('Films en cours · OK pour les options')
+                            ? I18n.t('Films en cours')
                             : (App.continueFilter === 'series'
-                                ? I18n.t('Séries en cours · OK pour les options')
+                                ? I18n.t('Séries en cours')
                                 : I18n.t('Reprendre ou retirer un contenu avec le menu Options'));
                     }
                 } else if (App.listLevel === 'favorites') {
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Favoris'); }
                     if (App.$listSub) {
                         App.$listSub.textContent = App.contentType === 'series'
-                            ? I18n.t('Séries favorites · OK pour ouvrir la fiche')
-                            : I18n.t('Chaînes favorites · OK pour les options');
+                            ? I18n.t('Séries favorites')
+                            : I18n.t('Chaînes favorites');
                     }
                 } else if (App.listLevel === 'categories') {
                     if (App.$listTitle) { App.$listTitle.textContent = I18n.t('Catégories'); }
@@ -5532,32 +6011,10 @@ var App = App || {};
                     if (App.$listTitle) {
                         App.$listTitle.textContent = App.activeSeason ? App.activeSeason.name : I18n.t('Épisodes');
                     }
-                    if (App.$listSub) { App.$listSub.textContent = I18n.t('OK pour lire · plein écran'); }
+                    if (App.$listSub) { App.$listSub.textContent = ''; }
                 } else {
                     if (App.$listTitle) { App.$listTitle.textContent = App.categoryName(App.activeCategoryId); }
-                    if (App.$listSub) {
-                        App.$listSub.textContent = App.contentType === 'live'
-                            ? I18n.t('OK pour regarder ou gérer le favori')
-                            : (App.contentType === 'series'
-                                ? I18n.t('OK pour ouvrir la série')
-                                : I18n.t('OK pour lire · plein écran'));
-                    }
-                }
-                if (App.$listKeys) {
-                    if (App.listLevel === 'content' && App.contentType === 'live') {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ aperçu · OK options · ◀ menu · BACK remonter');
-                    } else if (App.listLevel === 'favorites') {
-                        App.$listKeys.textContent = App.contentType === 'series'
-                            ? I18n.t('▲▼ naviguer · OK ouvrir la fiche · ◀ menu · BACK remonter')
-                            : I18n.t('▲▼ aperçu · OK options · ◀ menu · BACK remonter');
-                    } else if (App.listLevel === 'continue') {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ naviguer · OK options · BACK remonter');
-                    } else {
-                        App.$listKeys.textContent =
-                            I18n.t('▲▼ naviguer · OK ouvrir · ◀ menu · BACK remonter');
-                    }
+                    if (App.$listSub) { App.$listSub.textContent = ''; }
                 }
             }
 
@@ -5621,6 +6078,7 @@ var App = App || {};
             li.appendChild(cMeta);
         } else if (row.kind === 'favorites') {
             li.className = 'is-favorite';
+            li.setAttribute('data-ui-icon', 'favorite');
             li.appendChild(document.createTextNode(row.label || I18n.t('Favoris')));
             var fMeta = document.createElement('span');
             fMeta.className = 'item-meta';
@@ -5636,7 +6094,8 @@ var App = App || {};
             li.className = 'is-channel is-fav';
             var starF = document.createElement('span');
             starF.className = 'fav-star';
-            starF.textContent = '★ ';
+            starF.setAttribute('data-ui-icon', 'favorite');
+            starF.setAttribute('aria-hidden', 'true');
             li.appendChild(starF);
             li.appendChild(document.createTextNode(row.label || I18n.t('Chaîne')));
         } else if (row.kind === 'settings' || row.kind === 'exit') {
@@ -5666,7 +6125,8 @@ var App = App || {};
             li.className = 'is-header';
             var mark = document.createElement('span');
             mark.className = 'group-mark';
-            mark.textContent = open ? '▼ ' : '▶ ';
+            mark.setAttribute('data-ui-icon', open ? 'down' : 'next');
+            mark.setAttribute('aria-hidden', 'true');
             li.appendChild(mark);
             li.appendChild(document.createTextNode(row.label || ''));
         } else if (row.kind === 'episode') {
@@ -5685,7 +6145,8 @@ var App = App || {};
                 li.className += ' is-fav';
                 var starS = document.createElement('span');
                 starS.className = 'fav-star';
-                starS.textContent = '★ ';
+                starS.setAttribute('data-ui-icon', 'favorite');
+                starS.setAttribute('aria-hidden', 'true');
                 li.appendChild(starS);
             }
             li.appendChild(document.createTextNode(
@@ -5703,7 +6164,8 @@ var App = App || {};
                 li.className += ' is-fav';
                 var star = document.createElement('span');
                 star.className = 'fav-star';
-                star.textContent = '★ ';
+                star.setAttribute('data-ui-icon', 'favorite');
+                star.setAttribute('aria-hidden', 'true');
                 li.appendChild(star);
             }
             if (item.kind === 'live' && item.id && EPG.hasData(item.id)) {
@@ -5788,7 +6250,7 @@ var App = App || {};
             frag.appendChild(li);
         }
         App.$items.appendChild(frag);
-        App.ensureListFocusInView();
+        App.updateListFocusOnly();
     };
 
     App.ensureListFocusInView = function () {
@@ -5876,20 +6338,7 @@ var App = App || {};
             App.$listMode.textContent = App.typeLabel(App.contentType);
         }
 
-        if (App.isShellRailFocused && App.isShellRailFocused()) {
-            var rail = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
-            if (rail && App.$listTitle) {
-                if (rail.action === 'type') {
-                    App.$listTitle.textContent = rail.label;
-                } else if (rail.action === 'home') {
-                    App.$listTitle.textContent = I18n.t('Accueil');
-                } else {
-                    App.$listTitle.textContent = rail.label;
-                }
-            }
-            return;
-        }
-
+        /* The title describes the pane until a rail destination is activated. */
         var row = App.browseRowAt ? App.browseRowAt(App.focusedIndex) : null;
         if (!row) { return; }
 
@@ -5976,7 +6425,7 @@ var App = App || {};
     'use strict';
 
     App.isHomeDash = function () {
-        return App.listLevel === 'types';
+        return App.listLevel === 'types' || App.listLevel === 'categories';
     };
 
     /* Rail visible dès qu’on a Live / Films / Séries. */
@@ -5987,6 +6436,10 @@ var App = App || {};
     App.isShellRailFocused = function () {
         return App.usesBrowseShell() && App.homeFocus && App.homeFocus.zone === 'rail';
     };
+
+    function shellGuideOpen() {
+        return App.isShellGuide && App.isShellGuide();
+    }
 
     App.homeRailIndexForHome = function () {
         var rail = App.HOME_RAIL || [];
@@ -6006,16 +6459,17 @@ var App = App || {};
 
     /* Index rail « section courante » (actif visuel, pas forcément focus). */
     App.currentShellRailIndex = function () {
-        if (App.uiState === 'search' || App.listLevel === 'search') {
-            var rail = App.HOME_RAIL || [];
-            for (var i = 0; i < rail.length; i++) {
-                if (rail[i].action === 'search') { return i; }
-            }
-        }
+        if (shellGuideOpen()) { return App.homeRailIndexForType('live'); }
         if (App.uiState === 'settings') {
             var railS = App.HOME_RAIL || [];
             for (var s = 0; s < railS.length; s++) {
                 if (railS[s].action === 'settings') { return s; }
+            }
+        }
+        if (App.uiState === 'search' || App.listLevel === 'search') {
+            var rail = App.HOME_RAIL || [];
+            for (var i = 0; i < rail.length; i++) {
+                if (rail[i].action === 'search') { return i; }
             }
         }
         if (App.listLevel === 'types') { return App.homeRailIndexForHome(); }
@@ -6083,80 +6537,99 @@ var App = App || {};
                 ? (App.seasonEpisodeLabel(entry) || '')
                 : '';
         }
-        var raw = entry.title || '';
-        return typeof App.catalogTitleCountry === 'function'
-            ? App.catalogTitleCountry(raw) : '';
+        var item = typeof App.itemFromResumeEntry === 'function' ? App.itemFromResumeEntry(entry) : null;
+        return App.homeMetaForCatalogItem(item);
     };
 
-    App.homeNowPlayingForLive = function (ch) {
-        if (!ch) { return ''; }
-        if (ch.id && typeof EPG !== 'undefined') {
+    App.homeMetaForLive = function (ch) {
+        if (ch && ch.id && typeof EPG !== 'undefined') {
             var nn = EPG.nowNext(ch.id);
             if (nn && nn.now && nn.now.title) { return String(nn.now.title); }
         }
         return '';
     };
 
-    /* Now-playing from EPG, else country code from "|FR| …". */
-    App.homeMetaForLive = function (ch) {
-        if (!ch) { return ''; }
-        var nowPlaying = App.homeNowPlayingForLive(ch);
-        if (nowPlaying) { return nowPlaying; }
-        return typeof App.catalogTitleCountry === 'function'
-            ? App.catalogTitleCountry(ch.name) : '';
+    App.appendLiveProgramme = function (card, channel) {
+        if (!channel || !channel.id) { return; }
+        var meta = document.createElement('div');
+        meta.className = 'home-card-meta';
+        meta.setAttribute('data-programme-channel', channel.id);
+        meta.textContent = App.homeMetaForLive(channel);
+        card.appendChild(meta);
+    };
+
+    App.refreshLiveProgrammes = function () {
+        var roots = [App.$homeRows, App.$searchShellRows, App.$items];
+        for (var i = 0; i < roots.length; i++) {
+            if (!roots[i]) { continue; }
+            var nodes = roots[i].querySelectorAll('[data-programme-channel]');
+            for (var j = 0; j < nodes.length; j++) {
+                var title = App.homeMetaForLive({ id: nodes[j].getAttribute('data-programme-channel') });
+                if (!title && nodes[j].classList.contains('home-card-title')) {
+                    title = I18n.t('Programme indisponible');
+                }
+                if (nodes[j].textContent !== title) { nodes[j].textContent = title; }
+            }
+        }
     };
 
     App.homeMetaForCatalogItem = function (item) {
-        if (!item) { return ''; }
-        return typeof App.catalogTitleCountry === 'function'
-            ? App.catalogTitleCountry(item.name) : '';
+        var language = item && typeof item.originalLanguage === 'string'
+            ? item.originalLanguage.trim() : '';
+        if (!language || /^(und|zxx)$/i.test(language)) { return ''; }
+        return I18n.t('Langue originale : {language}', { language: language });
     };
 
     App.buildHomeRows = function () {
+        if (App.listLevel === 'categories') {
+            App.buildSectionRows();
+            return;
+        }
         var max = App.HOME_ROW_MAX || 14;
         var rows = [];
         var i;
 
-        var continues = App.listContinueEntries
-            ? App.listContinueEntries(null).slice(0, max) : [];
-        if (continues.length) {
-            var cItems = [];
-            for (i = 0; i < continues.length; i++) {
-                var e = continues[i];
-                cItems.push({
-                    kind: 'continue',
-                    entry: e,
-                    title: App.continueItemLabel(e),
-                    meta: App.homeMetaForContinue(e),
-                    logo: App.homeLogoForContinue(e)
-                });
-            }
-            rows.push({
-                id: 'continue',
-                title: I18n.t('Continuer à regarder'),
-                items: cItems
+        var personalItems = [];
+        var favs = App.listFavoriteChannels
+            ? App.listFavoriteChannels().slice(0, max) : [];
+        for (i = 0; i < favs.length; i++) {
+            var ch = favs[i];
+            personalItems.push({
+                kind: 'live',
+                item: ch,
+                title: App.homeMetaForLive(ch) || I18n.t('Programme indisponible'),
+                meta: '',
+                programmeAsTitle: true,
+                logo: ch.logo || ''
             });
         }
 
-        var favs = App.listFavoriteChannels
-            ? App.listFavoriteChannels().slice(0, max) : [];
-        if (favs.length) {
-            var fItems = [];
-            for (i = 0; i < favs.length; i++) {
-                var ch = favs[i];
-                fItems.push({
-                    kind: 'live',
-                    item: ch,
-                    title: App.homeNowPlayingForLive(ch) || I18n.t('Programme indisponible'),
-                    meta: '',
-                    logo: ch.logo || ''
-                });
-            }
-            rows.push({
-                id: 'fav-live',
-                title: I18n.t('TV favoris'),
-                items: fItems
+        var saved = App.listWatchLater ? App.listWatchLater().slice(0, max) : [];
+        for (i = 0; i < saved.length; i++) {
+            var film = saved[i];
+            personalItems.push({
+                kind: 'vod',
+                item: film,
+                title: App.displayCatalogTitle(film.name || I18n.t('Film')),
+                meta: I18n.t('À regarder plus tard'),
+                logo: film.logo || ''
             });
+        }
+
+        var continues = App.listContinueEntries
+            ? App.listContinueEntries(null).slice(0, max) : [];
+        for (i = 0; i < continues.length; i++) {
+            var entry = continues[i];
+            personalItems.push({
+                kind: 'continue',
+                entry: entry,
+                title: App.continueItemLabel(entry),
+                meta: App.homeMetaForContinue(entry),
+                logo: App.homeLogoForContinue(entry)
+            });
+        }
+        if (personalItems.length) {
+            rows.push({ id: 'my-list', title: I18n.t('Ma liste'), items: personalItems });
         }
 
         var recentSeries = App.listRecentForType
@@ -6211,18 +6684,89 @@ var App = App || {};
                         title: App.displayCatalogTitle(item.name), logo: item.logo || '', meta: I18n.t('Série suivie') });
                 }
             });
-            if (followedItems.length) { rows.splice(continues.length ? 1 : 0, 0,
+            if (followedItems.length) { rows.splice(personalItems.length ? 1 : 0, 0,
                 { id: 'followed', title: I18n.t('Mes séries suivies'), items: followedItems }); }
         }
         if (App.personalizedAdditions) {
             var picks = App.personalizedAdditions(max);
-            if (picks.length) { rows.splice(continues.length ? 1 : 0, 0,
+            if (picks.length) { rows.splice(personalItems.length ? 1 : 0, 0,
                 { id: 'for-you', title: I18n.t('Ajouts dans vos catégories'), items: picks }); }
         }
-        if (App.currentViewer && rows.length) {
-            rows[0].title = App.currentViewer().name + ' · ' + rows[0].title;
+        App.homeRows = rows;
+    };
+
+    App.buildSectionRows = function () {
+        var type = App.contentType;
+        var rows = [];
+        var i;
+        function card(item) {
+            return App.sectionCardForItem(item);
+        }
+        if (type === 'live' || type === 'series') {
+            var favorites = type === 'live'
+                ? (App.listFavoriteChannels ? App.listFavoriteChannels() : [])
+                : (App.listFavoriteSeries ? App.listFavoriteSeries() : []);
+            if (favorites.length) {
+                rows.push({ id: 'favorites', title: I18n.t('Favoris'),
+                    items: favorites.map(card) });
+            }
+        }
+        if (type === 'vod' || type === 'series') {
+            var resumes = App.listContinueEntries ? App.listContinueEntries(type) : [];
+            if (resumes.length) {
+                rows.push({ id: 'continue', title: I18n.t('Continuer à regarder'),
+                    items: resumes.map(function (entry) {
+                        return { kind: 'continue', entry: entry,
+                            title: App.continueItemLabel(entry),
+                            meta: App.homeMetaForContinue(entry),
+                            logo: App.homeLogoForContinue(entry) };
+                    }) });
+            }
+        }
+        if (type === 'vod' && App.listWatchLater) {
+            var saved = App.listWatchLater();
+            if (saved.length) {
+                rows.push({ id: 'watch-later', title: I18n.t('À regarder plus tard'),
+                    items: saved.map(card) });
+            }
+        }
+        var groups = Object.create(null);
+        var categories = App.categories || [];
+        for (i = 0; i < categories.length; i++) {
+            if (categories[i]) { groups[String(categories[i].id)] = []; }
+        }
+        var uncategorized = [];
+        var items = App.channels || [];
+        for (i = 0; i < items.length; i++) {
+            var item = items[i];
+            if (!item || (App.isGroupHeader && App.isGroupHeader(item)) ||
+                (type === 'live' && !item.url)) { continue; }
+            var key = item.categoryId != null ? String(item.categoryId) : '';
+            if (categories.length && groups[key]) { groups[key].push(item); }
+            else { uncategorized.push(item); }
+        }
+        for (i = 0; i < categories.length; i++) {
+            var category = categories[i];
+            if (!category) { continue; }
+            var contents = groups[String(category.id)] || [];
+            if (contents.length) {
+                rows.push({ id: 'category:' + String(category.id), title: category.name,
+                    categoryId: category.id, items: contents });
+            }
+        }
+        if (uncategorized.length) {
+            rows.push({ id: 'other', title: categories.length
+                ? I18n.t('Sans catégorie') : App.categoryName(null),
+                categoryId: App.OTHER_CAT_ID, items: uncategorized });
         }
         App.homeRows = rows;
+    };
+
+    App.sectionCardForItem = function (item) {
+        return { kind: App.contentType, item: item,
+            title: App.displayCatalogTitle(item.name || ''),
+            meta: App.contentType === 'live' ? '' : App.homeMetaForCatalogItem(item),
+            logo: item.logo || '' };
     };
 
     App.clampHomeFocus = function () {
@@ -6230,9 +6774,9 @@ var App = App || {};
         var f = App.homeFocus || { zone: 'rail', railIndex: 0, rowIndex: 0, itemIndex: 0 };
         f.railIndex = Math.max(0, Math.min(Math.max(0, rail.length - 1), f.railIndex || 0));
         if (rail.length && App.shellRailAvailable && !App.shellRailAvailable(f.railIndex)) {
-            f.railIndex = App.homeRailIndexForHome();
+                f.railIndex = App.currentShellRailIndex();
         }
-        if (App.isHomeDash()) {
+        if (App.isHomeDash() && App.uiState !== 'settings') {
             var rows = App.homeRows || [];
             if (!rows.length) {
                 f.zone = 'rail';
@@ -6277,7 +6821,7 @@ var App = App || {};
         if (App.$listCol) { App.$listCol.classList.add('hidden'); }
         if (App.$list) {
             App.$list.classList.add('is-home');
-            App.$list.classList.remove('is-poster');
+            App.$list.classList.remove('is-poster', 'is-category-grid');
             App.$list.classList.remove('is-poster-live');
             App.$list.classList.remove('is-live-preview');
             App.$list.classList.remove('is-shell-settings');
@@ -6315,29 +6859,41 @@ var App = App || {};
     };
 
     App.renderRail = function () {
+        if (typeof App.bindLiveGuideEntry === 'function') { App.bindLiveGuideEntry(); }
         var host = App.$homeRailNav || App.$homeRail;
         if (!host) { return; }
         var rail = App.HOME_RAIL || [];
-        var needBuild = host.children.length !== rail.length;
-        if (needBuild) {
-            host.innerHTML = '';
-            for (var r = 0; r < rail.length; r++) {
-                var btn = document.createElement('button');
+        for (var r = 0; r < rail.length; r++) {
+            var item = rail[r];
+            var btn = host.children[r];
+            if (!btn || btn.getAttribute('data-rail-id') !== item.id) {
+                var old = btn;
+                btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'home-rail-btn';
-                if (rail[r].section === 'secondary') {
-                    btn.className += ' is-secondary-start';
-                }
                 btn.setAttribute('data-rail', String(r));
-                btn.setAttribute('data-rail-id', rail[r].id || '');
-                btn.textContent = rail[r].label;
-                host.appendChild(btn);
+                btn.setAttribute('data-rail-id', item.id);
+                if (item.action === 'profile') {
+                    btn.setAttribute('aria-haspopup', 'dialog');
+                    var logo = document.createElement('img');
+                    logo.src = 'icon-117.png';
+                    logo.alt = '';
+                    logo.width = 52;
+                    logo.height = 52;
+                    btn.appendChild(logo);
+                } else {
+                    btn.setAttribute('data-ui-icon', item.id);
+                }
+                if (old) { host.replaceChild(btn, old); }
+                else { host.appendChild(btn); }
             }
+            if (item.action === 'profile') { btn.setAttribute('aria-label', item.label); }
+            else if (btn.textContent !== item.label) { btn.textContent = item.label; }
+            btn.classList.toggle('is-secondary-start',
+                item.section === 'secondary' && (r === 0 || rail[r - 1].section !== 'secondary'));
+            btn.classList.toggle('hidden', !App.shellRailAvailable(r));
         }
-        for (var visible = 0; visible < host.children.length; visible++) {
-            if (App.shellRailAvailable(visible)) { host.children[visible].classList.remove('hidden'); }
-            else { host.children[visible].classList.add('hidden'); }
-        }
+        while (host.children.length > rail.length) { host.removeChild(host.lastChild); }
         App.updateRailFocusUi();
     };
     App.shellRailAvailable = function (index) {
@@ -6345,7 +6901,6 @@ var App = App || {};
         if (!item) { return false; }
         if (!App.hasCatalogContent || !App.hasCatalogContent() || !App.catalogItems) { return true; }
         if (item.action === 'type') { return App.catalogItems(item.type).length > 0; }
-        if (item.action === 'guide') { return App.catalogItems('live').length > 0; }
         return true;
     };
 
@@ -6355,33 +6910,62 @@ var App = App || {};
         App.clampHomeFocus();
         var f = App.homeFocus;
         var activeIdx = App.currentShellRailIndex();
+        var tabIdx = f.zone === 'rail' ? f.railIndex : activeIdx;
+        var focusTarget = null;
         var railBtns = host.children;
         for (var i = 0; i < railBtns.length; i++) {
             var el = railBtns[i];
             if (!el || !el.classList || !el.classList.contains('home-rail-btn')) { continue; }
             var focused = f.zone === 'rail' && i === f.railIndex;
             var active = i === activeIdx;
+            el.tabIndex = i === tabIdx && App.shellRailAvailable(i) ? 0 : -1;
+            if (active) { el.setAttribute('aria-current', 'page'); }
+            else { el.removeAttribute('aria-current'); }
             if (active) { el.classList.add('is-active'); }
             else { el.classList.remove('is-active'); }
             if (focused) { el.classList.add('focused'); }
             else { el.classList.remove('focused'); }
+            if (focused) { focusTarget = el; }
+        }
+        var shellState = App.uiState === 'browse' || App.uiState === 'search' ||
+            App.uiState === 'settings' || shellGuideOpen();
+        if (shellState && focusTarget && document.activeElement !== focusTarget) {
+            focusTarget.focus();
         }
     };
 
-    App.focusShellRail = function (preferIndex) {
+    App.focusShellRail = function (preferIndex, followFocus) {
         if (!App.usesBrowseShell()) { return; }
+        App.sectionGuideEntryFocused = false;
+        if (App.$sectionGuideEntry) { App.$sectionGuideEntry.classList.remove('focused'); }
+        App.liveGuideEntryFocused = false;
+        var guideEntry = document.getElementById('live-guide-entry');
+        if (guideEntry) { guideEntry.classList.remove('focused'); }
         var idx = preferIndex != null ? preferIndex : App.currentShellRailIndex();
         App.homeFocus = App.homeFocus || {};
         App.homeFocus.zone = 'rail';
         App.homeFocus.railIndex = idx;
         App.clampHomeFocus();
+        var focusedTab = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
+        if (followFocus && focusedTab && (focusedTab.action === 'home' || focusedTab.action === 'type') &&
+            App.currentShellRailIndex() !== App.homeFocus.railIndex) {
+            App.activateHomeRail(true);
+            return;
+        }
         App.updateRailFocusUi();
-        if (App.isHomeDash()) {
+        if (shellGuideOpen()) {
+            App.clearGuideFocus();
+            return;
+        }
+        if (App.uiState === 'settings' && typeof App.updateSettingsFocusClasses === 'function') {
+            App.updateSettingsFocusClasses();
+        } else if (App.uiState === 'search' && typeof App.updateSearchFocusUi === 'function') {
+            App.updateSearchFocusUi();
+        } else if (App.isHomeDash()) {
             App.updateHomeContentFocusUi();
         } else if (typeof App.updateListClasses === 'function') {
             App.updateListClasses();
         }
-        App.updateShellKeysHint();
         if (!App.isHomeDash() && typeof App.updateBrowseContextHeader === 'function') {
             App.updateBrowseContextHeader();
         }
@@ -6389,11 +6973,17 @@ var App = App || {};
 
     App.focusShellContent = function () {
         if (!App.usesBrowseShell()) { return; }
+        App.sectionGuideEntryFocused = false;
+        if (App.$sectionGuideEntry) { App.$sectionGuideEntry.classList.remove('focused'); }
         App.homeFocus = App.homeFocus || {};
         App.homeFocus.zone = 'content';
         App.homeFocus.railIndex = App.currentShellRailIndex();
         App.clampHomeFocus();
         App.updateRailFocusUi();
+        if (shellGuideOpen()) {
+            App.focusGuideContent();
+            return;
+        }
         if (App.uiState === 'settings' && typeof App.updateSettingsFocusClasses === 'function') {
             App.updateSettingsFocusClasses();
             return;
@@ -6407,10 +6997,26 @@ var App = App || {};
         } else if (typeof App.updateListClasses === 'function') {
             App.updateListClasses();
         }
-        App.updateShellKeysHint();
         if (typeof App.scheduleLivePreview === 'function') {
             App.scheduleLivePreview();
         }
+    };
+
+    App.updatePosterSavedBadge = function (art, item, animate) {
+        if (!item) { return; }
+        var saved = item.kind === 'live' && App.isFavoriteChannel && App.isFavoriteChannel(item) ||
+            item.kind === 'vod' && App.isWatchLater && App.isWatchLater(item) ||
+            item.kind === 'series' && App.isFollowedSeries && App.isFollowedSeries(item);
+        var badge = art.querySelector('.poster-saved');
+        if (saved && !badge) {
+            badge = document.createElement('span');
+            badge.className = 'poster-saved';
+            badge.setAttribute('aria-hidden', 'true');
+            art.appendChild(badge);
+        } else if (!saved && badge) {
+            art.removeChild(badge);
+        }
+        if (saved && animate) { badge.classList.add('is-new'); }
     };
 
     App.createHomeCard = function (item, rowIndex, itemIndex) {
@@ -6441,7 +7047,7 @@ var App = App || {};
         art.className = 'home-card-art';
         var placeholder = document.createElement('span');
         placeholder.className = 'home-card-placeholder';
-        placeholder.textContent = item.kind === 'live' ? 'TV' : I18n.t('Sans image');
+        placeholder.textContent = item.kind === 'live' ? I18n.t('En direct') : I18n.t('Sans image');
         art.appendChild(placeholder);
 
         if (item.logo) {
@@ -6484,23 +7090,18 @@ var App = App || {};
         title.className = 'home-card-title';
         title.textContent = item.title || '';
 
+        App.updatePosterSavedBadge(art, item.item);
         card.appendChild(art);
         card.appendChild(title);
-        if (item.meta) {
+        if (item.kind === 'live' && item.programmeAsTitle && item.item && item.item.id) {
+            title.setAttribute('data-programme-channel', item.item.id);
+        } else if (item.kind === 'live') {
+            App.appendLiveProgramme(card, item.item);
+        } else if (item.meta) {
             var meta = document.createElement('div');
             meta.className = 'home-card-meta';
             meta.textContent = item.meta;
             card.appendChild(meta);
-        }
-        if (item.kind === 'continue') {
-            var options = document.createElement('button');
-            options.className = 'continue-options';
-            options.textContent = I18n.t('Options'); options.tabIndex = -1;
-            options.addEventListener('click', function (e) {
-                if (e && e.stopPropagation) { e.stopPropagation(); }
-                App.showItemActions(App.itemFromResumeEntry(item.entry), { entry: item.entry });
-            });
-            card.appendChild(options);
         }
         return card;
     };
@@ -6647,11 +7248,26 @@ var App = App || {};
                 for (var off = 0; off < cards.length; off++) { unloadImage(cards[off]); }
                 continue;
             }
+            if (App.listLevel === 'categories') {
+                var viewport = track.getBoundingClientRect();
+                var margin = viewport.width / 4;
+                for (var vc = 0; vc < cards.length; vc++) {
+                    var visibleCard = cards[vc];
+                    if (!visibleCard.classList.contains('home-card')) { continue; }
+                    var bounds = visibleCard.getBoundingClientRect();
+                    if (bounds.right >= viewport.left - margin && bounds.left <= viewport.right + margin) {
+                        App.loadHomeCardImage(visibleCard);
+                    } else { unloadImage(visibleCard); }
+                }
+                continue;
+            }
             var sample = cards[0];
             var cardW = sample && sample.offsetWidth ? sample.offsetWidth :
                 (sample && sample.classList && sample.classList.contains('is-live')
                     ? (App.HOME_CARD_LIVE_W || 148) : (App.HOME_CARD_W || 168));
-            var span = cardW + (App.HOME_CARD_GAP || 16);
+            var gap = sample && typeof window !== 'undefined' && window.getComputedStyle
+                ? parseFloat(window.getComputedStyle(sample).marginRight) : (App.HOME_CARD_GAP || 16);
+            var span = cardW + gap;
             var viewW = track.clientWidth || rowsHost.clientWidth || 1200;
             var scrollLeft = track.scrollLeft || 0;
             var start = Math.max(0, Math.floor(scrollLeft / span) - 1);
@@ -6673,12 +7289,52 @@ var App = App || {};
         }
     };
 
-    App.renderHomeDash = function () {
+    App.renderHomeDash = function (keepFocus) {
         if (!App.$homeRows) { return; }
+        var sectionRows = App.listLevel === 'categories';
+        var previousRow = keepFocus && App.homeFocus && App.homeRows[App.homeFocus.rowIndex];
+        var previousCard = previousRow && previousRow.items[App.homeFocus.itemIndex];
+        var keepItem = keepFocus === true ? previousCard && (previousCard.item || previousCard) : keepFocus;
         App.releaseHomeArtwork(App.$homeRows);
         App.beginResumeSnap();
         try {
             App.buildHomeRows();
+            if (previousRow && previousRow.id === 'watch-later' &&
+                keepItem && !App.isWatchLater(keepItem)) {
+                var savedRowIndex = 0;
+                while (savedRowIndex < App.homeRows.length &&
+                    App.homeRows[savedRowIndex].id !== 'watch-later') { savedRowIndex++; }
+                if (savedRowIndex < App.homeRows.length) {
+                    App.homeFocus.rowIndex = savedRowIndex;
+                    // The existing clamp picks the previous card if the last one was removed.
+                } else {
+                    App.homeFocus.zone = 'rail';
+                    App.homeFocus.railIndex = App.homeRailIndexForType('vod');
+                }
+            } else if (previousRow) {
+                var oldRowId = previousRow.id;
+                var focusKey = keepFocus === true && App.catalogFocusKey(keepItem);
+                var match = -1;
+                for (var r = 0; r < App.homeRows.length; r++) {
+                    var items = App.homeRows[r].items;
+                    var itemIndex = 0;
+                    while (itemIndex < items.length) {
+                        var candidate = items[itemIndex];
+                        if ((candidate.item || candidate) === keepItem ||
+                            (focusKey && App.catalogFocusKey(candidate.item || candidate) === focusKey) ||
+                            (previousCard && previousCard.entry && candidate.entry &&
+                                candidate.entry.kind === previousCard.entry.kind &&
+                                candidate.entry.id === previousCard.entry.id)) { break; }
+                        itemIndex++;
+                    }
+                    if (itemIndex === items.length) { continue; }
+                    if (match < 0 || App.homeRows[r].id === oldRowId) {
+                        App.homeFocus.rowIndex = match = r;
+                        App.homeFocus.itemIndex = itemIndex;
+                    }
+                    if (App.homeRows[r].id === oldRowId) { break; }
+                }
+            }
             if (!App.homeFocus || App.listLevel === 'types') {
                 /* Keep zone; sync rail to Accueil when landing home. */
                 App.homeFocus = App.homeFocus || {};
@@ -6688,6 +7344,14 @@ var App = App || {};
             }
             App.clampHomeFocus();
             App.showHomePane();
+            if (App.$homeMain) {
+                App.$homeMain.setAttribute('aria-label', sectionRows
+                    ? App.typeLabel(App.contentType) : I18n.t('Accueil'));
+            }
+            App.$list.classList.toggle('is-section-rows', sectionRows);
+            if (App.$sectionGuideEntry) {
+                App.$sectionGuideEntry.classList.toggle('hidden', !sectionRows || App.contentType !== 'live');
+            }
             App.renderRail();
 
             App.$homeRows.innerHTML = '';
@@ -6710,8 +7374,10 @@ var App = App || {};
                     var track = document.createElement('div');
                     track.className = 'home-row-track';
 
-                    for (var j = 0; j < row.items.length; j++) {
-                        track.appendChild(App.createHomeCard(row.items[j], i, j));
+                    if (!sectionRows) {
+                        for (var j = 0; j < row.items.length; j++) {
+                            track.appendChild(App.createHomeCard(row.items[j], i, j));
+                        }
                     }
 
                     section.appendChild(head);
@@ -6723,6 +7389,7 @@ var App = App || {};
             App._homeScrollRow = -1;
             App._homeFocusedCard = null;
             App._homeActiveRow = null;
+            if (sectionRows) { App.mountSectionRowWindows(); }
             App.updateHomeFocusUi();
             App.loadVisibleHomeImages();
         } catch (err) {
@@ -6733,11 +7400,80 @@ var App = App || {};
         App.endResumeSnap();
     };
 
-    App.updateShellKeysHint = function () {
-        /* Hints télécommande retirés — navigation volontairement sans bandeau d’aide. */
-    };
+    App.mountSectionRowWindows = function () {
+        if (App.listLevel !== 'categories' || !App.$homeRows) { return; }
+        var focus = App.homeFocus || {};
+        var active = focus.rowIndex || 0;
+        var sections = App.$homeRows.children;
+        for (var i = 0; i < sections.length; i++) {
+            var track = sections[i].querySelector('.home-row-track');
+            var row = App.homeRows[i];
+            if (!track || !row) { continue; }
+            if (Math.abs(i - active) > 1) {
+                if (track.firstChild) {
+                    App.releaseHomeArtwork(track);
+                    track.textContent = '';
+                    track.scrollLeft = 0;
+                }
+                track._sectionIndex = 0;
+                track._sectionWindow = '';
+                continue;
+            }
 
-    App.updateHomeKeysHint = function () {};
+            var n = row.items.length;
+            if (!n) { continue; }
+            var selected = i === active ? (focus.itemIndex || 0) : (track._sectionIndex || 0);
+            var left = track.scrollLeft;
+            var category = row.id.indexOf('category:') === 0 || row.id === 'other';
+            if (!track.firstChild) {
+                var before = document.createElement('span');
+                var after = document.createElement('span');
+                before.className = after.className = 'home-row-spacer';
+                var selectedItem = category ? App.sectionCardForItem(row.items[selected]) : row.items[selected];
+                track.appendChild(before);
+                track.appendChild(App.createHomeCard(selectedItem, i, selected));
+                track.appendChild(after);
+            }
+
+            // Measure the rendered card so the virtual spacers follow the shared CSS size.
+            var card = track.firstChild.nextSibling;
+            var spacing = parseFloat(window.getComputedStyle(card).marginRight) || 0;
+            var cardStep = card.getBoundingClientRect().width + spacing;
+            if (!cardStep) { continue; }
+            var buffer = Math.ceil(track.clientWidth / cardStep) + 2;
+            var start = Math.max(0, selected - buffer);
+            var end = Math.min(n, selected + buffer + 1);
+            var key = start + ':' + end + ':' + cardStep;
+            track._sectionIndex = selected;
+            if (track._sectionWindow === key) { continue; }
+
+            track.firstChild.style.width = (start * cardStep) + 'px';
+            track.lastChild.style.width = ((n - end) * cardStep) + 'px';
+
+            /* Keep overlapping cards attached so their focus and images survive. */
+            var child = track.firstChild.nextSibling;
+            while (child !== track.lastChild) {
+                var next = child.nextSibling;
+                var index = Number(child.getAttribute('data-item'));
+                if (index < start || index >= end) {
+                    unloadImage(child);
+                    track.removeChild(child);
+                }
+                child = next;
+            }
+            var cursor = track.firstChild.nextSibling;
+            for (var j = start; j < end; j++) {
+                if (cursor.getAttribute('data-item') === String(j)) {
+                    cursor = cursor.nextSibling;
+                    continue;
+                }
+                var item = category ? App.sectionCardForItem(row.items[j]) : row.items[j];
+                track.insertBefore(App.createHomeCard(item, i, j), cursor);
+            }
+            track.scrollLeft = left;
+            track._sectionWindow = key;
+        }
+    };
 
     App.snapHomeRowToTop = function (section, rowIndex) {
         if (!section || !App.$homeRows) { return; }
@@ -6759,7 +7495,7 @@ var App = App || {};
         }
         var cardW = isLive ? (App.HOME_CARD_LIVE_W || 148) : (App.HOME_CARD_W || 168);
         var gap = App.HOME_CARD_GAP || 16;
-        var pad = 36;
+        var pad = parseFloat(window.getComputedStyle(document.documentElement).fontSize) * 2.25;
         var viewW = track.clientWidth || 1200;
         var cardLeft = card && isFinite(card.offsetLeft) ? card.offsetLeft : itemIndex * (cardW + gap);
         var cardRight = cardLeft + (card && card.offsetWidth || cardW);
@@ -6786,6 +7522,30 @@ var App = App || {};
         var item = row && row.items && row.items[f.itemIndex];
         var isLive = !!(item && item.kind === 'live');
 
+        if (App.listLevel === 'categories' && card) {
+            var rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+            var inset = rootFontSize * 0.75;
+            var rowInset = rootFontSize * 0.25;
+            var box = card.getBoundingClientRect();
+            var viewport = track.getBoundingClientRect();
+            if (box.left < viewport.left + inset) {
+                track.scrollLeft += box.left - viewport.left - inset;
+            } else if (box.right > viewport.right - inset) {
+                track.scrollLeft += box.right - viewport.right + inset;
+            }
+
+            var pane = App.$homeRows.getBoundingClientRect();
+            var rowBox = section.getBoundingClientRect();
+            if (rowBox.top < pane.top + rowInset) {
+                App.$homeRows.scrollTop += rowBox.top - pane.top - rowInset;
+            } else if (box.bottom > pane.bottom - inset) {
+                App.$homeRows.scrollTop += Math.min(
+                    rowBox.top - pane.top - rowInset, box.bottom - pane.bottom + inset
+                );
+            }
+            return;
+        }
+
         if (App._homeScrollRow !== f.rowIndex) {
             App._homeScrollRow = f.rowIndex;
             App.snapHomeRowToTop(section, f.rowIndex);
@@ -6795,13 +7555,14 @@ var App = App || {};
     };
 
     App.updateHomeContentFocusUi = function () {
+        if (App.listLevel === 'categories') { App.mountSectionRowWindows(); }
         var f = App.homeFocus || {};
         var prevCard = App._homeFocusedCard;
         var prevRow = App._homeActiveRow;
         var nextCard = null;
         var nextRow = null;
 
-        if (f.zone === 'content' && App.$homeRows) {
+        if (f.zone === 'content' && !App.sectionGuideEntryFocused && App.$homeRows) {
             nextRow = App.$homeRows.querySelector(
                 '.home-row[data-row="' + f.rowIndex + '"]'
             );
@@ -6814,16 +7575,25 @@ var App = App || {};
 
         if (prevCard && prevCard !== nextCard) {
             prevCard.classList.remove('focused');
-            prevCard.classList.remove('is-options-focused');
         }
         if (prevRow && prevRow !== nextRow) {
             prevRow.classList.remove('is-active');
         }
         if (nextCard) {
             nextCard.classList.add('focused');
-            nextCard.classList.toggle('is-options-focused', f.cardAction === 'options');
-            var options = f.cardAction === 'options' ? nextCard.querySelector('.continue-options') : null;
-            try { (options || nextCard).focus(); } catch (e) {}
+            if (document.activeElement !== nextCard) {
+                if (App.listLevel === 'categories') {
+                    var track = nextCard.parentNode;
+                    var left = track.scrollLeft;
+                    var top = App.$homeRows.scrollTop;
+                    try { nextCard.focus({ preventScroll: true }); } catch (e) { nextCard.focus(); }
+                    // Older TV browsers may accept the option without honoring it.
+                    track.scrollLeft = left;
+                    App.$homeRows.scrollTop = top;
+                } else {
+                    try { nextCard.focus(); } catch (e) {}
+                }
+            }
         }
         if (nextRow) { nextRow.classList.add('is-active'); }
 
@@ -6837,36 +7607,22 @@ var App = App || {};
         App.clampHomeFocus();
         App.updateRailFocusUi();
         App.updateHomeContentFocusUi();
-        App.updateShellKeysHint();
     };
 
-    App.moveShellRailFocus = function (dRow) {
-        var f = App.homeFocus || { zone: 'rail', railIndex: 0, rowIndex: 0, itemIndex: 0 };
+    App.focusSectionGuideEntry = function () {
+        if (!App.$sectionGuideEntry) { return; }
+        App.sectionGuideEntryFocused = true;
+        App.updateHomeContentFocusUi();
+        App.$sectionGuideEntry.classList.add('focused');
+        App.$sectionGuideEntry.focus();
+    };
+
+    App.moveShellRailFocus = function (delta) {
+        var index = App.homeFocus ? App.homeFocus.railIndex : App.currentShellRailIndex();
         var rail = App.HOME_RAIL || [];
-        f.zone = 'rail';
-        var next = (f.railIndex || 0) + dRow;
-        while (next >= 0 && next < rail.length && !App.shellRailAvailable(next)) { next += dRow < 0 ? -1 : 1; }
-        if (next >= 0 && next < rail.length) { f.railIndex = next; }
-        App.homeFocus = f;
-        if (typeof App.scheduleUi === 'function') {
-            App.scheduleUi(function () {
-                App.updateRailFocusUi();
-                if (App.isHomeDash()) {
-                    App.updateHomeContentFocusUi();
-                } else if (typeof App.updateListClasses === 'function') {
-                    App.updateListClasses();
-                }
-                App.updateShellKeysHint();
-            });
-        } else {
-            App.updateRailFocusUi();
-            if (App.isHomeDash()) {
-                App.updateHomeContentFocusUi();
-            } else if (typeof App.updateListClasses === 'function') {
-                App.updateListClasses();
-            }
-            App.updateShellKeysHint();
-        }
+        var next = index + delta;
+        while (next >= 0 && next < rail.length && !App.shellRailAvailable(next)) { next += delta; }
+        if (next >= 0 && next < rail.length) { App.focusShellRail(next, true); }
     };
 
     App.moveHomeFocus = function (dRow, dCol) {
@@ -6874,25 +7630,19 @@ var App = App || {};
         var rows = App.homeRows || [];
 
         if (f.zone === 'rail') {
-            if (dCol > 0) {
-                App.focusShellContent();
-                return;
-            }
-            if (dRow) {
-                App.moveShellRailFocus(dRow);
-            }
+            if (dCol) { App.moveShellRailFocus(dCol); }
+            else if (dRow > 0) { App.focusShellContent(); }
             return;
         }
 
         /* content (accueil rangées) */
-        var currentCard = rows[f.rowIndex] && rows[f.rowIndex].items[f.itemIndex];
-        if (currentCard && currentCard.kind === 'continue' &&
-            ((dRow > 0 && f.cardAction !== 'options') || (dRow < 0 && f.cardAction === 'options'))) {
-            f.cardAction = dRow > 0 ? 'options' : '';
-            App.homeFocus = f; App.updateHomeFocusUi(); return;
-        }
-        if (dCol < 0 && f.itemIndex <= 0) {
-            App.focusShellRail(App.homeRailIndexForHome());
+        if (dRow < 0 && f.rowIndex === 0) {
+            if (App.listLevel === 'categories' && App.contentType === 'live' &&
+                App.$sectionGuideEntry && !App.$sectionGuideEntry.classList.contains('hidden')) {
+                App.focusSectionGuideEntry();
+            } else {
+                App.focusShellRail(App.currentShellRailIndex());
+            }
             return;
         }
         if (dCol) {
@@ -6901,7 +7651,6 @@ var App = App || {};
             var nextItem = f.itemIndex + dCol;
             if (nextItem < 0 || nextItem >= n) { return; }
             f.itemIndex = nextItem;
-            f.cardAction = '';
             App.homeFocus = f;
             if (typeof App.scheduleUi === 'function') {
                 App.scheduleUi(function () { App.updateHomeFocusUi(); });
@@ -6915,7 +7664,6 @@ var App = App || {};
             if (nextRow < 0 || nextRow >= rows.length) { return; }
             var prevItem = f.itemIndex;
             f.rowIndex = nextRow;
-            f.cardAction = '';
             var nn = rows[f.rowIndex].items.length;
             f.itemIndex = Math.max(0, Math.min(nn - 1, prevItem));
             App.homeFocus = f;
@@ -6927,10 +7675,23 @@ var App = App || {};
         }
     };
 
-    App.activateHomeRail = function () {
+    App.activateHomeRail = function (keepRailFocus) {
         var rail = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
         if (!rail) { return; }
         if (!App.shellRailAvailable(App.homeFocus.railIndex)) { return; }
+
+        if (shellGuideOpen()) {
+            if (rail.type === 'live') {
+                App.focusShellContent();
+                return;
+            }
+            App.closeFeature();
+        }
+
+        if (rail.action === 'profile') {
+            App.showProfilePicker({ boot: false });
+            return;
+        }
 
         if (App.uiState === 'settings' && rail.action === 'settings') {
             App.focusShellContent();
@@ -6957,13 +7718,6 @@ var App = App || {};
             App.setExclusiveOverlays({ list: true, dim: true });
         }
 
-        if (rail.action === 'profiles' || rail.action === 'guide') {
-            App.restoreAuxReturnMenu(true);
-            if (rail.action === 'profiles') { App.showProfiles(); }
-            else { App.showLiveGuide(); }
-            return;
-        }
-
         if (rail.action === 'home') {
             App.auxReturnMenu = null;
             if (App.listLevel === 'types' && App.uiState === 'browse') {
@@ -6971,7 +7725,7 @@ var App = App || {};
                 return;
             }
             App.openTypes({
-                homeZone: 'content',
+                homeZone: keepRailFocus ? 'rail' : 'content',
                 homeRailIndex: App.homeRailIndexForHome(),
                 homeRowIndex: 0,
                 homeItemIndex: 0
@@ -6996,7 +7750,7 @@ var App = App || {};
                 App.focusShellContent();
                 return;
             }
-            App.enterType(rail.type);
+            App.enterType(rail.type, keepRailFocus ? 'rail' : 'content');
         }
     };
 
@@ -7005,10 +7759,14 @@ var App = App || {};
         var row = App.homeRows[f.rowIndex];
         if (!row || !row.items || !row.items[f.itemIndex]) { return; }
         var card = row.items[f.itemIndex];
+        if (App.listLevel === 'categories' &&
+            (row.id.indexOf('category:') === 0 || row.id === 'other')) {
+            card = App.sectionCardForItem(card);
+        }
 
         if (card.kind === 'continue') {
             var resumeItem = App.itemFromResumeEntry(card.entry);
-            if (f.cardAction === 'options' || !resumeItem || !resumeItem.url) {
+            if (!resumeItem || !resumeItem.url) {
                 App.showItemActions(resumeItem, { entry: card.entry });
             } else {
                 App.playItem(resumeItem, resumeItem.kind, { skipResumePrompt: true,
@@ -7022,7 +7780,7 @@ var App = App || {};
                 App.toast(I18n.t('Flux indisponible'));
                 return;
             }
-            App.playItem(live, 'live');
+            App.playItem(live, 'live', { liveFavorites: row.id === 'favorites' || row.id === 'my-list' });
             return;
         }
         if (card.kind === 'vod') {
@@ -7043,6 +7801,7 @@ var App = App || {};
             }
             App.setContentType('series');
             App.openedFromFavorites = false;
+            App.seriesBackFocus = null; /* opened from home card: no content row to restore */
             App.activeSeries = seriesItem;
             App.toast(I18n.t('Chargement de {name}…', { name: seriesItem.name }));
             App.seriesLoading = true;
@@ -7073,19 +7832,25 @@ var App = App || {};
 
     App.onShellRailKeys = function (e) {
         switch (e.keyCode) {
-            case App.KEY.UP:
+            case 9: /* Tab enters the current pane; Shift+Tab may leave the shell. */
+                if (!e.shiftKey) {
+                    App.focusShellContent();
+                    e.preventDefault();
+                }
+                break;
+            case App.KEY.LEFT:
                 App.moveShellRailFocus(-1);
                 e.preventDefault();
                 break;
-            case App.KEY.DOWN:
+            case App.KEY.RIGHT:
                 App.moveShellRailFocus(1);
                 e.preventDefault();
                 break;
-            case App.KEY.RIGHT:
+            case App.KEY.DOWN:
                 App.focusShellContent();
                 e.preventDefault();
                 break;
-            case App.KEY.LEFT:
+            case App.KEY.UP:
                 e.preventDefault();
                 break;
             case App.KEY.ENTER:
@@ -7094,8 +7859,18 @@ var App = App || {};
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (App.listLevel === 'types') {
-                    App.showExit();
+                if (shellGuideOpen()) {
+                    App.closeFeature();
+                } else if (App.uiState === 'settings') {
+                    App.settingsGoBack();
+                } else if (App.uiState === 'search') {
+                    App.hideSearch();
+                } else if (App.listLevel === 'types') {
+                    if (typeof App.showProfilePicker === 'function') {
+                        App.showProfilePicker({ boot: false });
+                    } else {
+                        App.showExit();
+                    }
                 } else {
                     App.onListBack();
                 }
@@ -7109,6 +7884,28 @@ var App = App || {};
     App.onHomeKeys = function (e) {
         if (App.homeFocus && App.homeFocus.zone === 'rail') {
             App.onShellRailKeys(e);
+            return;
+        }
+        if (e.keyCode === 9 && e.shiftKey) {
+            App.focusShellRail(App.currentShellRailIndex());
+            e.preventDefault();
+            return;
+        }
+        if (App.sectionGuideEntryFocused) {
+            if (e.keyCode === App.KEY.UP || e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
+                App.focusShellRail(App.currentShellRailIndex());
+            } else if (e.keyCode === App.KEY.DOWN || e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
+                App.sectionGuideEntryFocused = false;
+                App.$sectionGuideEntry.classList.remove('focused');
+                App.updateHomeFocusUi();
+                if (e.keyCode !== App.KEY.DOWN) {
+                    App.moveHomeFocus(0, e.keyCode === App.KEY.LEFT ? -1 : 1);
+                }
+            } else if (e.keyCode === App.KEY.ENTER) {
+                App.sectionGuideEntryFocused = false;
+                App.showLiveGuide();
+            }
+            e.preventDefault();
             return;
         }
         switch (e.keyCode) {
@@ -7134,7 +7931,13 @@ var App = App || {};
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                App.showExit();
+                if (App.listLevel === 'categories') {
+                    App.onListBack();
+                } else if (typeof App.showProfilePicker === 'function') {
+                    App.showProfilePicker({ boot: false });
+                } else {
+                    App.showExit();
+                }
                 e.preventDefault();
                 break;
             case App.KEY.CH_UP:
@@ -7154,9 +7957,38 @@ var App = App || {};
         var host = App.$homeRailNav || App.$homeRail;
         if (!host || host.getAttribute('data-bound') === '1') { return; }
         host.setAttribute('data-bound', '1');
+        if (App.$sectionGuideEntry) {
+            App.$sectionGuideEntry.addEventListener('focus', function () {
+                if (App.listLevel === 'categories' && App.contentType === 'live') {
+                    App.sectionGuideEntryFocused = true;
+                    App.$sectionGuideEntry.classList.add('focused');
+                }
+            });
+            App.$sectionGuideEntry.addEventListener('blur', function () {
+                App.sectionGuideEntryFocused = false;
+                App.$sectionGuideEntry.classList.remove('focused');
+            });
+            App.$sectionGuideEntry.addEventListener('click', function () {
+                if (App.listLevel === 'categories' && App.contentType === 'live') {
+                    App.showLiveGuide();
+                }
+            });
+        }
+        host.addEventListener('focusin', function (e) {
+            var target = e.target;
+            if (!target || !target.classList ||
+                !target.classList.contains('home-rail-btn')) { return; }
+            var idx = parseInt(target.getAttribute('data-rail'), 10);
+            if (isNaN(idx) || !App.shellRailAvailable(idx)) { return; }
+            if (App.homeFocus && App.homeFocus.zone === 'rail' &&
+                App.homeFocus.railIndex === idx) { return; }
+            if (App.uiState !== 'browse' && App.uiState !== 'search' &&
+                App.uiState !== 'settings' && !shellGuideOpen()) { return; }
+            App.focusShellRail(idx, true);
+        });
         host.addEventListener('click', function (e) {
             var shellState = App.uiState === 'browse' || App.uiState === 'search' ||
-                App.uiState === 'settings';
+                App.uiState === 'settings' || shellGuideOpen();
             if (!shellState || (!App.usesBrowseShell() && !App.isHomeDash())) { return; }
             var t = e.target;
             while (t && t !== host &&
@@ -7355,7 +8187,16 @@ var App = App || {};
         }
     };
 
-    App.promoteLivePreviewToWatch = function () {
+    App.promoteLivePreviewToWatch = function (favorites) {
+        var item = App.playingItem();
+        if (item && item.kind === 'live') {
+            App.setLiveZapList(item, favorites);
+            App.playingIndex = App.findZapIndexByUrl(item.url);
+            if (App.playingIndex < 0) {
+                App.zapList = [item];
+                App.playingIndex = 0;
+            }
+        }
         App.clearLivePreviewTimer();
         App.livePreviewActive = false;
         App.livePreviewUrl = '';
@@ -7482,7 +8323,7 @@ var App = App || {};
         }, App.LIVE_PREVIEW_DEBOUNCE_MS);
     };
 
-    App.onLivePreviewPlayerStatus = function (state) {
+    App.onLivePreviewPlayerStatus = function (state, detail) {
         if (!App.livePreviewActive) { return; }
         if (state === 'playing') {
             App.applyLivePreviewDisplayRect();
@@ -7491,7 +8332,11 @@ var App = App || {};
             App.setLivePreviewPlayingUi(false);
             App.setLivePreviewLoadingUi(true);
             if (App.$livePreviewPlaceholder) {
-                App.$livePreviewPlaceholder.textContent = state === 'error' ? I18n.t('Aperçu indisponible') : I18n.t('Aperçu');
+                var incompatible = I18n.t('Codecs incompatibles avec ce navigateur');
+                var unsupported = I18n.t('Ce navigateur ne peut pas lire cette vidéo');
+                App.$livePreviewPlaceholder.textContent = state === 'error'
+                    ? (detail === incompatible || detail === unsupported ? detail : I18n.t('Aperçu indisponible'))
+                    : I18n.t('Aperçu');
             }
         }
         /* buffering: stay quiet — browse uses placeholder, not the watch toast. */
@@ -7512,6 +8357,9 @@ var App = App || {};
         App.activeSeason = null;
         App.seriesSeasons = [];
         App.homeBrandFocused = false;
+        App.seriesBackFocus = null;
+        App.seasonsBackFocus = null;
+        App.categoriesBackFocus = null;
         if (typeof App.buildHomeRows === 'function') {
             App.buildHomeRows();
         } else {
@@ -7557,12 +8405,13 @@ var App = App || {};
         App.renderList();
     }
 
-    App.openCategories = function (restoreFocus) {
+    App.openCategories = function (restoreFocus, focusZone) {
         App.listLevel = 'categories';
         App.activeCategoryId = null;
         App.activeSeries = null;
         App.activeSeason = null;
         App.seriesSeasons = [];
+        App.categoriesBackFocus = null;
         if (typeof App.markListWindowDirty === 'function') {
             App.markListWindowDirty();
         }
@@ -7573,7 +8422,7 @@ var App = App || {};
             App.focusedIndex = App.defaultListFocusIndex();
         }
         App.homeFocus = App.homeFocus || {};
-        App.homeFocus.zone = 'content';
+        App.homeFocus.zone = focusZone || 'content';
         App.homeFocus.railIndex = typeof App.homeRailIndexForType === 'function'
             ? App.homeRailIndexForType(App.contentType) : 0;
         App.renderList();
@@ -7648,6 +8497,8 @@ var App = App || {};
         App.activeSeries = null;
         App.activeSeason = null;
         App.seriesSeasons = [];
+        App.seriesBackFocus = null;
+        App.seasonsBackFocus = null;
         if (typeof App.markPosterSourceDirty === 'function') {
             App.markPosterSourceDirty();
         }
@@ -7678,6 +8529,7 @@ var App = App || {};
 
     App.openSeasons = function (seasons, restoreFocus) {
         App.seriesSeasons = seasons || [];
+        App.seasonsBackFocus = null;
         App.activeSeason = null;
         App.listLevel = 'seasons';
         App.buildListRows();
@@ -7701,18 +8553,20 @@ var App = App || {};
         App.renderList();
     }
 
-    App.enterType = function (type) {
+    App.enterType = function (type, focusZone) {
         App.setContentType(type);
         if (!App.channels.length) {
             App.toast(I18n.t('Aucun contenu pour {type}', { type: App.typeLabel(type) }));
             return;
         }
         App.homeFocus = App.homeFocus || {};
-        App.homeFocus.zone = 'content';
+        App.homeFocus.zone = focusZone || 'content';
         App.homeFocus.railIndex = typeof App.homeRailIndexForType === 'function'
             ? App.homeRailIndexForType(type) : 0;
-        if (App.categories.length) {
-            App.openCategories();
+        App.homeFocus.rowIndex = 0;
+        App.homeFocus.itemIndex = 0;
+        if ((App.usesBrowseShell && App.usesBrowseShell()) || App.categories.length) {
+            App.openCategories(null, focusZone);
         } else {
             App.openContentList(null);
         }
@@ -7807,7 +8661,7 @@ var App = App || {};
         }
 
         /* content */
-        if (mem.categoryId && App.categories.length) {
+        if (mem.categoryId && mem.categoryId !== App.OTHER_CAT_ID && App.categories.length) {
             if (!App.isRecentCategory(mem.categoryId)) {
                 var found = false;
                 for (var i = 0; i < App.categories.length; i++) {
@@ -7981,10 +8835,12 @@ var App = App || {};
             return;
         }
         if (row.kind === 'continue') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openContinueWatching(row.filter);
             return;
         }
         if (row.kind === 'favorites') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openFavorites();
             return;
         }
@@ -8000,6 +8856,7 @@ var App = App || {};
                 return;
             }
             if (App.contentType === 'series' || favItem.kind === 'series') {
+                App.seriesBackFocus = App.focusedIndex;
                 if (App.showDetails) { App.showDetails(favItem); return; }
                 App.openedFromFavorites = true;
                 App.activeSeries = favItem;
@@ -8026,11 +8883,11 @@ var App = App || {};
             }
             if (App.livePreviewActive && App.playingItem && App.playingItem() &&
                 App.playingItem().url === favItem.url) {
-                if (App.promoteLivePreviewToWatch) { App.promoteLivePreviewToWatch(); }
-                else { App.playItem(favItem, 'live'); }
+                if (App.promoteLivePreviewToWatch) { App.promoteLivePreviewToWatch(true); }
+                else { App.playItem(favItem, 'live', { liveFavorites: true }); }
                 return;
             }
-            App.playItem(favItem, 'live');
+            App.playItem(favItem, 'live', { liveFavorites: true });
             return;
         }
         if (row.kind === 'settings') {
@@ -8046,6 +8903,7 @@ var App = App || {};
             return;
         }
         if (row.kind === 'category') {
+            App.categoriesBackFocus = App.focusedIndex;
             App.openContentList(row.catId);
             App.rememberMenu();
             return;
@@ -8066,6 +8924,7 @@ var App = App || {};
         }
         if (row.kind === 'series') {
             var seriesItem = App.channels[row.channelIndex];
+            App.seriesBackFocus = App.focusedIndex;
             if (App.showDetails && seriesItem) { App.showDetails(seriesItem); return; }
             if (!seriesItem) {
                 App.toast(I18n.t('Série introuvable'));
@@ -8091,6 +8950,7 @@ var App = App || {};
             return;
         }
         if (row.kind === 'season') {
+            App.seasonsBackFocus = App.focusedIndex;
             App.openEpisodes(App.seriesSeasons[row.seasonIndex]);
             App.rememberMenu();
             return;
@@ -8129,14 +8989,16 @@ var App = App || {};
             if (App.continueFilter === 'vod' || App.continueFilter === 'series') {
                 App.setContentType(App.continueFilter);
                 if (App.categories.length) {
-                    App.openCategories();
+                    App.openCategories(App.categoriesBackFocus != null
+                        ? App.categoriesBackFocus : undefined);
                 } else {
                     App.openContentList(null);
                 }
             } else if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -8152,7 +9014,8 @@ var App = App || {};
                 App.setContentType('live');
             }
             if (App.categories.length) {
-                App.openCategories();
+                App.openCategories(App.categoriesBackFocus != null
+                    ? App.categoriesBackFocus : undefined);
             } else if (App.useTypeMenu()) {
                 App.openTypes();
             } else {
@@ -8163,7 +9026,8 @@ var App = App || {};
         }
         if (App.listLevel === 'episodes') {
             App.rememberMenu();
-            App.openSeasons(App.seriesSeasons);
+            App.openSeasons(App.seriesSeasons, App.seasonsBackFocus != null
+                ? App.seasonsBackFocus : undefined);
             App.rememberMenu();
             return;
         }
@@ -8171,23 +9035,26 @@ var App = App || {};
             App.rememberMenu();
             if (App.openedFromFavorites) {
                 App.openedFromFavorites = false;
-                App.openFavorites();
+                App.openFavorites(App.seriesBackFocus != null
+                    ? App.seriesBackFocus : undefined);
                 App.rememberMenu();
                 return;
             }
-            App.openContentList(App.activeCategoryId);
+            App.openContentList(App.activeCategoryId, App.seriesBackFocus != null
+                ? App.seriesBackFocus : undefined);
             App.rememberMenu();
             return;
         }
         if (App.listLevel === 'content') {
             App.rememberMenu();
-            if (App.categories.length) {
-                App.openCategories();
+            if ((App.usesBrowseShell && App.usesBrowseShell()) || App.categories.length) {
+                App.openCategories(App.categoriesBackFocus != null
+                    ? App.categoriesBackFocus : undefined);
             } else if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: App.homeRailIndexForHome
-                        ? App.homeRailIndexForHome() : 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -8203,8 +9070,8 @@ var App = App || {};
             if (App.useTypeMenu()) {
                 App.openTypes({
                     homeZone: 'content',
-                    homeRailIndex: App.homeRailIndexForHome
-                        ? App.homeRailIndexForHome() : 0,
+                    homeRailIndex: App.homeRailIndexForType
+                        ? App.homeRailIndexForType(App.contentType) : 0,
                     homeRowIndex: 0,
                     homeItemIndex: 0
                 });
@@ -8249,7 +9116,7 @@ var App = App || {};
         if (kind === 'series') { return I18n.t('Série'); }
         if (kind === 'episode') { return I18n.t('Épisode'); }
         if (kind === 'search-query') { return I18n.t('Recherche'); }
-        return 'TV';
+        return I18n.t('En direct');
     };
 
     App.listSearchHistory = function () {
@@ -8366,7 +9233,7 @@ var App = App || {};
         }
         var rows = [];
         if (byKind.live.length) {
-            rows.push({ id: 'search-live', title: 'TV', items: byKind.live });
+            rows.push({ id: 'search-live', title: I18n.t('En direct'), items: byKind.live });
         }
         if (byKind.series.length) {
             rows.push({ id: 'search-series', title: I18n.t('Séries'), items: byKind.series });
@@ -8463,34 +9330,8 @@ var App = App || {};
         App.$searchShellRows.innerHTML = '';
         var q = App.$searchQuery ? App.$searchQuery.value.trim() : '';
         if (App.$searchShellMeta) {
-            if (!q) {
-                App.$searchShellMeta.textContent = App.searchRows.length
-                    ? I18n.t('Recherches récentes · OK pour relancer')
-                    : (App.searchEditing
-                        ? I18n.t('Saisissez une chaîne, un film ou une série')
-                        : I18n.t('OK pour commencer la saisie'));
-            } else if (!App.searchRows.length) {
-                App.$searchShellMeta.textContent = I18n.t('Aucun résultat');
-            } else {
-                App.$searchShellMeta.textContent = App.searchResults.length > 1
-                    ? I18n.t('{n} résultats', { n: App.searchResults.length })
-                    : I18n.t('{n} résultat', { n: App.searchResults.length });
-            }
-        }
-        if (!q) {
-            if (!App.searchRows.length) {
-                var tip = document.createElement('div');
-                tip.className = 'home-empty';
-                tip.textContent = I18n.t('Tape une recherche pour afficher TV, Films et Séries.');
-                App.$searchShellRows.appendChild(tip);
-                return;
-            }
-        } else if (!App.searchRows.length) {
-            var none = document.createElement('div');
-            none.className = 'home-empty';
-            none.textContent = I18n.t('Aucun résultat pour « {query} ».', { query: q });
-            App.$searchShellRows.appendChild(none);
-            return;
+            App.$searchShellMeta.textContent = q && !App.searchRows.length
+                ? I18n.t('Aucun résultat pour « {query} ».', { query: q }) : '';
         }
         for (var i = 0; i < App.searchRows.length; i++) {
             var row = App.searchRows[i];
@@ -8510,9 +9351,11 @@ var App = App || {};
             var until = Math.min(row.items.length, from + size);
             if (row.items.length > size) {
                 head.textContent += ' · ' + (from + 1) + ' — ' + until + ' / ' + row.items.length;
-                function pageButton(label, target, rowIndex) {
+                function pageButton(label, target, rowIndex, icon) {
                     var pager = document.createElement('button');
                     pager.className = 'search-page-button';
+                    pager.type = 'button';
+                    pager.setAttribute('data-ui-icon', icon);
                     pager.textContent = label;
                     pager.addEventListener('click', function () {
                         App.blurSearchInput();
@@ -8521,15 +9364,15 @@ var App = App || {};
                     });
                     head.appendChild(pager);
                 }
-                if (from > 0) { pageButton(I18n.t('← Précédents'), Math.max(0, from - size), i); }
-                if (until < row.items.length) { pageButton('Suivants →', until, i); }
+                if (from > 0) { pageButton(I18n.t('Précédents'), Math.max(0, from - size), i, 'previous'); }
+                if (until < row.items.length) { pageButton(I18n.t('Suivants'), until, i, 'next'); }
             }
             for (var j = from; j < until; j++) {
                 var model = row.items[j];
                 var content = model.item;
                 var cardData = content ? { kind: model.kind, item: content,
                     title: App.displayCatalogTitle(content.name || ''),
-                    meta: model.kind === 'live' && App.homeMetaForLive ? App.homeMetaForLive(content) : App.catalogTitleCountry(content.name),
+                    meta: model.kind === 'live' ? '' : App.homeMetaForCatalogItem(content),
                     logo: content.logo || '' } : model;
                 var card = App.createHomeCard(cardData, i, j);
                 track.appendChild(card);
@@ -8576,6 +9419,9 @@ var App = App || {};
         if (App.$searchQuery) {
             if (!railFocused && f.zone === 'query') {
                 App.$searchQuery.classList.add('focused');
+                if (App.uiState === 'search' && document.activeElement !== App.$searchQuery) {
+                    App.$searchQuery.focus();
+                }
             } else {
                 App.$searchQuery.classList.remove('focused');
             }
@@ -8647,10 +9493,6 @@ var App = App || {};
         App.$searchQuery.classList.add('is-editing');
         App.$searchQuery.focus();
         try { App.$searchQuery.select(); } catch (e) {}
-        if (App.$searchShellMeta && !App.$searchQuery.value.trim() &&
-            !(App.searchRows || []).length) {
-            App.$searchShellMeta.textContent = I18n.t('Saisissez une chaîne, un film ou une série');
-        }
         App.updateSearchFocusUi();
     };
 
@@ -8762,6 +9604,7 @@ var App = App || {};
     App.openSeriesFromSearch = function (seriesItem) {
         App.setContentType('series');
         App.openedFromFavorites = false;
+        App.seriesBackFocus = null; /* opened from search: no content row to restore */
         App.activeCategoryId = seriesItem.categoryId || App.activeCategoryId;
         App.activeSeries = seriesItem;
         clearTimeout(App.searchDebounceTimer);
@@ -8848,9 +9691,9 @@ var App = App || {};
         var rows = App.searchRows || [];
 
         if (f.zone === 'query') {
-            if (dCol < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
+            if (dRow < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
                 App.blurSearchInput();
-                App.focusShellRail(App.homeFocus.railIndex);
+                App.focusShellRail(App.currentShellRailIndex());
                 return;
             }
             if (dRow > 0 && rows.length) {
@@ -8866,10 +9709,7 @@ var App = App || {};
         }
 
         if (dCol < 0 && f.itemIndex <= 0) {
-            if (App.usesBrowseShell && App.usesBrowseShell()) {
-                App.focusShellRail(App.homeFocus.railIndex);
-                return;
-            }
+            if (App.usesBrowseShell && App.usesBrowseShell()) { return; }
             f.zone = 'query';
             App.searchShellFocus = f;
             App.updateSearchFocusUi();
@@ -8916,6 +9756,12 @@ var App = App || {};
                 e.preventDefault();
                 return;
             }
+            if ((e.keyCode === App.KEY.UP || (e.keyCode === 9 && e.shiftKey)) &&
+                App.usesBrowseShell && App.usesBrowseShell()) {
+                App.moveSearchFocus(-1, 0);
+                e.preventDefault();
+                return;
+            }
             if (e.keyCode === App.KEY.ENTER) {
                 App.blurSearchInput();
                 var typedEnter = App.$searchQuery ? App.$searchQuery.value.trim() : '';
@@ -8943,6 +9789,13 @@ var App = App || {};
         }
 
         switch (e.keyCode) {
+            case 9:
+                if (e.shiftKey && App.usesBrowseShell && App.usesBrowseShell()) {
+                    App.blurSearchInput();
+                    App.focusShellRail(App.currentShellRailIndex());
+                    e.preventDefault();
+                }
+                break;
             case App.KEY.UP:
                 App.moveSearchFocus(-1, 0);
                 e.preventDefault();
@@ -9011,12 +9864,24 @@ var App = App || {};
 
     App.settingsEditing = false;
     App.settingsRefreshBusy = false;
+    var hubFocus = 0;
 
     App.isSettingsInput = function (el) {
         return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
     };
 
+    var testingSource = false;
+    function cancelSourceTest() {
+        if (testingSource && App.cancelCatalogLoad) {
+            App.catalogLoadGen++;
+            App.cancelCatalogLoad();
+            App.catalogRequestActive = false;
+            App.cancelCatalogLoad = null;
+        }
+    }
+
     App.beginSettingsEdit = function () {
+        cancelSourceTest();
         var el = App.settingsFocusables[App.settingsFocus];
         if (!App.isSettingsInput(el)) { return; }
         App.settingsEditing = true;
@@ -9025,7 +9890,26 @@ var App = App || {};
         try { el.select(); } catch (e) {}
     };
 
+    function saveProfileChanges(changes) {
+        App.updateViewer(changes);
+        Storage.flush();
+        App.toast(I18n.t('Profil enregistré'));
+    }
+
+    function saveProfileName() {
+        var input = App.$settingsProfileName;
+        if (App.uiState !== 'settings' || App.settingsView !== 'profile' ||
+            !input || !App.currentViewer || !App.updateViewer) { return; }
+        var viewer = App.currentViewer();
+        var name = input.value.trim().slice(0, 24) || viewer.name;
+        input.value = name;
+        if (name !== viewer.name) {
+            saveProfileChanges({ name: name });
+        }
+    }
+
     App.blurSettingsInputs = function () {
+        if (App.settingsEditing) { saveProfileName(); }
         App.settingsEditing = false;
         for (var i = 0; i < App.settingsFocusables.length; i++) {
             var el = App.settingsFocusables[i];
@@ -9047,6 +9931,10 @@ var App = App || {};
             }
         }
         var focused = !railFocused ? App.settingsFocusables[App.settingsFocus] : null;
+        if (App.uiState === 'settings' && focused && typeof focused.focus === 'function' &&
+            document.activeElement !== focused) {
+            focused.focus();
+        }
         if (focused && focused.scrollIntoView) {
             try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) {
                 focused.scrollIntoView(false);
@@ -9057,26 +9945,93 @@ var App = App || {};
         }
     };
 
-    App.showSettings = function (keepDraft) {
-        var draftFocus = App.settingsFocus;
-        if (App.uiState === 'browse' && typeof App.captureAuxReturnMenu === 'function') {
-            App.captureAuxReturnMenu();
+    function showSettingsPane(view) {
+        if (App.$settingsHub) { App.$settingsHub.classList.toggle('hidden', view !== 'hub'); }
+        if (App.$settingsSource) { App.$settingsSource.classList.toggle('hidden', view !== 'source'); }
+        if (App.$settingsLanguage) { App.$settingsLanguage.classList.toggle('hidden', view !== 'language'); }
+        if (App.$settingsProfile) { App.$settingsProfile.classList.toggle('hidden', view !== 'profile'); }
+    }
+
+    function hubButton(label, action, icon) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'feature-button settings-hub-button';
+        btn.setAttribute('data-ui-icon', icon);
+        btn.textContent = label;
+        btn.addEventListener('click', action);
+        return btn;
+    }
+
+    App.renderSettingsHub = function () {
+        var host = App.$settingsHubActions;
+        if (!host) { return; }
+        host.textContent = '';
+        host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }, 'live'));
+        host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }, 'language'));
+        host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }, 'profile'));
+        host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }, 'privacy'));
+        if (App.$settingRefresh) {
+            App.$settingRefresh.className = 'feature-button settings-hub-button';
+            App.$settingRefresh.textContent = App.settingsRefreshBusy
+                ? I18n.t('Actualisation…') : I18n.t('Actualiser la source enregistrée');
+            host.appendChild(App.$settingRefresh);
         }
-        App.settingsReturnState = (App.uiState === 'browse' || App.uiState === 'search') ? 'browse' : 'watch';
-        App.uiState = 'settings';
-        App.blurSettingsInputs();
+        host.appendChild(hubButton(I18n.t('Quitter'), function () { App.showExit(); }, 'exit'));
+    };
+
+    App.renderSettingsLanguage = function () {
+        var host = App.$settingsLangActions;
+        if (!host) { return; }
+        host.textContent = '';
+        var codes = ['fr', 'en', 'nl'];
+        var currentIndex = 0;
+        for (var i = 0; i < codes.length; i++) {
+            (function (code, index) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'feature-button';
+                btn.textContent = I18n.languageName(code);
+                btn.setAttribute('aria-pressed', String(I18n.lang() === code));
+                if (I18n.lang() === code) {
+                    btn.classList.add('is-current');
+                    currentIndex = index;
+                }
+                btn.addEventListener('click', function () {
+                    if (I18n.lang() !== code && I18n.setLang(code)) {
+                        Storage.flush();
+                        App.applyLanguage();
+                        App.toast(I18n.t('Langue enregistrée'));
+                    }
+                    /* Stay on the language screen; refresh labels and keep the choice focused. */
+                    App.openSettingsDestination('language');
+                });
+                host.appendChild(btn);
+            })(codes[i], i);
+        }
+        return currentIndex;
+    };
+
+    function selectSource(kind) {
+        cancelSourceTest();
+        App.settingsSourceKind = kind;
+        App.$sourceAccountFields.classList.toggle('hidden', kind !== 'xtream');
+        App.$sourcePlaylistFields.classList.toggle('hidden', kind !== 'm3u');
+        App.$sourceXtream.setAttribute('aria-pressed', String(kind === 'xtream'));
+        App.$sourceM3u.setAttribute('aria-pressed', String(kind === 'm3u'));
         App.refreshSettingsFocusables();
+        App.setSettingsFocus(kind === 'm3u' ? 1 : 0);
+    }
+    if (App.$sourceXtream && App.$sourceM3u) {
+        App.$sourceXtream.addEventListener('click', function () { selectSource('xtream'); });
+        App.$sourceM3u.addEventListener('click', function () { selectSource('m3u'); });
+    }
+
+    App.fillSettingsSourceFields = function (keepDraft) {
         var storedServer = Storage.get(Storage.KEYS.xtreamServer);
         var storedUser = Storage.get(Storage.KEYS.xtreamUser);
         var storedPass = Storage.get(Storage.KEYS.xtreamPass);
-
-        if (!keepDraft && App.$settingXtreamServer) {
-            App.$settingXtreamServer.value = storedServer;
-        }
-        if (!keepDraft && App.$settingXtreamUser) {
-            App.$settingXtreamUser.value = storedUser;
-        }
-
+        if (!keepDraft && App.$settingXtreamServer) { App.$settingXtreamServer.value = storedServer; }
+        if (!keepDraft && App.$settingXtreamUser) { App.$settingXtreamUser.value = storedUser; }
         if (!keepDraft && App.$settingXtreamPass) {
             App.$settingXtreamPass.value = '';
             if (storedPass) {
@@ -9087,10 +10042,124 @@ var App = App || {};
                 App.$settingXtreamPass.setAttribute('data-has-saved', '');
             }
         }
-
         if (!keepDraft && App.$settingUrl) { App.$settingUrl.value = Storage.get(Storage.KEYS.playlistUrl); }
         if (!keepDraft && App.$settingEpg) { App.$settingEpg.value = Storage.get(Storage.KEYS.epgUrl); }
+    };
 
+    App.openSettingsDestination = function (id) {
+        cancelSourceTest();
+        if (App.settingsView === 'hub' && id !== 'hub') {
+            hubFocus = { source: 0, language: 1, profile: 2, privacy: 3 }[id] || 0;
+        }
+        App.blurSettingsInputs();
+        if (id === 'privacy') {
+            if (typeof App.showDataPrivacy === 'function') { App.showDataPrivacy(); }
+            return;
+        }
+        var focusIndex = 0;
+        if (id === 'source') {
+            App.settingsView = 'source';
+            App.fillSettingsSourceFields(false);
+            showSettingsPane('source');
+            var hasAccount = Storage.get(Storage.KEYS.xtreamServer) && Storage.get(Storage.KEYS.xtreamUser) &&
+                Storage.get(Storage.KEYS.xtreamPass);
+            var active = hasAccount ? 'xtream' : Storage.get(Storage.KEYS.playlistUrl) ? 'm3u' : '';
+            if (App.$sourceStatus) {
+                App.$sourceStatus.textContent = active ? I18n.t('Source active : {source}', {
+                    source: I18n.t(active === 'xtream' ? 'Compte IPTV (Xtream)' : 'Playlist M3U')
+                }) : I18n.t('Aucune source enregistrée');
+                App.$sourceStatus.classList.toggle('is-empty', !active);
+                selectSource(active || 'xtream');
+                focusIndex = App.settingsFocus;
+            }
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Source IPTV'); }
+        } else if (id === 'language') {
+            App.settingsView = 'language';
+            focusIndex = App.renderSettingsLanguage() || 0;
+            showSettingsPane('language');
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langue'); }
+        } else if (id === 'profile') {
+            App.settingsView = 'profile';
+            focusIndex = App.renderSettingsProfile() || 0;
+            showSettingsPane('profile');
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Profils'); }
+        } else {
+            focusIndex = hubFocus;
+            App.settingsView = 'hub';
+            App.renderSettingsHub();
+            showSettingsPane('hub');
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Réglages'); }
+        }
+        if (typeof I18n !== 'undefined' && I18n.applyDom && App.$settings) {
+            I18n.applyDom(App.$settings);
+        }
+        App.refreshSettingsFocusables();
+        App.setSettingsFocus(focusIndex);
+    };
+
+    App.renderSettingsProfile = function () {
+        var host = App.$settingsProfileAvatars;
+        var viewer = typeof App.currentViewer === 'function' ? App.currentViewer() : null;
+        var currentAvatar = (viewer && viewer.avatar) || 'neutral';
+        if (host && App.VIEWER_AVATARS) {
+            host.textContent = '';
+            for (var i = 0; i < App.VIEWER_AVATARS.length; i++) {
+                (function (avatar) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'profile-avatar-btn';
+                    if (avatar.id === currentAvatar) { btn.classList.add('is-current'); }
+                    btn.setAttribute('aria-pressed', String(avatar.id === currentAvatar));
+                    var label = typeof App.viewerAvatarLabel === 'function'
+                        ? App.viewerAvatarLabel(avatar.id) : avatar.id;
+                    btn.setAttribute('aria-label', label);
+                    var img = document.createElement('img');
+                    img.src = typeof App.viewerAvatarSrc === 'function'
+                        ? App.viewerAvatarSrc(avatar.id) : '';
+                    img.alt = '';
+                    img.width = 96;
+                    img.height = 96;
+                    btn.appendChild(img);
+                    btn.addEventListener('click', function () {
+                        if (App.settingsEditing) { App.blurSettingsInputs(); }
+                        if (App.updateViewer && App.currentViewer().avatar !== avatar.id) {
+                            saveProfileChanges({ avatar: avatar.id });
+                        }
+                        var buttons = host.querySelectorAll('button');
+                        for (var j = 0; j < buttons.length; j++) {
+                            buttons[j].classList.toggle('is-current', buttons[j] === btn);
+                            buttons[j].setAttribute('aria-pressed', String(buttons[j] === btn));
+                        }
+                        App.setSettingsFocus(App.settingsFocusables.indexOf(btn));
+                    });
+                    host.appendChild(btn);
+                })(App.VIEWER_AVATARS[i]);
+            }
+        }
+        if (App.$settingsProfileName && viewer && !App.settingsEditing) {
+            App.$settingsProfileName.value = viewer.name || '';
+        }
+        if (App.$settingsProfileCreate) {
+            App.$settingsProfileCreate.textContent = I18n.t('Ajouter un profil');
+        }
+        return 0;
+    };
+
+    App.settingsGoBack = function () {
+        if (App.settingsEditing) {
+            App.blurSettingsInputs();
+            App.updateSettingsFocusClasses();
+            return;
+        }
+        if (App.settingsView === 'source' || App.settingsView === 'language' ||
+            App.settingsView === 'profile') {
+            App.openSettingsDestination('hub');
+            return;
+        }
+        App.hideSettings();
+    };
+
+    App.enterSettingsShell = function () {
         var shell = App.usesBrowseShell && App.usesBrowseShell();
         if (shell) {
             App.setExclusiveOverlays({ list: true, settings: true });
@@ -9116,12 +10185,32 @@ var App = App || {};
             });
             document.body.classList.remove('is-shell-settings');
         }
-
         if (App.$settings) { App.$settings.classList.remove('hidden'); }
-        if (App.settingsFocusables.length) { App.setSettingsFocus(keepDraft ? draftFocus : 0); }
+    };
+
+    App.showSettings = function (keepDraft) {
+        if (!keepDraft && App.uiState !== 'feature') { hubFocus = 0; }
+        var draftView = keepDraft ? App.settingsView : 'hub';
+        var draftFocus = App.settingsFocus;
+        if (App.uiState === 'browse' && typeof App.captureAuxReturnMenu === 'function') {
+            App.captureAuxReturnMenu();
+        }
+        App.settingsReturnState = (App.uiState === 'browse' || App.uiState === 'search') ? 'browse' : 'watch';
+        App.uiState = 'settings';
+        App.blurSettingsInputs();
+        App.fillSettingsSourceFields(!!keepDraft);
+        App.enterSettingsShell();
+        App.openSettingsDestination(
+            draftView === 'source' || draftView === 'language' || draftView === 'profile'
+                ? draftView : 'hub'
+        );
+        if (keepDraft && App.settingsFocusables.length) {
+            App.setSettingsFocus(draftFocus);
+        }
     };
 
     App.dismissSettingsShell = function () {
+        cancelSourceTest();
         App.blurSettingsInputs();
         if (App.$settings) { App.$settings.classList.add('hidden'); }
         if (App.$list) { App.$list.classList.remove('is-shell-settings'); }
@@ -9164,15 +10253,16 @@ var App = App || {};
     };
 
     App.refreshCatalogFromSettings = function () {
-        if (App.settingsRefreshBusy) { return; }
+        if (App.settingsRefreshBusy || testingSource) { return; }
         if (!App.catalogSourceFingerprint || !App.catalogSourceFingerprint()) {
             App.toast(I18n.t('Enregistrez d’abord un compte IPTV ou une playlist M3U'));
             return;
         }
         App.settingsRefreshBusy = true;
         if (App.$settingRefresh) {
-            App.$settingRefresh.disabled = true;
-            App.$settingRefresh.textContent = 'Actualisation…';
+            App.$settingRefresh.setAttribute('aria-disabled', 'true');
+            App.$settingRefresh.setAttribute('aria-busy', 'true');
+            App.$settingRefresh.textContent = I18n.t('Actualisation…');
         }
         App.blurSettingsInputs();
         App.updateSettingsFocusClasses();
@@ -9182,20 +10272,36 @@ var App = App || {};
             onSettled: function () {
                 App.settingsRefreshBusy = false;
                 if (App.$settingRefresh) {
-                    App.$settingRefresh.disabled = false;
-                    App.$settingRefresh.textContent = I18n.t('Actualiser le catalogue');
+                    App.$settingRefresh.setAttribute('aria-disabled', 'false');
+                    App.$settingRefresh.setAttribute('aria-busy', 'false');
+                    App.$settingRefresh.textContent = I18n.t('Actualiser la source enregistrée');
                 }
             }
         });
     };
 
-    App.saveSettings = function () {
-        var server = App.$settingXtreamServer.value.trim();
-        var user = App.$settingXtreamUser.value.trim();
-        var pass = App.$settingXtreamPass.value.trim();
-        var m3u = App.$settingUrl.value.trim();
-        var epg = App.$settingEpg.value.trim();
-        server = Xtream.normalizeBase(server);
+    /*
+     * Persist Xtream / M3U source fields.
+     * cfg.kind: 'xtream' | 'm3u' | omitted (Settings mixed form).
+     * Wizard paths clear the unused source so Xtream priority cannot shadow M3U.
+     * cfg.dryRun validates without writing.
+     */
+    function readSource(cfg, onInvalid) {
+        cfg = cfg || {};
+        var kind = cfg.kind || '';
+        var server = Xtream.normalizeBase(String(cfg.server || '').trim());
+        var user = String(cfg.user || '').trim();
+        var pass = String(cfg.pass || '').trim();
+        var m3u = String(cfg.m3u || '').trim();
+        var epg = String(cfg.epg || '').trim();
+
+        if (kind === 'xtream') {
+            m3u = '';
+        } else if (kind === 'm3u') {
+            server = '';
+            user = '';
+            pass = '';
+        }
 
         if (!server && !user && m3u) {
             /* A playlist supplies a complete account, never pieces of another one. */
@@ -9205,6 +10311,11 @@ var App = App || {};
                 server = parsed.base;
                 user = parsed.username;
                 pass = parsed.password;
+                if (kind === 'm3u') {
+                    /* get.php credentials are an Xtream account, not a plain playlist. */
+                    m3u = '';
+                    epg = String(cfg.epg || '').trim();
+                }
             }
         } else if (server && user && !pass &&
             server === Xtream.normalizeBase(Storage.get(Storage.KEYS.xtreamServer)) &&
@@ -9214,33 +10325,82 @@ var App = App || {};
         }
 
         if ((server || user) && (!server || !user || !pass)) {
+            if (onInvalid) { onInvalid(!server ? App.$settingXtreamServer : !user ? App.$settingXtreamUser : App.$settingXtreamPass); }
             App.toast(I18n.t('Renseignez le serveur, le compte et son mot de passe'));
-            return;
+            return false;
         }
         if (!server && !m3u) {
+            if (onInvalid) { onInvalid(kind === 'm3u' ? App.$settingUrl : App.$settingXtreamServer); }
             App.toast(I18n.t('Renseignez un compte Xtream ou une URL M3U'));
-            return;
+            return false;
         }
         var urls = [server, m3u, epg];
         for (var i = 0; i < urls.length; i++) {
             if (urls[i] && !/^https?:\/\/[^\s/?#]+(?:[^\s]*)$/i.test(urls[i])) {
+                if (onInvalid) { onInvalid([kind === 'm3u' ? App.$settingUrl : App.$settingXtreamServer, App.$settingUrl, App.$settingEpg][i]); }
                 App.toast(I18n.t('Utilisez une URL complète commençant par http:// ou https://'));
-                return;
+                return false;
             }
         }
         if (server && /[?#]/.test(server)) {
+            if (onInvalid) { onInvalid(kind === 'm3u' ? App.$settingUrl : App.$settingXtreamServer); }
             App.toast(I18n.t('Le serveur Xtream doit être une URL sans paramètres ni fragment'));
-            return;
+            return false;
         }
 
-        Storage.set(Storage.KEYS.xtreamServer, server);
-        Storage.set(Storage.KEYS.xtreamUser, user);
-        Storage.set(Storage.KEYS.xtreamPass, pass);
-        Storage.set(Storage.KEYS.playlistUrl, m3u);
-        Storage.set(Storage.KEYS.epgUrl, epg);
+        return { server: server, user: user, pass: pass, m3u: m3u, epg: epg };
+    }
+
+    function storeSource(source) {
+        Storage.set(Storage.KEYS.xtreamServer, source.server);
+        Storage.set(Storage.KEYS.xtreamUser, source.user);
+        Storage.set(Storage.KEYS.xtreamPass, source.pass);
+        Storage.set(Storage.KEYS.playlistUrl, source.m3u);
+        Storage.set(Storage.KEYS.epgUrl, source.epg);
         Storage.flush();
-        App.hideSettings(false);
-        App.loadPlaylist();
+    }
+
+    App.persistSourceConfig = function (cfg) {
+        var source = readSource(cfg);
+        if (!source) { return false; }
+        if (!cfg.dryRun) { storeSource(source); }
+        return true;
+    };
+
+    function focusSourceField(field) {
+        var index = App.settingsFocusables && App.settingsFocusables.indexOf(field);
+        if (index >= 0) { App.setSettingsFocus(index); }
+    }
+
+    App.saveSettings = function () {
+        if (testingSource) { return; }
+        var source = readSource({
+            kind: App.settingsSourceKind,
+            server: App.$settingXtreamServer.value,
+            user: App.$settingXtreamUser.value,
+            pass: App.$settingXtreamPass.value,
+            m3u: App.$settingUrl.value,
+            epg: App.$settingEpg.value
+        }, focusSourceField);
+        if (!source) { return; }
+        testingSource = true;
+        if (App.$settingSave) { App.$settingSave.textContent = I18n.t('Actualisation…'); }
+        App.refreshCatalogFromServer({
+            source: source,
+            onSettled: function () {
+                testingSource = false;
+                if (App.$settingSave) { App.$settingSave.textContent = I18n.t('Enregistrer et recharger'); }
+            },
+            onFailure: function () {
+                focusSourceField(App.settingsSourceKind === 'm3u' ? App.$settingUrl : App.$settingXtreamServer);
+                App.toast(I18n.t('Connexion impossible. Vérifiez la source puis réessayez.'));
+            },
+            onLoaded: function (catalog) {
+                storeSource(source);
+                App.hideSettings(false);
+                App.onCatalogRefreshDone(App.catalogSourceFingerprint(), catalog, {});
+            }
+        });
     };
 
     if (App.$settingSave && App.$settingSave.addEventListener) {
@@ -9249,43 +10409,116 @@ var App = App || {};
     if (App.$settingRefresh && App.$settingRefresh.addEventListener) {
         App.$settingRefresh.addEventListener('click', App.refreshCatalogFromSettings);
     }
-    if (App.$settingCancel && App.$settingCancel.addEventListener) {
-        App.$settingCancel.addEventListener('click', function () { App.hideSettings(); });
+    if (App.$settingsProfileName && App.$settingsProfileName.addEventListener) {
+        App.$settingsProfileName.addEventListener('blur', saveProfileName);
     }
-    /* Interface language: each press moves to the next language, saves it and reloads, so labels built
-       at start-up change too. */
+    if (App.$settingsProfileCreate && App.$settingsProfileCreate.addEventListener) {
+        App.$settingsProfileCreate.addEventListener('click', function () {
+            if (typeof App.showAddProfileWizard === 'function') {
+                App.blurSettingsInputs();
+                App.showAddProfileWizard();
+            }
+        });
+    }
+    if (App.$settingCancel && App.$settingCancel.addEventListener) {
+        App.$settingCancel.addEventListener('click', function () { App.settingsGoBack(); });
+    }
+    /* Interface language: cycle saves the choice and refreshes labels without a full reload. */
     App.showLanguageSetting = function () {
         if (App.$settingLang) {
             App.$settingLang.textContent = I18n.t('Langue : {name}', { name: I18n.languageName(I18n.lang()) });
         }
     };
-    /* Session-only marker: after the reload, settings reopen on the language button instead of Home. */
-    var REOPEN_SETTINGS = 'chouette-tv.reopenSettings';
+    App.applyLanguage = function () {
+        if (typeof I18n !== 'undefined' && I18n.applyDom && typeof document !== 'undefined') {
+            I18n.applyDom(document);
+        }
+        if (typeof App.buildHomeRail === 'function') { App.buildHomeRail(); }
+        if (typeof App.buildTypeRows === 'function') { App.buildTypeRows(); }
+        if (typeof App.buildViewerPresets === 'function') { App.buildViewerPresets(); }
+        App.showLanguageSetting();
+        if (App.$settingRefresh && !App.settingsRefreshBusy) {
+            App.$settingRefresh.textContent = I18n.t('Actualiser la source enregistrée');
+        }
+        if (App.$settingXtreamPass) {
+            var hasSaved = App.$settingXtreamPass.getAttribute('data-has-saved') === '1';
+            App.$settingXtreamPass.placeholder = hasSaved
+                ? I18n.t('•••• (enregistré)')
+                : I18n.t('Votre mot de passe');
+        }
+        if (typeof App.updateAspectActionLabels === 'function') { App.updateAspectActionLabels(); }
+        if (typeof App.updateInfoFocusUi === 'function') { App.updateInfoFocusUi(); }
+        if (typeof App.renderRail === 'function') {
+            try { App.renderRail(); } catch (eRail) { /* keep rail */ }
+        }
+        if (App.uiState === 'epg' && typeof App.renderEpgPanel === 'function') {
+            try { App.renderEpgPanel(); } catch (eEpg) { /* keep current panel */ }
+        }
+        if (App.uiState === 'tracks' && typeof App.renderTracksPanel === 'function') {
+            try { App.renderTracksPanel(); } catch (eTracks) { /* keep current menu */ }
+        }
+        if (App.uiState === 'search' && typeof App.renderSearchShell === 'function') {
+            try { App.renderSearchShell(); } catch (eSearch) { /* keep search */ }
+        } else if (App.uiState === 'browse') {
+            if (App.isHomeDash && App.isHomeDash() && typeof App.renderHomeDash === 'function') {
+                try { App.renderHomeDash(); } catch (eHome) { /* keep home */ }
+            } else if (typeof App.refreshBrowseLabels === 'function') {
+                try { App.refreshBrowseLabels(); } catch (eBrowse) { /* keep browse */ }
+            } else if (App.listLevel === 'types' && typeof App.openTypes === 'function') {
+                try { App.openTypes(); } catch (eTypes) { /* keep types */ }
+            }
+        }
+        if (App.uiState === 'settings' && typeof App.openSettingsDestination === 'function') {
+            try {
+                var stay = App.settingsView === 'source' || App.settingsView === 'language' ||
+                    App.settingsView === 'profile';
+                App.openSettingsDestination(stay ? App.settingsView : 'hub');
+            } catch (eSettings) {
+                if (typeof App.updateSettingsFocusClasses === 'function') {
+                    App.updateSettingsFocusClasses();
+                }
+            }
+        }
+        if (App.uiState === 'wizard' && typeof App.renderWizardStep === 'function') {
+            try { App.renderWizardStep(); } catch (eWizard) { /* keep wizard */ }
+        }
+    };
     App.cycleLanguage = function () {
         if (!I18n.setLang(I18n.next(I18n.lang()))) { return; }
         Storage.flush();
-        try { window.sessionStorage.setItem(REOPEN_SETTINGS, '1'); } catch (e) { /* lands on Home, as before */ }
-        try { window.location.reload(); } catch (e2) { App.showLanguageSetting(); }
-    };
-    /* Called once the catalog is on screen after boot; true when settings were reopened. */
-    App.reopenSettingsAfterLanguageChange = function () {
-        try {
-            if (window.sessionStorage.getItem(REOPEN_SETTINGS) !== '1') { return false; }
-            window.sessionStorage.removeItem(REOPEN_SETTINGS);
-        } catch (e) { return false; }
-        App.showSettings();
-        for (var i = 0; i < App.settingsFocusables.length; i++) {
-            if (App.settingsFocusables[i] === App.$settingLang) { App.setSettingsFocus(i); break; }
+        App.applyLanguage();
+        if (App.uiState === 'settings' && App.$settingLang) {
+            for (var i = 0; i < App.settingsFocusables.length; i++) {
+                if (App.settingsFocusables[i] === App.$settingLang) {
+                    App.setSettingsFocus(i);
+                    break;
+                }
+            }
         }
-        return true;
     };
     if (App.$settingLang && App.$settingLang.addEventListener) {
         App.$settingLang.addEventListener('click', App.cycleLanguage);
     }
     App.showLanguageSetting();
+    if (App.$settingPrivacy && App.$settingPrivacy.addEventListener) {
+        App.$settingPrivacy.addEventListener('click', function () { App.showDataPrivacy(); });
+    }
+    if (App.$settings && App.$settings.addEventListener) {
+        App.$settings.addEventListener('focusin', function (event) {
+            if (App.uiState !== 'settings') { return; }
+            var index = App.settingsFocusables.indexOf(event.target);
+            if (index < 0) { return; }
+            var railFocused = App.isShellRailFocused && App.isShellRailFocused();
+            if (index !== App.settingsFocus || railFocused) {
+                if (railFocused) { App.homeFocus.zone = 'content'; }
+                App.setSettingsFocus(index);
+            }
+        });
+    }
     (function bindSettingsInputClicks() {
         var inputs = [App.$settingXtreamServer, App.$settingXtreamUser,
-            App.$settingXtreamPass, App.$settingUrl, App.$settingEpg];
+            App.$settingXtreamPass, App.$settingUrl, App.$settingEpg,
+            App.$settingsProfileName];
         for (var i = 0; i < inputs.length; i++) {
             (function (input) {
                 if (!input || !input.addEventListener) { return; }
@@ -9301,6 +10534,617 @@ var App = App || {};
 })(App);
 
 
+/* ==== setup-wizard.js ==== */
+/* First-launch setup wizard: language → source kind → fields → profile. */
+var App = App || {};
+(function (App) {
+    'use strict';
+
+    App.wizardEditing = false;
+    App.wizardFocusables = [];
+    App.wizardFocus = 0;
+    App.wizardMode = 'setup';
+    App.wizardStep = 'lang';
+    App.wizardKind = '';
+    App.wizardDraft = {
+        server: '',
+        user: '',
+        pass: '',
+        m3u: '',
+        epg: '',
+        profileName: '',
+        avatar: 'neutral'
+    };
+
+    App.suggestedViewerName = function () {
+        return I18n.t('Athéna');
+    };
+
+    App.isWizardInput = function (el) {
+        return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+    };
+
+    App.blurWizardInputs = function () {
+        App.wizardEditing = false;
+        for (var i = 0; i < App.wizardFocusables.length; i++) {
+            var el = App.wizardFocusables[i];
+            if (App.isWizardInput(el)) {
+                el.readOnly = true;
+                try { el.blur(); } catch (e) {}
+            }
+        }
+    };
+
+    App.beginWizardEdit = function () {
+        var el = App.wizardFocusables[App.wizardFocus];
+        if (!App.isWizardInput(el)) { return; }
+        App.wizardEditing = true;
+        el.readOnly = false;
+        el.focus();
+        try { el.select(); } catch (e) {}
+    };
+
+    App.updateWizardFocusClasses = function () {
+        for (var i = 0; i < App.wizardFocusables.length; i++) {
+            var el = App.wizardFocusables[i];
+            if (i === App.wizardFocus) { el.classList.add('focused'); }
+            else { el.classList.remove('focused'); }
+        }
+        var focused = App.wizardFocusables[App.wizardFocus];
+        if (focused && focused.scrollIntoView) {
+            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) {
+                focused.scrollIntoView(false);
+            }
+        }
+    };
+
+    App.setWizardFocus = function (i) {
+        App.blurWizardInputs();
+        if (!App.wizardFocusables.length) {
+            App.wizardFocus = 0;
+            return;
+        }
+        App.wizardFocus = Math.max(0, Math.min(App.wizardFocusables.length - 1, i));
+        App.updateWizardFocusClasses();
+    };
+
+    function node(tag, text, cls, parent) {
+        var el = document.createElement(tag);
+        if (text != null) { el.textContent = text; }
+        if (cls) { el.className = cls; }
+        if (parent) { parent.appendChild(el); }
+        return el;
+    }
+
+    function bindClick(el, action) {
+        if (!el || !el.addEventListener) { return el; }
+        el.addEventListener('click', action);
+        return el;
+    }
+
+    function rememberDraftFields() {
+        var body = App.$wizardBody;
+        if (!body) { return; }
+        var server = body.querySelector('#wizard-xtream-server');
+        var user = body.querySelector('#wizard-xtream-user');
+        var pass = body.querySelector('#wizard-xtream-pass');
+        var m3u = body.querySelector('#wizard-m3u');
+        var epg = body.querySelector('#wizard-epg');
+        var profile = body.querySelector('#wizard-profile-name');
+        if (server) { App.wizardDraft.server = server.value; }
+        if (user) { App.wizardDraft.user = user.value; }
+        if (pass) { App.wizardDraft.pass = pass.value; }
+        if (m3u) { App.wizardDraft.m3u = m3u.value; }
+        if (epg) { App.wizardDraft.epg = epg.value; }
+        if (profile) { App.wizardDraft.profileName = profile.value; }
+    }
+
+    function makeInput(id, value, placeholder, type) {
+        var input = document.createElement('input');
+        input.id = id;
+        input.type = type || 'text';
+        input.readOnly = true;
+        input.autocomplete = 'off';
+        input.value = value || '';
+        if (placeholder) { input.placeholder = placeholder; }
+        input.addEventListener('click', function () {
+            var index = App.wizardFocusables.indexOf(input);
+            if (index >= 0) { App.setWizardFocus(index); }
+            App.beginWizardEdit();
+        });
+        return input;
+    }
+
+    function renderLangStep(body) {
+        if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Bienvenue'); }
+        node('p', I18n.t('Choisissez la langue de l’interface.'), 'wizard-intro', body);
+        var langs = ['fr', 'en', 'nl'];
+        var current = I18n.lang();
+        var row = node('div', null, 'wizard-actions wizard-actions-row', body);
+        for (var i = 0; i < langs.length; i++) {
+            (function (code) {
+                var btn = node('button', I18n.languageName(code), 'feature-button', row);
+                btn.type = 'button';
+                if (current === code) { btn.classList.add('is-current'); }
+                bindClick(btn, function () {
+                    App.wizardStep = 'kind';
+                    if (I18n.setLang(code)) {
+                        Storage.flush();
+                        if (typeof App.applyLanguage === 'function') { App.applyLanguage(); }
+                        else {
+                            I18n.applyDom(document);
+                            App.renderWizardStep();
+                        }
+                    } else {
+                        App.renderWizardStep();
+                    }
+                });
+                App.wizardFocusables.push(btn);
+            })(langs[i]);
+        }
+        return langs.indexOf(current);
+    }
+
+    function renderKindStep(body) {
+        if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Votre source'); }
+        node('p', I18n.t('Comment souhaitez-vous connecter vos chaînes ?'), 'wizard-intro', body);
+        var row = node('div', null, 'wizard-actions wizard-actions-stack', body);
+
+        var xtreamBtn = node('button', I18n.t('Compte IPTV (Xtream)'), 'feature-button', row);
+        xtreamBtn.type = 'button';
+        bindClick(xtreamBtn, function () {
+            App.wizardKind = 'xtream';
+            App.wizardStep = 'fields';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(xtreamBtn);
+
+        var m3uBtn = node('button', I18n.t('Playlist M3U'), 'feature-button', row);
+        m3uBtn.type = 'button';
+        bindClick(m3uBtn, function () {
+            App.wizardKind = 'm3u';
+            App.wizardStep = 'fields';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(m3uBtn);
+    }
+
+    function renderFieldsStep(body) {
+        var kind = App.wizardKind === 'm3u' ? 'm3u' : 'xtream';
+        if (App.$wizardTitle) {
+            App.$wizardTitle.textContent = kind === 'm3u'
+                ? I18n.t('Playlist M3U')
+                : I18n.t('Compte IPTV (Xtream)');
+        }
+
+        if (kind === 'xtream') {
+            node('label', I18n.t('Adresse du serveur'), null, body)
+                .setAttribute('for', 'wizard-xtream-server');
+            var server = makeInput('wizard-xtream-server', App.wizardDraft.server,
+                'https://example.com:8080');
+            body.appendChild(server);
+            App.wizardFocusables.push(server);
+
+            var creds = node('div', null, 'settings-row', body);
+            var colUser = node('div', null, 'settings-col', creds);
+            node('label', I18n.t('Identifiant'), null, colUser)
+                .setAttribute('for', 'wizard-xtream-user');
+            var user = makeInput('wizard-xtream-user', App.wizardDraft.user,
+                I18n.t('Votre identifiant'));
+            colUser.appendChild(user);
+            App.wizardFocusables.push(user);
+
+            var colPass = node('div', null, 'settings-col', creds);
+            node('label', I18n.t('Mot de passe'), null, colPass)
+                .setAttribute('for', 'wizard-xtream-pass');
+            var pass = makeInput('wizard-xtream-pass', App.wizardDraft.pass,
+                I18n.t('Votre mot de passe'), 'password');
+            colPass.appendChild(pass);
+            App.wizardFocusables.push(pass);
+        } else {
+            node('label', I18n.t('Adresse de la playlist M3U'), null, body)
+                .setAttribute('for', 'wizard-m3u');
+            var m3u = makeInput('wizard-m3u', App.wizardDraft.m3u,
+                'https://example.invalid/playlist.m3u');
+            body.appendChild(m3u);
+            App.wizardFocusables.push(m3u);
+
+            node('label', I18n.t('Guide TV (facultatif)'), null, body)
+                .setAttribute('for', 'wizard-epg');
+            var epg = makeInput('wizard-epg', App.wizardDraft.epg,
+                'https://example.invalid/guide.xml');
+            body.appendChild(epg);
+            App.wizardFocusables.push(epg);
+        }
+
+        var actions = node('div', null, 'wizard-actions', body);
+        var next = node('button', I18n.t('Continuer'), 'feature-button', actions);
+        next.type = 'button';
+        bindClick(next, function () {
+            rememberDraftFields();
+            if (!App.validateWizardFields()) { return; }
+            App.wizardStep = 'profile';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(next);
+    }
+
+    function renderProfileStep(body) {
+        if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Votre profil'); }
+        node('p', I18n.t('Choisissez le nom affiché pour ce profil sur l’appareil.'),
+            'wizard-intro', body);
+        if (!App.wizardDraft.profileName) {
+            App.wizardDraft.profileName = App.suggestedViewerName();
+        }
+        node('label', I18n.t('Nom du profil'), null, body)
+            .setAttribute('for', 'wizard-profile-name');
+        var nameInput = makeInput('wizard-profile-name', App.wizardDraft.profileName,
+            I18n.t('Athéna'));
+        body.appendChild(nameInput);
+        App.wizardFocusables.push(nameInput);
+
+        var actions = node('div', null, 'wizard-actions', body);
+        var next = node('button', I18n.t('Continuer'), 'feature-button', actions);
+        next.type = 'button';
+        bindClick(next, function () {
+            rememberDraftFields();
+            App.wizardStep = 'avatar';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(next);
+    }
+
+    function renderAddNameStep(body) {
+        if (App.$wizardTitle) { App.$wizardTitle.textContent = I18n.t('Ajouter un profil'); }
+        node('p', I18n.t('Choisissez le nom affiché pour ce profil sur l’appareil.'),
+            'wizard-intro', body);
+        if (!App.wizardDraft.profileName) {
+            App.wizardDraft.profileName = '';
+        }
+        node('label', I18n.t('Nom du profil'), null, body)
+            .setAttribute('for', 'wizard-profile-name');
+        var nameInput = makeInput('wizard-profile-name', App.wizardDraft.profileName,
+            I18n.t('Nom du profil'));
+        body.appendChild(nameInput);
+        App.wizardFocusables.push(nameInput);
+
+        var actions = node('div', null, 'wizard-actions', body);
+        var next = node('button', I18n.t('Continuer'), 'feature-button', actions);
+        next.type = 'button';
+        bindClick(next, function () {
+            rememberDraftFields();
+            var name = String(App.wizardDraft.profileName || '').trim();
+            if (!name) {
+                App.toast(I18n.t('Choisissez un nom pour ce profil'));
+                return;
+            }
+            App.wizardStep = 'avatar';
+            App.renderWizardStep();
+        });
+        App.wizardFocusables.push(next);
+    }
+
+    function renderAvatarStep(body) {
+        var adding = App.wizardMode === 'add-profile';
+        if (App.$wizardTitle) {
+            App.$wizardTitle.textContent = adding ? I18n.t('Ajouter un profil') : I18n.t('Votre profil');
+        }
+        node('p', I18n.t('Choisissez un avatar pour ce profil.'), 'wizard-intro', body);
+        if (!App.wizardDraft.avatar) { App.wizardDraft.avatar = 'neutral'; }
+        var grid = node('div', null, 'profile-avatar-grid', body);
+        var list = App.VIEWER_AVATARS || [];
+        var current = App.wizardDraft.avatar;
+        for (var i = 0; i < list.length; i++) {
+            (function (avatar) {
+                var btn = node('button', null, 'profile-avatar-btn', grid);
+                btn.type = 'button';
+                if (avatar.id === current) { btn.classList.add('is-current'); }
+                var label = typeof App.viewerAvatarLabel === 'function'
+                    ? App.viewerAvatarLabel(avatar.id) : avatar.id;
+                btn.setAttribute('aria-label', label);
+                var img = node('img', null, null, btn);
+                img.src = typeof App.viewerAvatarSrc === 'function'
+                    ? App.viewerAvatarSrc(avatar.id) : '';
+                img.alt = '';
+                img.width = 96;
+                img.height = 96;
+                bindClick(btn, function () {
+                    App.wizardDraft.avatar = avatar.id;
+                    if (adding) { App.finishAddProfileWizard(); }
+                    else { App.finishSetupWizard(); }
+                });
+                App.wizardFocusables.push(btn);
+            })(list[i]);
+        }
+    }
+
+    App.validateWizardFields = function () {
+        var kind = App.wizardKind === 'm3u' ? 'm3u' : 'xtream';
+        var draft = App.wizardDraft;
+        if (kind === 'xtream') {
+            if (!draft.server || !draft.user || !draft.pass) {
+                App.toast(I18n.t('Renseignez le serveur, le compte et son mot de passe'));
+                return false;
+            }
+        } else if (!draft.m3u) {
+            App.toast(I18n.t('Renseignez un compte Xtream ou une URL M3U'));
+            return false;
+        }
+        return !!App.persistSourceConfig({
+            kind: kind,
+            server: draft.server,
+            user: draft.user,
+            pass: draft.pass,
+            m3u: draft.m3u,
+            epg: draft.epg,
+            dryRun: true
+        });
+    };
+
+    App.writeWizardProfile = function (name, avatar) {
+        name = String(name || '').trim().slice(0, 24) || I18n.t('Athéna');
+        var data = {
+            active: 'default',
+            list: [{
+                id: 'default',
+                name: name,
+                avatar: avatar || 'neutral',
+                audio: Storage.get(Storage.KEYS.prefAudioLang) || 'ui',
+                subtitles: Storage.get(Storage.KEYS.prefSubLang) || 'off',
+                autoplay: false
+            }]
+        };
+        Storage.set(Storage.KEYS.viewers, JSON.stringify(data));
+        if (typeof App.loadViewers === 'function') {
+            /* Bust the in-memory profile cache so Accueil sees Athéna immediately. */
+            try { App.loadViewers(); } catch (e) {}
+        }
+        return name;
+    };
+
+    App.finishSetupWizard = function () {
+        var kind = App.wizardKind === 'm3u' ? 'm3u' : 'xtream';
+        var draft = App.wizardDraft;
+        if (!App.validateWizardFields()) { return; }
+        var name = App.writeWizardProfile(draft.profileName, draft.avatar);
+        if (!App.persistSourceConfig({
+            kind: kind,
+            server: draft.server,
+            user: draft.user,
+            pass: draft.pass,
+            m3u: draft.m3u,
+            epg: draft.epg
+        })) { return; }
+        App.hideSetupWizard(false);
+        App.toast(I18n.t('Profil « {name} » prêt — chargement du catalogue…', { name: name }));
+        App.loadPlaylist();
+    };
+
+    App.finishAddProfileWizard = function () {
+        rememberDraftFields();
+        var name = String(App.wizardDraft.profileName || '').trim().slice(0, 24);
+        if (!name) {
+            App.toast(I18n.t('Choisissez un nom pour ce profil'));
+            App.wizardStep = 'add-name';
+            App.renderWizardStep();
+            return;
+        }
+        var id = typeof App.addViewer === 'function'
+            ? App.addViewer(name, App.wizardDraft.avatar || 'neutral') : null;
+        if (!id) { return; }
+        App.hideSetupWizard(false);
+        App.sessionProfilePicked = true;
+        App.switchViewer(id);
+    };
+
+    App.renderWizardStep = function () {
+        if (!App.$wizardBody) { return; }
+        App.blurWizardInputs();
+        App.$wizardBody.innerHTML = '';
+        App.wizardFocusables = [];
+        App.wizardFocus = 0;
+        var step = App.wizardStep || 'lang';
+        var focusAt = 0;
+        if (step === 'add-name') { renderAddNameStep(App.$wizardBody); }
+        else if (step === 'avatar') { renderAvatarStep(App.$wizardBody); }
+        else if (step === 'kind') { renderKindStep(App.$wizardBody); }
+        else if (step === 'fields') { renderFieldsStep(App.$wizardBody); }
+        else if (step === 'profile') { renderProfileStep(App.$wizardBody); }
+        else { focusAt = renderLangStep(App.$wizardBody); }
+        if (typeof I18n !== 'undefined' && I18n.applyDom) { I18n.applyDom(App.$wizardBody); }
+        if (step === 'avatar' && App.VIEWER_AVATARS) {
+            for (var a = 0; a < App.VIEWER_AVATARS.length; a++) {
+                if (App.VIEWER_AVATARS[a].id === (App.wizardDraft.avatar || 'neutral')) {
+                    focusAt = a;
+                    break;
+                }
+            }
+        }
+        App.setWizardFocus(focusAt);
+    };
+
+    App.showSetupWizard = function (keepDraft) {
+        App.uiState = 'wizard';
+        App.wizardMode = 'setup';
+        if (!keepDraft) {
+            App.wizardStep = 'lang';
+            App.wizardKind = '';
+            App.wizardDraft = {
+                server: '',
+                user: '',
+                pass: '',
+                m3u: '',
+                epg: '',
+                profileName: '',
+                avatar: 'neutral'
+            };
+        }
+        App.setExclusiveOverlays({ wizard: true, dim: true });
+        if (App.$setupWizard) { App.$setupWizard.classList.remove('hidden'); }
+        if (!keepDraft && I18n.useSetupLanguage() && typeof App.applyLanguage === 'function') {
+            App.applyLanguage();
+        } else {
+            App.renderWizardStep();
+        }
+    };
+
+    App.showAddProfileWizard = function () {
+        App.wizardMode = 'add-profile';
+        App.wizardStep = 'add-name';
+        App.wizardDraft = {
+            server: '',
+            user: '',
+            pass: '',
+            m3u: '',
+            epg: '',
+            profileName: '',
+            avatar: 'neutral'
+        };
+        App.uiState = 'wizard';
+        App.setExclusiveOverlays({ wizard: true, dim: true });
+        if (App.$setupWizard) { App.$setupWizard.classList.remove('hidden'); }
+        App.renderWizardStep();
+    };
+
+    App.hideSetupWizard = function (restore) {
+        if (restore !== false && restore !== 'settings' &&
+            (!App.hasCatalogContent || !App.hasCatalogContent()) &&
+            (!App.playingItem || !App.playingItem())) {
+            App.blurWizardInputs();
+            App.showExit();
+            return;
+        }
+        App.blurWizardInputs();
+        if (App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
+        App.wizardFocusables = [];
+        if (App.$wizardBody) { App.$wizardBody.innerHTML = ''; }
+        App.wizardMode = 'setup';
+        if (restore === 'settings') {
+            App.uiState = 'settings';
+            App.enterSettingsShell();
+            App.setSettingsFocus(App.settingsFocusables.indexOf(App.$settingsProfileCreate));
+            return;
+        }
+        if (restore === false) {
+            App.uiState = 'browse';
+            App.setExclusiveOverlays({ list: true, dim: true });
+        }
+    };
+
+    App.wizardGoBack = function () {
+        rememberDraftFields();
+        if (App.wizardEditing) {
+            App.blurWizardInputs();
+            App.updateWizardFocusClasses();
+            return;
+        }
+        if (App.wizardMode === 'add-profile') {
+            if (App.wizardStep === 'avatar') {
+                App.wizardStep = 'add-name';
+                App.renderWizardStep();
+                return;
+            }
+            App.hideSetupWizard('settings');
+            return;
+        }
+        if (App.wizardStep === 'avatar') {
+            App.wizardStep = 'profile';
+            App.renderWizardStep();
+            return;
+        }
+        if (App.wizardStep === 'profile') {
+            App.wizardStep = 'fields';
+            App.renderWizardStep();
+            return;
+        }
+        if (App.wizardStep === 'fields') {
+            App.wizardStep = 'kind';
+            App.renderWizardStep();
+            return;
+        }
+        if (App.wizardStep === 'kind') {
+            App.wizardStep = 'lang';
+            App.renderWizardStep();
+            return;
+        }
+        App.hideSetupWizard();
+    };
+
+    App.activateWizardFocus = function () {
+        var el = App.wizardFocusables[App.wizardFocus];
+        if (!el) { return; }
+        if (App.isWizardInput(el)) {
+            if (App.wizardEditing) {
+                App.blurWizardInputs();
+                App.updateWizardFocusClasses();
+                App.setWizardFocus(App.wizardFocus + 1);
+            } else {
+                App.beginWizardEdit();
+            }
+            return;
+        }
+        if (typeof el.click === 'function') { el.click(); }
+    };
+
+    App.onWizardKeys = function (e) {
+        if (App.wizardStep === 'avatar') {
+            if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
+                App.setWizardFocus(App.wizardFocus + (e.keyCode === App.KEY.LEFT ? -1 : 1));
+                e.preventDefault();
+                return;
+            }
+            if (e.keyCode === App.KEY.UP || e.keyCode === App.KEY.DOWN) {
+                e.preventDefault();
+                return;
+            }
+        }
+        switch (e.keyCode) {
+            case App.KEY.UP:
+                if (App.wizardStep === 'lang') { e.preventDefault(); break; }
+                if (App.wizardEditing) {
+                    App.blurWizardInputs();
+                    App.updateWizardFocusClasses();
+                }
+                App.setWizardFocus(App.wizardFocus - 1);
+                e.preventDefault();
+                break;
+            case App.KEY.DOWN:
+                if (App.wizardStep === 'lang') { e.preventDefault(); break; }
+                if (App.wizardEditing) {
+                    App.blurWizardInputs();
+                    App.updateWizardFocusClasses();
+                }
+                App.setWizardFocus(App.wizardFocus + 1);
+                e.preventDefault();
+                break;
+            case App.KEY.LEFT:
+                if (App.wizardEditing) { break; }
+                if (App.wizardStep === 'lang') {
+                    App.setWizardFocus(App.wizardFocus - 1);
+                }
+                e.preventDefault();
+                break;
+            case App.KEY.RIGHT:
+                if (App.wizardEditing) { break; }
+                if (App.wizardStep === 'lang') {
+                    App.setWizardFocus(App.wizardFocus + 1);
+                }
+                e.preventDefault();
+                break;
+            case App.KEY.ENTER:
+                App.activateWizardFocus();
+                e.preventDefault();
+                break;
+            case App.KEY.RETURN:
+            case App.KEY.ESC:
+                App.wizardGoBack();
+                e.preventDefault();
+                break;
+        }
+    };
+})(App);
+
+
 /* ==== exit-ui.js ==== */
 /* Exit confirm */
 var App = App || {};
@@ -9309,20 +11153,33 @@ var App = App || {};
 
     /* ---------- exit ---------- */
 
-    App.showExit = function () {
+    var restoreOnCancel;
+    App.showExit = function (onCancel) {
+        restoreOnCancel = onCancel;
         App.persistResumePosition(true);
         App.exitReturnState = App.uiState;
         App.exitSettingsReturnState = App.settingsReturnState;
         var keepBrowse = (App.uiState === 'browse' || App.uiState === 'search');
         App.settingsReturnState = keepBrowse ? 'browse' : 'watch';
         App.uiState = 'exit';
-        App.exitChoiceYes = true;
+        App.exitChoiceYes = typeof onCancel !== 'function';
         App.updateExitChoice();
         App.setExclusiveOverlays({ exit: true, dim: true });
     }
 
     App.hideExit = function () {
         if (App.$exit) { App.$exit.classList.add('hidden'); }
+        if (typeof restoreOnCancel === 'function') {
+            var restore = restoreOnCancel;
+            restoreOnCancel = null;
+            App.settingsReturnState = App.exitSettingsReturnState;
+            restore();
+            return;
+        }
+        if (App.exitReturnState === 'wizard' && typeof App.showSetupWizard === 'function') {
+            App.showSetupWizard(true);
+            return;
+        }
         if (App.exitReturnState === 'settings') {
             App.showSettings(true);
             App.settingsReturnState = App.exitSettingsReturnState;
@@ -9380,6 +11237,36 @@ var App = App || {};
     var favSeriesCache = null; /* { list: [], keys: {} } */
     var favLiveScope = '';
     var favSeriesScope = '';
+
+    function watchLaterIds() {
+        try {
+            var ids = JSON.parse(App.getProfileValue(Storage.KEYS.watchLater) || '[]');
+            return Array.isArray(ids) ? ids : [];
+        } catch (e) { return []; }
+    }
+
+    App.isWatchLater = function (item) {
+        return item.id != null && watchLaterIds().indexOf(String(item.id)) >= 0;
+    };
+
+    App.toggleWatchLater = function (item) {
+        if (item.id == null) { return false; }
+        var ids = watchLaterIds();
+        var id = String(item.id);
+        var index = ids.indexOf(id);
+        if (index >= 0) { ids.splice(index, 1); }
+        else { ids.unshift(id); }
+        App.setProfileValue(Storage.KEYS.watchLater, JSON.stringify(ids));
+        return index < 0;
+    };
+
+    App.listWatchLater = function () {
+        var ids = watchLaterIds();
+        if (!ids.length) { return []; }
+        var items = Object.create(null);
+        App.catalogItems('vod').forEach(function (item) { items[item.id] = item; });
+        return ids.map(function (id) { return items[id]; }).filter(Boolean);
+    };
 
     App.favoriteKeyFor = function (item) {
         if (!item) { return ''; }
@@ -9934,7 +11821,7 @@ var App = App || {};
     }
 
     App.normalizeResumeEntry = function (raw) {
-        if (!raw || typeof raw !== 'object') { return null; }
+        if (!raw || typeof raw !== 'object' || raw.dismissed) { return null; }
         var queued = !!raw.queued;
         var pos = Number(raw.pos);
         if (!isFinite(pos) || pos < 0) { return null; }
@@ -10015,6 +11902,27 @@ var App = App || {};
         App.saveResumeMap(map);
     };
 
+    App.isContinueDismissed = function (item, restoreBefore) {
+        var key = App.resumeKeyFor(item);
+        var record = key && App.currentResumeMap()[key];
+        return !!(record && record.dismissed && (!restoreBefore || record.at > restoreBefore));
+    };
+
+    App.hasDismissedSeriesContinue = function (seriesId) {
+        if (!seriesId) { return false; }
+        var map = App.currentResumeMap();
+        var follow = App.getFollowedSeriesEntry(seriesId);
+        var dismissed = Object.keys(map).some(function (key) {
+            var record = map[key];
+            return record && record.dismissed && (record.seriesId === seriesId ||
+                (!record.seriesId && follow && key.indexOf('episode:') === 0 &&
+                    follow.seenIds.indexOf(key.substring(8)) >= 0));
+        });
+        return dismissed && !App.listContinueEntries('series').some(function (entry) {
+            return entry.seriesId === seriesId;
+        });
+    };
+
     App.removeContinueEntry = function (entry) {
         if (!entry) { return false; }
         var key = entry.key || '';
@@ -10023,10 +11931,18 @@ var App = App || {};
             else if (entry.kind === 'episode' && entry.id) { key = 'episode:' + entry.id; }
             else if (entry.url) { key = 'url:' + entry.url; }
         }
-        if (!key || !App.clearResumeKey(key)) {
+        var map = App.loadResumeMap();
+        if (!key || !Object.prototype.hasOwnProperty.call(map, key) || map[key].dismissed) {
             App.toast(I18n.t('Impossible de supprimer'));
             return false;
         }
+        if (entry.kind === 'episode') {
+            // Remember the removal so a background refresh cannot queue the same episode again.
+            map[key] = { dismissed: true, seriesId: String(entry.seriesId || ''), at: Date.now() };
+        } else {
+            delete map[key];
+        }
+        App.saveResumeMap(map);
         App.toast(I18n.t('Retiré de Continuer à regarder'));
         return true;
     }
@@ -10147,10 +12063,10 @@ var App = App || {};
 
         var map = App.loadResumeMap();
         var existing = App.normalizeResumeEntry(map[key]);
-        if (existing && !existing.done && existing.pos >= App.RESUME_MIN_SEC) {
+        if (existing && !existing.done && existing.pos >= 1) {
             /* Already mid-episode — keep progress, bump recency for Continue watching. */
             existing.at = Date.now();
-            existing.queued = false;
+            existing.queued = existing.pos < App.RESUME_MIN_SEC;
             map[key] = existing;
             App.saveResumeMap(map);
             App.markOtherSeriesEpisodesDone(nextItem);
@@ -10468,6 +12384,7 @@ var App = App || {};
 
     var followCache = null; /* { list: [] } */
     var followScope = '';
+    var continueRequests = Object.create(null);
 
     function parseFollowedList(raw) {
         if (!raw) { return []; }
@@ -10602,25 +12519,31 @@ var App = App || {};
         return ids;
     };
 
-    /* Next episode after the last fully watched one. Null if still in progress. */
-    App.findFollowContinueEpisode = function (seasons, seriesId) {
+    /* Prefer a started episode, otherwise take the next playable one after the last completed. */
+    App.findFollowContinueEpisode = function (seasons, seriesId, restoreBefore) {
         var eps = App.flattenSeriesEpisodes(seasons);
         if (!eps.length) { return null; }
         var lastDoneIdx = -1;
-        var inProgress = false;
+        var started = null;
         var i;
         var rec;
         for (i = 0; i < eps.length; i++) {
             rec = typeof App.getResumeEntry === 'function' ? App.getResumeEntry(eps[i]) : null;
             if (rec && rec.done) {
                 lastDoneIdx = i;
-            } else if (rec && !rec.done && (rec.queued || rec.pos >= 1)) {
-                inProgress = true;
+            } else if (rec && !rec.done) {
+                if (rec.queued || rec.pos >= App.RESUME_MIN_SEC) { return null; }
+                if (rec.pos >= 1 && eps[i].url && (!started || rec.at > started.at)) {
+                    started = { item: eps[i], at: rec.at };
+                }
             }
         }
-        if (inProgress) { return null; }
-        if (lastDoneIdx + 1 < eps.length) { return eps[lastDoneIdx + 1]; }
-        return null;
+        var next = started && started.item;
+        for (i = lastDoneIdx + 1; !next && i < eps.length; i++) {
+            if (eps[i].url) { next = eps[i]; }
+        }
+        if (!next || (App.isContinueDismissed && App.isContinueDismissed(next, restoreBefore))) { return null; }
+        return next;
     };
 
     App.updateFollowedSeenIds = function (seriesId, seenIds, extra) {
@@ -10656,7 +12579,7 @@ var App = App || {};
                 if (!prevMap[ids[i]]) { isNew = true; break; }
             }
         }
-        var next = App.findFollowContinueEpisode(seasons, sid);
+        var next = App.findFollowContinueEpisode(seasons, sid, opts.restoreBefore);
         var queued = false;
         if (next && next.url && typeof App.queueNextEpisodeResume === 'function') {
             if (typeof App.enrichEpisodeMeta === 'function') { App.enrichEpisodeMeta(next); }
@@ -10664,8 +12587,7 @@ var App = App || {};
                 next.seriesTitle = seriesItem.name;
             }
             if (!next.seriesId) { next.seriesId = sid; }
-            App.queueNextEpisodeResume(next);
-            queued = true;
+            queued = App.queueNextEpisodeResume(next);
         }
         App.updateFollowedSeenIds(sid, ids, {
             name: (seriesItem && seriesItem.name) || (entry && entry.name) || ''
@@ -10734,6 +12656,35 @@ var App = App || {};
         return on;
     };
 
+    App.addFollowedSeriesToContinue = function (item) {
+        var sid = App.seriesIdFromItem(item);
+        var follow = App.getFollowedSeriesEntry(sid);
+        var creds = App.xtreamCreds;
+        if (!follow || !creds || App.backgroundSuspended) { return; }
+        var scope = App.profileScope();
+        var generation = App._followGeneration || 0;
+        var pending = continueRequests[sid];
+        if (pending && pending.follow === follow && pending.generation === generation) { return; }
+        var request = { follow: follow, generation: generation };
+        continueRequests[sid] = request;
+        var started = Date.now();
+        function isCurrent() {
+            if (continueRequests[sid] !== request) { return false; }
+            delete continueRequests[sid];
+            return generation === (App._followGeneration || 0) && App.profileScope() === scope &&
+                App.getFollowedSeriesEntry(sid) === follow;
+        }
+        Xtream.getSeriesInfo(creds.base, creds.username, creds.password, sid, function (seasons) {
+            if (!isCurrent()) { return; }
+            var result = App.applyFollowedSeasons(item, seasons, { restoreBefore: started });
+            if (result.queued && App.uiState === 'browse' && App.isHomeDash()) {
+                App.renderHomeDash(true);
+            }
+        }, function () {
+            if (isCurrent()) { App.toast(I18n.t('Impossible de charger l’épisode à reprendre')); }
+        });
+    };
+
     App.refreshFollowedSeries = function (opts) {
         if (App.backgroundSuspended) { return; }
         opts = opts || {};
@@ -10772,7 +12723,7 @@ var App = App || {};
             if (opts.rebuildHome && App.uiState === 'browse' &&
                 typeof App.isHomeDash === 'function' && App.isHomeDash() &&
                 typeof App.renderHomeDash === 'function') {
-                App.renderHomeDash();
+                App.renderHomeDash(true);
             }
             if (App._followRefreshAgain) {
                 var again = App._followRefreshAgain;
@@ -10881,40 +12832,64 @@ var App = App || {};
     }
 
     App.updateAspectActionLabels = function () {
-        var label = 'Aspect · ' + Player.currentModeLabel();
+        var mode = Player.currentModeLabel();
+        var label = I18n.t('Aspect · {mode}', { mode: mode });
         if (App.$vodActionAspect) { App.$vodActionAspect.textContent = label; }
         if (App.$infoActionAspect) { App.$infoActionAspect.textContent = label; }
-        if (App.$infoMode) { App.$infoMode.textContent = Player.currentModeLabel(); }
     }
 
     App.cycleAspectFromOverlay = function () {
         var mode = Player.cycleDisplayMode(1);
         App.updateAspectActionLabels();
-        App.toast('Aspect: ' + mode);
+        App.toast(I18n.t('Aspect : {mode}', { mode: mode }));
         return mode;
     }
 
+    var vodActions = {
+        aspect: App.$vodActionAspect,
+        subs: App.$vodActionSubs,
+        follow: App.$vodActionFollow
+    };
+    Object.keys(vodActions).forEach(function (action) {
+        if (!vodActions[action]) { return; }
+        vodActions[action].addEventListener('click', function () {
+            App.vodFocus = action;
+            App.activateVodAction();
+        });
+    });
+
+    App.activateVodAction = function () {
+        if (App.vodFocus === 'subs') {
+            App.showTracksPanel();
+            return;
+        }
+        if (App.vodFocus === 'follow' && typeof App.toggleFollowPlayingSeries === 'function') {
+            App.toggleFollowPlayingSeries();
+        } else if (App.vodFocus === 'aspect') {
+            App.cycleAspectFromOverlay();
+        } else if (App.vodFocus === 'seek' && App.scrubTargetSec != null) {
+            App.confirmVodScrub();
+            return;
+        }
+        App.bumpVodControls();
+    };
+
     App.updateVodFocusUi = function () {
         if (typeof App.updateVodFollowUi === 'function') { App.updateVodFollowUi(); }
-        if (App.$vodActionAspect) {
-            App.$vodActionAspect.className = 'watch-action' + (App.vodFocus === 'aspect' ? ' focused' : '');
-        }
-        if (App.$vodActionSubs) {
-            App.$vodActionSubs.className = 'watch-action' + (App.vodFocus === 'subs' ? ' focused' : '');
-        }
-        if (App.$vodActionFollow) {
-            var followOn = App.$vodActionFollow.classList.contains('is-on');
-            App.$vodActionFollow.className = 'watch-action' +
-                (App.vodFocus === 'follow' ? ' focused' : '') +
-                (followOn ? ' is-on' : '') +
-                (App.$vodActionFollow.classList.contains('hidden') ? ' hidden' : '');
+        Object.keys(vodActions).forEach(function (action) {
+            var button = vodActions[action];
+            if (button) { button.classList.toggle('focused', App.vodFocus === action); }
+        });
+        var focusedAction = vodActions[App.vodFocus];
+        if (focusedAction && App.vodBarVisible && typeof focusedAction.focus === 'function') {
+            focusedAction.focus();
         }
         if (App.$vodBar) {
-            if (App.vodFocus === 'seek') { App.$vodBar.classList.add('is-focused'); }
-            else { App.$vodBar.classList.remove('is-focused'); }
+            var seek = App.vodFocus === 'seek';
+            App.$vodBar.classList.toggle('is-focused', seek);
+            if (seek && App.vodBarVisible && typeof App.$vodBar.focus === 'function') { App.$vodBar.focus(); }
         }
         App.updateAspectActionLabels();
-        App.updateVodPlayStatusUi();
     }
 
     App.vodBottomFocusables = function () {
@@ -10941,8 +12916,8 @@ var App = App || {};
         App.$vodActionFollow.classList.remove('hidden');
         var on = typeof App.isFollowedSeries === 'function' && App.isFollowedSeries(ch);
         App.$vodActionFollow.textContent = on ? I18n.t('Suivie') : I18n.t('Suivre');
-        if (on) { App.$vodActionFollow.classList.add('is-on'); }
-        else { App.$vodActionFollow.classList.remove('is-on'); }
+        App.$vodActionFollow.classList.toggle('is-on', on);
+        App.$vodActionFollow.setAttribute('aria-pressed', String(!!on));
     };
 
     /* Vertical only: timeline (seek) ↔ bottom row (aspect default). */
@@ -10973,14 +12948,6 @@ var App = App || {};
         App.vodFocus = actions[next];
         App.updateVodFocusUi();
         return true;
-    }
-
-    App.updateVodPlayStatusUi = function () {
-        if (!App.$vodPlayStatus) { return; }
-        var paused = Player.isPaused();
-        App.$vodPlayStatus.textContent = paused ? '❚❚' : '▶';
-        if (paused) { App.$vodPlayStatus.classList.add('is-paused'); }
-        else { App.$vodPlayStatus.classList.remove('is-paused'); }
     }
 
     App.clearVodScrub = function () {
@@ -11015,33 +12982,14 @@ var App = App || {};
     }
 
     App.showVodPauseIndicator = function (paused) {
-        if (!App.$vodPause) { return; }
-        clearTimeout(App.playFlashTimer);
-        App.updateVodPlayStatusUi();
-        if (paused) {
-            App.$vodPause.textContent = '❚❚';
-            App.$vodPause.classList.remove('is-play');
-            App.$vodPause.classList.remove('hidden');
-        } else {
-            App.$vodPause.textContent = '▶';
-            App.$vodPause.classList.add('is-play');
-            App.$vodPause.classList.remove('hidden');
-            App.playFlashTimer = setTimeout(function () {
-                if (!App.$vodPause) { return; }
-                App.$vodPause.classList.add('hidden');
-                App.$vodPause.classList.remove('is-play');
-            }, 700);
-        }
-    }
+        if (App.$vodPause) { App.$vodPause.classList.toggle('hidden', !paused); }
+    };
 
     App.hideVodPauseIndicator = function () {
-        clearTimeout(App.playFlashTimer);
-        if (!App.$vodPause) { return; }
-        App.$vodPause.classList.add('hidden');
-        App.$vodPause.classList.remove('is-play');
-    }
+        if (App.$vodPause) { App.$vodPause.classList.add('hidden'); }
+    };
 
-    App.showVodControls = function (keepOpen) {
+    App.showVodControls = function (keepOpen, initialFocus) {
         if (!App.$vodControls) { return; }
         if (!App.isSeekablePlaying()) { return; }
         if (App.uiState !== 'watch') { return; }
@@ -11057,14 +13005,14 @@ var App = App || {};
             App.fillStreamQualityEl(App.$vodQuality, ch ? ch.name : '');
         }
         if (!App.vodBarVisible) {
-            App.vodFocus = 'seek';
+            App.vodFocus = initialFocus || 'seek';
             App.clearVodScrub();
         }
         App.updateVodFollowUi();
         App.updateVodProgressUi(Player.getPosition(), Player.getDuration());
-        App.updateVodFocusUi();
         App.$vodControls.classList.remove('hidden');
         App.vodBarVisible = true;
+        App.updateVodFocusUi();
         clearTimeout(App.vodBarTimer);
         if (!keepOpen && !Player.isPaused() && App.scrubTargetSec == null) {
             App.vodBarTimer = setTimeout(App.hideVodControls, App.VOD_BAR_HIDE_MS);
@@ -11640,126 +13588,119 @@ var App = App || {};
 
     /* ---------- audio / subtitle tracks (watch mode) ---------- */
 
-    App.isTracksRowFocusable = function (row) {
-        return row && (row.kind === 'audio' || row.kind === 'text');
-    }
-
-    App.buildTracksRows = function () {
-        App.tracksRows = [];
+    function buildTracksRows() {
         var info = Player.getTracks();
-        var i;
+        var rows = [];
 
-        App.tracksRows.push({ kind: 'section', label: I18n.t('Audio') });
-        if (!info.audio.length) {
-            App.tracksRows.push({ kind: 'empty', label: I18n.t('Aucune piste audio') });
-        } else {
-            for (i = 0; i < info.audio.length; i++) {
-                var a = info.audio[i];
-                App.tracksRows.push({
-                    kind: 'audio',
-                    index: a.index,
-                    lang: a.lang || '',
-                    label: a.label,
-                    selected: a.index === info.selectedAudio
+        function addTracks(kind, tracks, active, emptyLabel) {
+            tracks.forEach(function (track) {
+                rows.push({
+                    kind: kind,
+                    index: track.index,
+                    lang: track.lang || '',
+                    label: track.label,
+                    selected: track.index === active
                 });
-            }
+            });
+            if (!tracks.length) { rows.push({ kind: kind, label: emptyLabel, empty: true }); }
         }
 
-        App.tracksRows.push({ kind: 'section', label: I18n.t('Subtitles') });
-        App.tracksRows.push({
-            kind: 'text',
-            index: -1,
-            lang: 'off',
-            label: I18n.t('Off'),
-            selected: info.selectedText < 0
-        });
-        if (!info.text.length) {
-            App.tracksRows.push({ kind: 'empty', label: I18n.t('Aucune piste de sous-titres') });
-        } else {
-            for (i = 0; i < info.text.length; i++) {
-                var t = info.text[i];
-                App.tracksRows.push({
-                    kind: 'text',
-                    index: t.index,
-                    lang: t.lang || '',
-                    label: t.label,
-                    selected: t.index === info.selectedText
-                });
-            }
-        }
+        addTracks('audio', info.audio, info.selectedAudio, I18n.t('Aucune piste audio'));
+        rows.push({ kind: 'text', index: -1, lang: 'off', label: I18n.t('Désactivé'), selected: info.selectedText < 0 });
+        addTracks('text', info.text, info.selectedText, I18n.t('Aucune piste de sous-titres'));
+        return rows;
     }
 
-    App.renderTracksPanel = function () {
-        App.buildTracksRows();
-        if (!App.isTracksRowFocusable(App.tracksRows[App.tracksFocus])) {
-            App.tracksFocus = 0;
-            while (App.tracksFocus < App.tracksRows.length && !App.isTracksRowFocusable(App.tracksRows[App.tracksFocus])) {
-                App.tracksFocus++;
-            }
-            if (App.tracksFocus >= App.tracksRows.length) { App.tracksFocus = 0; }
+    function preferredTrackIndex(kind) {
+        var rows = App.tracksRows;
+        var first = -1;
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            if (row.empty || (kind && row.kind !== kind)) { continue; }
+            if (row.selected) { return i; }
+            if (first < 0) { first = i; }
         }
-        App.$tracksItems.innerHTML = '';
-        for (var i = 0; i < App.tracksRows.length; i++) {
-            var row = App.tracksRows[i];
+        return first;
+    }
+
+    App.renderTracksPanel = function (initial) {
+        App.tracksRows = buildTracksRows();
+        var rows = App.tracksRows;
+        var current = rows[App.tracksFocus];
+        if (initial || !current || current.empty) {
+            App.tracksFocus = preferredTrackIndex();
+        }
+        App.$tracksAudio.textContent = '';
+        App.$tracksText.textContent = '';
+        rows.forEach(function (row, index) {
+            var list = row.kind === 'audio' ? App.$tracksAudio : App.$tracksText;
             var li = document.createElement('li');
-            if (row.kind === 'section') {
-                li.className = 'is-section';
-            } else if (row.kind === 'empty') {
-                li.className = 'is-empty';
+            if (row.empty) {
+                li.className = 'tracks-empty';
+                li.textContent = row.label;
             } else {
-                li.className = '';
-                if (row.selected) { li.className += ' selected'; }
-                if (i === App.tracksFocus) { li.className += ' focused'; }
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'watch-action';
+                button.tabIndex = -1;
+                button.textContent = row.label;
+                button.setAttribute('aria-pressed', String(row.selected));
+                if (row.selected) { button.setAttribute('data-ui-icon', 'check'); }
+                button.addEventListener('click', function () {
+                    App.tracksFocus = index;
+                    App.updateTracksFocusUi();
+                    App.applyTracksSelection();
+                });
+                row.button = button;
+                li.appendChild(button);
             }
-            li.appendChild(document.createTextNode(row.label));
-            App.$tracksItems.appendChild(li);
-        }
-        var focused = App.$tracksItems.children[App.tracksFocus];
-        if (focused && focused.scrollIntoView) {
-            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) {
-                focused.scrollIntoView(false);
-            }
-        }
-    }
+            list.appendChild(li);
+        });
+        App.updateTracksFocusUi();
+    };
 
     App.updateTracksFocusUi = function () {
-        var lis = App.$tracksItems.children;
-        for (var i = 0; i < lis.length; i++) {
-            var row = App.tracksRows[i];
-            var cls = '';
-            if (!row) { continue; }
-            if (row.kind === 'section') { cls = 'is-section'; }
-            else if (row.kind === 'empty') { cls = 'is-empty'; }
-            else {
-                if (row.selected) { cls += ' selected'; }
-                if (i === App.tracksFocus) { cls += ' focused'; }
-            }
-            lis[i].className = cls.trim();
+        var focused;
+        App.tracksRows.forEach(function (row, index) {
+            if (!row.button) { return; }
+            var active = App.tracksFocus === index;
+            row.button.classList.toggle('focused', active);
+            if (active) { focused = row.button; }
+        });
+        if (focused && App.uiState === 'tracks') {
+            focused.focus();
+            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e) { focused.scrollIntoView(false); }
         }
-        var focused = lis[App.tracksFocus];
-        if (focused && focused.scrollIntoView) {
-            try { focused.scrollIntoView({ block: 'nearest' }); } catch (e2) {
-                focused.scrollIntoView(false);
-            }
-        }
-    }
+    };
 
-    App.moveTracksFocus = function (dir) {
-        if (!App.tracksRows.length) { return; }
-        var i = App.tracksFocus;
-        for (var n = 0; n < App.tracksRows.length; n++) {
-            i = (i + dir + App.tracksRows.length) % App.tracksRows.length;
-            if (App.isTracksRowFocusable(App.tracksRows[i])) {
-                App.tracksFocus = i;
+    function moveTracksFocus(delta, kind) {
+        var rows = App.tracksRows;
+        var current = rows[App.tracksFocus];
+        if (!current) { return; }
+        var index = App.tracksFocus;
+        for (var n = 0; n < rows.length; n++) {
+            index = (index + delta + rows.length) % rows.length;
+            if (!rows[index].empty && (!kind || rows[index].kind === kind)) {
+                App.tracksFocus = index;
                 App.updateTracksFocusUi();
                 return;
             }
         }
     }
 
+    function focusTracksGroup(kind) {
+        var current = App.tracksRows[App.tracksFocus];
+        if (!current || current.kind === kind) { return; }
+        var index = preferredTrackIndex(kind);
+        if (index >= 0) {
+            App.tracksFocus = index;
+            App.updateTracksFocusUi();
+        }
+    }
+
     App.applyTracksSelection = function () {
         var row = App.tracksRows[App.tracksFocus];
-        if (!App.isTracksRowFocusable(row)) { return; }
+        if (!row || row.empty) { return; }
         if (row.kind === 'audio') {
             if (Player.selectAudioTrack(row.index)) {
                 if (row.lang) { App.updateViewer({ audio: row.lang }); }
@@ -11804,19 +13745,9 @@ var App = App || {};
             App.toast(I18n.t('Aucune piste audio ou de sous-titres'));
             return;
         }
-        App.tracksPrevState = 'watch';
         App.uiState = 'tracks';
-        App.tracksFocus = 0;
         App.setExclusiveOverlays({ tracks: true });
-        App.renderTracksPanel();
-        /* Focus first selected row if any */
-        for (var i = 0; i < App.tracksRows.length; i++) {
-            if (App.isTracksRowFocusable(App.tracksRows[i]) && App.tracksRows[i].selected) {
-                App.tracksFocus = i;
-                App.updateTracksFocusUi();
-                break;
-            }
-        }
+        App.renderTracksPanel(true);
     }
 
     App.hideTracksPanel = function (silent) {
@@ -11825,22 +13756,31 @@ var App = App || {};
         App.uiState = 'watch';
         if (!silent) {
             App.setExclusiveOverlays({});
-            if (App.isSeekablePlaying()) { App.showVodControls(Player.isPaused()); }
-            else if (App.playingItem()) { App.showInfo(); }
+            if (App.isSeekablePlaying()) {
+                var paused = Player.isPaused();
+                App.showVodPauseIndicator(paused);
+                App.showVodControls(paused, 'subs');
+            } else if (App.playingItem()) { App.showInfo('subs'); }
         }
     }
 
     App.onTracksKeys = function (e) {
+        var current = App.tracksRows[App.tracksFocus];
         switch (e.keyCode) {
             case App.KEY.UP:
-                App.moveTracksFocus(-1);
-                break;
             case App.KEY.DOWN:
-                App.moveTracksFocus(1);
+                if (current) { moveTracksFocus(e.keyCode === App.KEY.UP ? -1 : 1, current.kind); }
+                break;
+            case App.KEY.LEFT:
+                focusTracksGroup('audio');
+                break;
+            case App.KEY.RIGHT:
+                focusTracksGroup('text');
+                break;
+            case 9:
+                moveTracksFocus(e.shiftKey ? -1 : 1);
                 break;
             case App.KEY.ENTER:
-            case App.KEY.LEFT:
-            case App.KEY.RIGHT:
                 App.applyTracksSelection();
                 break;
             case App.KEY.RETURN:
@@ -11901,6 +13841,7 @@ var App = App || {};
     
 
     App.rebuildZapList = function (preferredKind) {
+        App.liveZapScope = null;
         preferredKind = preferredKind || 'live';
         var liveItems = App.catalogItems('live');
         var vodItems = App.catalogItems('vod');
@@ -11930,6 +13871,16 @@ var App = App || {};
             App.zapList = out;
         }
     }
+
+    App.setLiveZapList = function (item, favorites) {
+        var channels = favorites ? App.listFavoriteChannels() : App.catalogItems('live');
+        var category = item.categoryId || '';
+        App.liveZapScope = { favorites: !!favorites };
+        App.zapList = channels.filter(function (channel) {
+            return channel && channel.url && !App.isGroupHeader(channel) &&
+                (favorites || (channel.categoryId || '') === category);
+        });
+    };
 
     App.findZapIndexByUrl = function (url) {
         if (!url) { return -1; }
@@ -11975,7 +13926,12 @@ var App = App || {};
             App.persistResumePosition(true);
         }
 
-        App.rebuildZapList(preferredKind || item.kind || 'live');
+        var kind = preferredKind || item.kind || 'live';
+        if (kind === 'live' && !opts.preview && !opts.keepBrowse) {
+            if (!opts.keepZapList) { App.setLiveZapList(item, opts.liveFavorites); }
+        } else {
+            App.rebuildZapList(kind);
+        }
         var idx = App.findZapIndexByUrl(item.url);
         if (idx < 0) {
             App.zapList = [item];
@@ -12063,7 +14019,7 @@ var App = App || {};
     }
 
     App.zap = function (delta) {
-        if (!App.zapList.length) { return; }
+        if (App.zapList.length < 2) { return; }
         /* No zap while browsing catalogue — stream is stopped. */
         if (App.uiState === 'browse' || App.uiState === 'search') { return; }
         /* playingIndex -1 at boot/browse: start from first/last without auto-play side effects. */
@@ -12073,8 +14029,34 @@ var App = App || {};
         }
         if (App.isSeekablePlaying()) { App.persistResumePosition(true); }
         var next = (base + delta + App.zapList.length) % App.zapList.length;
-        App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true });
+        App.playItem(App.zapList[next], App.zapList[next].kind, { skipResumePrompt: true, keepZapList: true });
     }
+
+    App.enterBrowseFromCatalog = function () {
+        App.uiState = 'browse';
+        App.setExclusiveOverlays({ list: true, dim: true });
+        if (App.useTypeMenu()) {
+            App.openTypes();
+        } else if (App.categories.length) {
+            App.openCategories();
+        } else {
+            App.openContentList(null);
+        }
+        App.rememberMenu();
+        if (App.$list) { App.$list.classList.remove('hidden'); }
+        setTimeout(function () {
+            if (typeof App.scheduleFollowedSeriesRefresh === 'function') {
+                App.scheduleFollowedSeriesRefresh({ notifyNew: true, rebuildHome: true });
+            }
+        }, 500);
+        clearTimeout(App.epgLoadTimer);
+        App.epgLoadTimer = setTimeout(function () {
+            if (typeof App.loadEpg === 'function') {
+                App.loadEpg();
+            }
+        }, 1500);
+        return true;
+    };
 
     App.startFromCatalog = function (cat) {
         App.previousLive = null;
@@ -12100,35 +14082,19 @@ var App = App || {};
             App.rebuildZapList('live');
             App.playingIndex = -1;
 
-            /* Boot: catalogue plein écran, sans auto-play — l'utilisateur choisit d'abord. */
+            /* Boot: catalogue prêt — profil puis Accueil, sans auto-play. */
             App.menuMemory = null;
             App.stopResumeSaveLoop();
             try { Player.stop(); } catch (eStop) {}
-            App.uiState = 'browse';
-            App.setExclusiveOverlays({ list: true, dim: true });
-            if (App.useTypeMenu()) {
-                App.openTypes();
-            } else if (App.categories.length) {
-                App.openCategories();
-            } else {
-                App.openContentList(null);
+            if (!App.sessionProfilePicked && typeof App.showProfilePicker === 'function' &&
+                App.loadViewers) {
+                if (App.loadViewers().list.length > 1) {
+                    App.showProfilePicker({ boot: true });
+                    return true;
+                }
+                App.sessionProfilePicked = true;
             }
-            App.rememberMenu();
-            if (App.$list) { App.$list.classList.remove('hidden'); }
-            if (App.reopenSettingsAfterLanguageChange) { App.reopenSettingsAfterLanguageChange(); }
-            /* Defer heavy post-paint work so browse is interactive first. */
-            setTimeout(function () {
-                if (typeof App.scheduleFollowedSeriesRefresh === 'function') {
-                    App.scheduleFollowedSeriesRefresh({ notifyNew: true, rebuildHome: true });
-                }
-            }, 500);
-            clearTimeout(App.epgLoadTimer);
-            App.epgLoadTimer = setTimeout(function () {
-                if (typeof App.loadEpg === 'function') {
-                    App.loadEpg();
-                }
-            }, 1500);
-            return true;
+            return App.enterBrowseFromCatalog();
         } catch (err) {
             try {
                 App.toast(I18n.t('Erreur de démarrage : {error}', { error: err && err.message ? err.message : err }), true);
@@ -12209,12 +14175,9 @@ var App = App || {};
             if (App.isSeekablePlaying()) {
                 App.startResumeSaveLoop();
                 if (App.uiState === 'watch') {
-                    if (Player.isPaused()) {
-                        App.showVodPauseIndicator(true);
-                        App.showVodControls(true);
-                    } else if (App.vodBarVisible) {
-                        App.showVodControls(false);
-                    }
+                    var paused = Player.isPaused();
+                    App.showVodPauseIndicator(paused);
+                    if (paused || App.vodBarVisible) { App.showVodControls(paused); }
                 }
             }
         } else if (state === 'buffering') {
@@ -12244,7 +14207,7 @@ var App = App || {};
                 }
             }
         } else if (state === 'blocked') {
-            App.toast(I18n.t('Lecture automatique bloquée — cliquez ou appuyez sur une touche'), true);
+            App.toast(I18n.t('Lecture automatique bloquée'), true);
         } else if (state === 'ended') {
             if (App.isSeekablePlaying()) {
                 App._endedResumeKey = App.resumeKeyFor(App.playingItem()) || '';
@@ -12262,7 +14225,7 @@ var App = App || {};
             }
         } else if (state === 'error') {
             if (!App.livePreviewActive) {
-                App.toast(I18n.t('Lecture impossible : {reason} — CH+/- pour changer de chaîne',
+                App.toast(I18n.t('Lecture impossible : {reason}',
                     { reason: detail || I18n.t('cause inconnue') }));
             }
             App.stopResumeSaveLoop();
@@ -12287,6 +14250,14 @@ var App = App || {};
     var cancelDetails = null;
     var controls = [], focus = 0, returnState = 'browse', generation = 0;
     var guide = null, surfaceType = '';
+    App.isShellGuide = function () {
+        return App.uiState === 'feature' && surfaceType === 'guide' && returnState === 'browse' &&
+            App.usesBrowseShell && App.usesBrowseShell();
+    };
+    App.focusGuideContent = function () { focusAt(focus); };
+    App.clearGuideFocus = function () {
+        controls.forEach(function (el) { el.classList.remove('focused'); });
+    };
     function node(tag, text, cls, parent) {
         var el = document.createElement(tag);
         if (text != null) { el.textContent = text; }
@@ -12318,6 +14289,9 @@ var App = App || {};
         var fy = from.top + from.height / 2;
         var best = -1;
         var bestScore = Infinity;
+        var nearestRow = Infinity;
+        var profiles = surfaceType === 'profiles-boot' || surfaceType === 'profiles';
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
         for (var i = 0; i < controls.length; i++) {
             if (i === focus || !controls[i] || !controls[i].getBoundingClientRect || controls[i].disabled) { continue; }
             var rect = controls[i].getBoundingClientRect();
@@ -12333,23 +14307,43 @@ var App = App || {};
             else if (key === App.KEY.DOWN && dy > 1) { primary = dy; cross = Math.abs(dx); }
             else { continue; }
             var score = primary * 4 + cross;
+            if (profiles) {
+                var sameRow = rect.top < from.bottom && rect.bottom > from.top;
+                if (horizontal !== sameRow) { continue; }
+                if (!horizontal) {
+                    var rowDistance = Math.abs(rect.top - from.top);
+                    if (rowDistance > nearestRow) { continue; }
+                    if (rowDistance < nearestRow) { bestScore = Infinity; }
+                    nearestRow = rowDistance;
+                }
+                score = horizontal ? primary : cross;
+            }
             if (score < bestScore) { bestScore = score; best = i; }
         }
         if (best >= 0) { focusAt(best); }
+        else if (key === App.KEY.UP && App.isShellGuide()) { App.focusShellRail(); }
     }
     function control(el, action) {
         var index = controls.length;
         controls.push(el);
         el.addEventListener('focus', function () {
+            if (App.isShellGuide() && App.isShellRailFocused()) {
+                App.homeFocus.zone = 'content';
+                App.updateRailFocusUi();
+            }
             focus = index;
+            if (guide && index < guide.toolbarSize) {
+                guide.toolbarFocus = el.getAttribute('data-guide-control');
+            }
             controls.forEach(function (c, i) { c.classList.toggle('focused', i === index); });
         });
         if (action) { el.addEventListener('click', action); }
         return el;
     }
-    function button(text, action, parent) {
+    function button(text, action, parent, icon) {
         var el = node('button', text, 'feature-button', parent || App.$featurePanel);
         el.type = 'button';
+        if (icon) { el.setAttribute('data-ui-icon', icon); }
         return control(el, action);
     }
     function surface(title, type) {
@@ -12366,8 +14360,6 @@ var App = App || {};
         if (!App.$featurePanel) {
             App.$featurePanel = node('section', null, '', document.body);
             App.$featurePanel.id = 'feature-panel';
-            App.$featurePanel.setAttribute('role', 'dialog');
-            App.$featurePanel.setAttribute('aria-modal', 'true');
         }
         generation++;
         surfaceType = type;
@@ -12375,16 +14367,25 @@ var App = App || {};
         focus = 0;
         guide = null;
         App.uiState = 'feature';
-        App.setExclusiveOverlays({ feature: true });
+        var shellGuide = App.isShellGuide();
+        App.setExclusiveOverlays(shellGuide ? { feature: true, list: true } : { feature: true });
+        App.$featurePanel.setAttribute('role', shellGuide ? 'region' : 'dialog');
+        if (shellGuide) { App.$featurePanel.removeAttribute('aria-modal'); }
+        else { App.$featurePanel.setAttribute('aria-modal', 'true'); }
         App.$featurePanel.className = 'feature-panel feature-' + type;
         App.$featurePanel.textContent = '';
         App.$featurePanel.scrollTop = 0;
         App.$featurePanel.setAttribute('aria-label', title);
-        button(I18n.t('← Retour'), function () { App.closeFeature(); });
         node('h1', title, 'feature-title', App.$featurePanel);
         return App.$featurePanel;
     }
     App.closeFeature = function (restore) {
+        if (App.dataResetBusy) { return; }
+        if (surfaceType === 'reset' && !App.dataResetStarted && restore !== false) {
+            App.showDataPrivacy();
+            return;
+        }
+        if (App.dataResetStarted) { window.location.reload(); return; }
         if (cancelDetails) { cancelDetails(); cancelDetails = null; }
         if (App.releaseHomeArtwork) { App.releaseHomeArtwork(App.$featurePanel); }
         generation++;
@@ -12397,7 +14398,7 @@ var App = App || {};
         App.uiState = returnState;
         if (restore === false) { return; }
         if (returnState === 'search') {
-            App.setExclusiveOverlays({ list: true, search: true, dim: true });
+            App.setExclusiveOverlays({ list: true, dim: true });
             App.updateSearchFocusUi();
         } else if (returnState === 'settings') {
             App.setExclusiveOverlays({ list: true, settings: true });
@@ -12411,81 +14412,141 @@ var App = App || {};
         }
     };
     App.onFeatureKeys = function (e) {
+        if (App.dataResetBusy) { e.preventDefault(); return; }
         var key = e.keyCode;
         var current = controls[focus];
         if (key === App.KEY.RETURN || key === App.KEY.ESC) {
-            App.closeFeature();
+            if (surfaceType === 'profiles-boot') {
+                App.showExit(function () {
+                    App.uiState = 'feature';
+                    App.setExclusiveOverlays({ feature: true });
+                    App.$featurePanel.classList.remove('hidden');
+                    focusAt(focus);
+                });
+            } else { App.closeFeature(); }
         } else if (current && current.tagName === 'INPUT' &&
             key !== App.KEY.UP && key !== App.KEY.DOWN && key !== App.KEY.ENTER && key !== 9) {
             return; /* Native text entry and caret movement. */
-        } else if (guide && current && current.getAttribute('data-guide-channel') &&
-            (key === App.KEY.LEFT || key === App.KEY.RIGHT)) {
-            guide.offset = Math.max(0, Math.min(12, guide.offset + (key === App.KEY.RIGHT ? 2 : -2)));
-            App.showLiveGuide(guide);
         } else if (key === 9 && e.shiftKey) {
-            focusAt(focus - 1);
+            if (focus === 0 && App.isShellGuide()) { App.focusShellRail(); }
+            else { focusAt(focus - 1); }
         } else if (key === 9) {
             focusAt(focus + 1);
         } else if (key === App.KEY.UP || key === App.KEY.LEFT ||
             key === App.KEY.DOWN || key === App.KEY.RIGHT) {
-            if (key === App.KEY.DOWN && guide && focus === controls.length - 1 && guide.start + 8 < guide.count) {
-                guide.start += 8; App.showLiveGuide(guide);
-            } else { moveFocusSpatial(key); }
+            if (guide) { moveGuideFocus(key, current); }
+            else { moveFocusSpatial(key); }
         } else if (key === App.KEY.ENTER && current) {
             if (current.tagName === 'INPUT') { focusAt(focus + 1); }
             else { current.click(); }
         }
         e.preventDefault();
     };
-    App.showProfiles = function () {
-        var keepFocus = App.uiState === 'feature' && surfaceType === 'profiles' ? focus : 1;
-        var host = surface(I18n.t('Qui regarde ?'), 'profiles');
+
+    App.showDataPrivacy = function () {
+        var host = surface(I18n.t('Données et confidentialité'), 'privacy');
+        node('p', I18n.t('Ce lecteur ne fournit aucune chaîne, playlist ou abonnement. Utilisez uniquement des sources que vous êtes autorisé à consulter.'), 'feature-muted', host);
+        node('p', I18n.t('Les accès IPTV, profils, favoris, recherches et positions de lecture sont enregistrés sur cet appareil. Les accès ne sont pas chiffrés par l’application. Votre fournisseur et les hébergeurs des images reçoivent vos requêtes et votre adresse IP.'), 'feature-muted', host);
+        node('p', I18n.t('Aucune télémétrie du projet.'), 'feature-muted', host);
+        var project = node('a', 'github.com/ipaifix/chouette-tv', 'privacy-link', host);
+        project.href = 'https://github.com/ipaifix/chouette-tv';
+        project.target = '_blank';
+        project.rel = 'noopener noreferrer';
+        control(project);
+        button(I18n.t('Effacer toutes les données…'), function () { App.showDataResetConfirmation(); }, host);
+        focusAt(1);
+    };
+
+    App.showDataResetConfirmation = function () {
+        var host = surface(I18n.t('Effacer toutes les données ?'), 'reset');
+        node('p', I18n.t('Les accès IPTV, tous les profils, favoris, historiques et caches de cette application seront supprimés. Vous devrez configurer votre source à nouveau.'), 'feature-muted', host);
+        button(I18n.t('Annuler'), function () { App.showDataPrivacy(); }, host);
+        var erase = button(I18n.t('Confirmer l’effacement'), function () {
+            if (App.dataResetBusy) { return; }
+            App.dataResetBusy = true; App.dataResetStarted = true;
+            controls.forEach(function (el) { el.disabled = true; });
+            erase.textContent = I18n.t('Effacement…');
+            App.catalogLoadGen = (App.catalogLoadGen || 0) + 1;
+            if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
+            if (App.setBackgroundSuspended) { App.setBackgroundSuspended(true); }
+            Player.stop();
+            Storage.clearAll(function (ok) {
+                App.dataResetBusy = false;
+                if (ok) { window.location.reload(); return; }
+                erase.disabled = false; erase.textContent = I18n.t('Réessayer l’effacement');
+                node('p', I18n.t('L’effacement complet n’a pas pu être confirmé. Certaines données peuvent subsister. Réessayez.'), 'feature-muted', host);
+                focusAt(controls.indexOf(erase));
+            });
+        }, host);
+        focusAt(0);
+    };
+    App.showProfilePicker = function (opts) {
+        opts = opts || {};
+        var boot = !!opts.boot;
+        var host = surface(I18n.t('Qui regarde ?'), boot ? 'profiles-boot' : 'profiles');
+        var people = node('div', null, 'profile-picker-grid', host);
         var viewer = App.currentViewer();
-        var people = node('div', null, 'feature-actions', host);
+        var currentIndex = 0;
+        var personIndex = 0;
         App.loadViewers().list.forEach(function (person) {
-            button((person.id === viewer.id ? '✓ ' : '') + person.name, function () {
+            var card = node('button', null, 'profile-picker-card', people);
+            card.type = 'button';
+            if (person.id === viewer.id) {
+                card.classList.add('is-current');
+                currentIndex = personIndex;
+            }
+            var img = node('img', null, 'profile-picker-avatar', card);
+            img.src = typeof App.viewerAvatarSrc === 'function'
+                ? App.viewerAvatarSrc(person.avatar) : '';
+            img.alt = '';
+            img.width = 112;
+            img.height = 112;
+            node('span', person.name, 'profile-picker-name', card);
+            control(card, function () {
+                App.sessionProfilePicked = true;
+                if (boot) {
+                    App.closeFeature(false);
+                    if (person.id !== viewer.id) {
+                        App.switchViewer(person.id);
+                    } else if (typeof App.enterBrowseFromCatalog === 'function') {
+                        App.enterBrowseFromCatalog();
+                    }
+                    return;
+                }
                 if (person.id === viewer.id) {
                     App.closeFeature();
                     return;
                 }
                 App.closeFeature(false);
                 App.switchViewer(person.id);
-            }, people);
+            });
+            personIndex += 1;
         });
-        node('h2', I18n.t('Préférences de {name}', { name: viewer.name }), '', host);
-        node('p', I18n.t('Audio et sous-titres : {preset}', { preset: App.viewerPresetLabel() }), 'feature-muted', host);
-        var presets = node('div', null, 'feature-actions', host);
-        App.viewerPresets.forEach(function (preset) {
-            button((App.viewerMatchesPreset(viewer, preset) ? '✓ ' : '') + preset.name,
-                function () {
-                    App.updateViewer({ audio: preset.audio, subtitles: preset.subtitles });
-                    if (App.playingItem()) { App.applyStoredTrackPrefs(); }
-                    App.showProfiles();
-                }, presets);
-        });
-        node('p', I18n.t('La VO utilise la langue originale renseignée ou une piste identifiée « original ». Sinon, la piste actuelle est conservée.'), 'feature-muted', host);
-        button(I18n.t('Épisode suivant automatique : {state}', { state: viewer.autoplay ? I18n.t('oui') : I18n.t('non') }), function () {
-            App.updateViewer({ autoplay: !viewer.autoplay }); App.showProfiles();
-        });
-        var form = node('div', null, 'feature-actions', host);
-        var label = node('label', I18n.t('Nom du profil'), '', form);
-        var input = node('input', null, 'feature-input', label);
-        input.type = 'text'; input.maxLength = 24; input.value = viewer.name;
-        input.setAttribute('aria-label', I18n.t('Nom du profil'));
-        control(input);
-        button(I18n.t('Renommer'), function () {
-            var name = input.value.trim().slice(0, 24);
-            if (name) { App.updateViewer({ name: name }); App.showProfiles(); }
-        }, form);
-        button(I18n.t('Créer un profil avec ce nom'), function () {
-            var id = App.addViewer(input.value);
-            if (id) { App.closeFeature(false); App.switchViewer(id); }
-        }, form);
-        node('p', I18n.t('Chaque profil conserve ses reprises, favoris, recherches et séries suivies. Les profils sont enregistrés sur cet appareil.'), 'feature-muted', host);
-        focusAt(keepFocus);
+        if (!boot) {
+            button(I18n.t('Profils'), function () {
+                App.closeFeature(false);
+                if (typeof App.showSettings === 'function') {
+                    App.showSettings();
+                    App.openSettingsDestination('profile');
+                }
+            });
+        }
+        focusAt(currentIndex);
     };
 
-    /* Visible actions replace the former long-press shortcuts. */
+    App.showProfileManage = function () {
+        if (typeof App.showSettings === 'function') {
+            App.showSettings();
+            App.openSettingsDestination('profile');
+            return;
+        }
+        App.showProfilePicker({ boot: false });
+    };
+
+    App.showProfiles = function () {
+        App.showProfilePicker({ boot: false });
+    };
+
     App.showItemActions = function (item, opts) {
         opts = opts || {};
         /* Live TV never pauses on an intermediate menu. */
@@ -12526,7 +14587,7 @@ var App = App || {};
         if (!playable) {
             node('p', I18n.t('Ce contenu n’est plus disponible, mais il peut être retiré de la liste.'), 'feature-muted', host);
         }
-        focusAt(1);
+        focusAt(0);
         host.scrollTop = 0;
     };
 
@@ -12551,24 +14612,25 @@ var App = App || {};
         }
         if (!isSeries) {
             var entry = App.getResumeEntry(item);
-            button(App.shouldOfferResume(entry) ? I18n.t('Reprendre') : I18n.t('Lire'), function () { start(item, null, entry); }, actions);
+            button(App.shouldOfferResume(entry) ? I18n.t('Reprendre') : I18n.t('Lire'), function () { start(item, null, entry); }, actions, 'play');
         } else {
             var primaryEpisode = null, primarySeason = null, primaryEntry = null;
             var primaryButton = button(I18n.t('Chargement des épisodes…'), function () {
                 if (primaryEpisode) { start(primaryEpisode, primarySeason, primaryEntry); }
-            }, actions);
+            }, actions, 'play');
             primaryButton.disabled = true;
             var seriesFavorite = App.isFavoriteSeries && App.isFavoriteSeries(item);
             var favoriteButton = button(seriesFavorite ? I18n.t('Retirer des favoris') : I18n.t('Ajouter aux favoris'), function () {
                 App.toggleFavoriteSeries(item);
                 App.showDetails(item);
-            }, actions);
+            }, actions, 'favorite');
             if (seriesFavorite) { favoriteButton.classList.add('is-destructive'); }
-            button(App.isFollowedSeries(item) ? I18n.t('✓ Série suivie — retirer') : I18n.t('+ Suivre cette série'), function () {
+            var followed = App.isFollowedSeries(item);
+            button(followed ? I18n.t('Série suivie — retirer') : I18n.t('Suivre cette série'), function () {
                 App.toggleFollowSeries(item);
                 if (seasons && App.isFollowedSeries(item)) { App.applyFollowedSeasons(item, seasons); }
                 App.showDetails(item);
-            }, actions);
+            }, actions, followed ? 'check' : 'add');
         }
         function render(details) {
             if (!valid()) { return; }
@@ -12577,8 +14639,7 @@ var App = App || {};
             if (details.originalLanguage) { item.originalLanguage = details.originalLanguage; }
             var picture = details.poster || item.logo;
             if (/^https?:\/\//i.test(picture || '')) {
-                var imageClass = 'detail-image is-poster';
-                var img = node('img', null, imageClass, body);
+                var img = node('img', null, 'detail-image', body);
                 img.alt = ''; img.width = 300; img.height = 450;
                 img.onerror = function () { this.style.display = 'none'; };
                 if (App.loadHomeCardImage) {
@@ -12586,12 +14647,13 @@ var App = App || {};
                     App.loadHomeCardImage(body);
                 } else { img.src = picture; }
             }
-            node('p', [details.year, details.duration, details.genre, details.rating ? I18n.t('Note : {rating}', { rating: details.rating }) : ''].filter(Boolean).join(' · '), 'detail-meta', body);
-            node('p', details.plot || I18n.t('Synopsis non fourni par la source.'), 'detail-plot', body);
-            if (details.cast) { node('p', I18n.t('Avec : {cast}', { cast: details.cast }), '', body); }
-            if (details.director) { node('p', I18n.t('Réalisation : {director}', { director: details.director }), '', body); }
-            if (details.originalLanguage) { node('p', I18n.t('Langue originale : {language}', { language: details.originalLanguage }), '', body); }
-            node('p', I18n.t('{viewer} · {preset} · selon les pistes disponibles', { viewer: App.currentViewer().name, preset: App.viewerPresetLabel() }), 'feature-muted', body);
+            var summary = node('div', null, 'detail-summary', body);
+            node('p', [details.year, details.duration, details.genre, details.rating ? I18n.t('Note : {rating}', { rating: details.rating }) : ''].filter(Boolean).join(' · '), 'detail-meta', summary);
+            node('p', details.plot || I18n.t('Synopsis non fourni par la source.'), 'detail-plot', summary);
+            if (details.cast) { node('p', I18n.t('Avec : {cast}', { cast: details.cast }), '', summary); }
+            if (details.director) { node('p', I18n.t('Réalisation : {director}', { director: details.director }), '', summary); }
+            if (details.originalLanguage) { node('p', I18n.t('Langue originale : {language}', { language: details.originalLanguage }), '', summary); }
+            node('p', I18n.t('{viewer} · {preset} · selon les pistes disponibles', { viewer: App.currentViewer().name, preset: App.viewerPresetLabel() }), 'feature-muted', summary);
         }
         function renderSeasons(loaded) {
             if (!valid()) { return; }
@@ -12624,7 +14686,14 @@ var App = App || {};
             var episodeArea = node('div', null, 'detail-episodes', host);
             var actionControls = controls.slice();
             var seasonControlCount;
+            var seasonButtons = [];
             function chooseSeason(season, keepCurrentFocus, page) {
+                seasonButtons.forEach(function (choice) {
+                    var selected = choice.season === season;
+                    choice.button.setAttribute('aria-pressed', String(selected));
+                    if (selected) { choice.button.setAttribute('data-ui-icon', 'check'); }
+                    else { choice.button.removeAttribute('data-ui-icon'); }
+                });
                 controls = controls.slice(0, seasonControlCount);
                 episodeArea.textContent = '';
                 page = page || 0;
@@ -12634,27 +14703,30 @@ var App = App || {};
                 if (episodes.length > pageSize) {
                     node('p', I18n.t('Épisodes {from} — {to} / {total}', { from: page * pageSize + 1, to: Math.min(episodes.length, (page + 1) * pageSize), total: episodes.length }), 'feature-muted', episodeArea);
                 }
-                if (page > 0) { button(I18n.t('← Épisodes précédents'), function () { chooseSeason(season, false, page - 1); }, episodeArea); }
+                if (page > 0) { button(I18n.t('Épisodes précédents'), function () { chooseSeason(season, false, page - 1); }, episodeArea, 'previous'); }
                 if (App.beginResumeSnap) { App.beginResumeSnap(); }
                 episodes.slice(page * pageSize, (page + 1) * pageSize).forEach(function (episode) {
                     var rec = App.getResumeEntry(episode);
-                    button((rec && rec.done ? I18n.t('✓ Vu · {name}', { name: episode.name }) : rec && rec.pos > 0 ? I18n.t('Reprendre · {name}', { name: episode.name }) : episode.name),
-                        function () { start(episode, season); }, episodeArea);
+                    button((rec && rec.done ? I18n.t('Vu · {name}', { name: episode.name }) : rec && rec.pos > 0 ? I18n.t('Reprendre · {name}', { name: episode.name }) : episode.name),
+                        function () { start(episode, season); }, episodeArea, rec && rec.done ? 'check' : 'play');
                 });
                 if (App.endResumeSnap) { App.endResumeSnap(); }
                 if ((page + 1) * pageSize < episodes.length) {
-                    button(I18n.t('Épisodes suivants →'), function () { chooseSeason(season, false, page + 1); }, episodeArea);
+                    button(I18n.t('Épisodes suivants'), function () { chooseSeason(season, false, page + 1); }, episodeArea, 'next');
                 }
                 if (!keepCurrentFocus) { focusAt(seasonControlCount + (page > 0 ? 1 : 0)); }
             }
             function seasonPage(from, keepFocus) {
                 area.textContent = '';
+                seasonButtons = [];
                 controls = actionControls.slice();
-                if (from > 0) { button(I18n.t('← Saisons précédentes'), function () { seasonPage(Math.max(0, from - 12), false); }, area); }
+                if (from > 0) { button(I18n.t('Saisons précédentes'), function () { seasonPage(Math.max(0, from - 12), false); }, area, 'previous'); }
                 loaded.slice(from, from + 12).forEach(function (season) {
-                    button(season.name.replace(/^Season\b/, I18n.t('Saison')), function () { chooseSeason(season, false); }, area);
+                    var choice = button(season.name.replace(/^Season\b/, I18n.t('Saison')),
+                        function () { chooseSeason(season, false); }, area);
+                    seasonButtons.push({ season: season, button: choice });
                 });
-                if (from + 12 < loaded.length) { button(I18n.t('Saisons suivantes →'), function () { seasonPage(from + 12, false); }, area); }
+                if (from + 12 < loaded.length) { button(I18n.t('Saisons suivantes'), function () { seasonPage(from + 12, false); }, area, 'next'); }
                 seasonControlCount = controls.length;
                 if (loaded[from]) { chooseSeason(loaded[from], keepFocus); }
             }
@@ -12662,7 +14734,7 @@ var App = App || {};
             focusAt(focus);
         }
         var c = App.xtreamCreds;
-        if (!c || !c.base) { render({}); focusAt(1); return; }
+        if (!c || !c.base) { render({}); focusAt(isSeries ? 1 : 0); return; }
         function fail() {
             if (!valid()) { return; }
             render({});
@@ -12671,66 +14743,175 @@ var App = App || {};
         }
         if (isSeries) { cancelDetails = Xtream.getSeriesInfo(c.base, c.username, c.password, item.seriesId, renderSeasons, fail); }
         else { cancelDetails = Xtream.getVodDetails(c.base, c.username, c.password, item.id || item.streamId, render, fail); }
-        focusAt(1);
+        focusAt(controls[0].disabled ? 1 : 0);
     };
 
-    App.guideChannels = function (favoritesOnly, nowOnly) {
-        var channels = favoritesOnly ? App.listFavoriteChannels() : App.catalogItems('live');
+    App.guideChannels = function (favoritesOnly, nowOnly, favorites) {
+        favorites = favorites || App.listFavoriteChannels();
+        var seen = Object.create(null);
+        var channels = favoritesOnly ? favorites : favorites.concat(App.catalogItems('live'));
         return channels.filter(function (ch) {
-            if (!ch || !ch.url || App.isGroupHeader(ch)) { return false; }
+            if (!ch || !ch.url || App.isGroupHeader(ch) || seen[ch.url]) { return false; }
+            seen[ch.url] = true;
             var nn = nowOnly ? EPG.nowNext(ch.id) : null;
             return !nowOnly || !!(nn && nn.now);
         });
     };
-    App.showLiveGuide = function (state) {
+
+    function focusGuideControl(key) {
+        for (var i = 0; i < controls.length; i++) {
+            if (controls[i].getAttribute('data-guide-control') === key) { focusAt(i); return true; }
+        }
+        return false;
+    }
+
+    function moveGuideFocus(key, current) {
+        if (!current) { return; }
+        var id = current.getAttribute('data-guide-control');
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
+        var back = key === App.KEY.LEFT || key === App.KEY.UP;
+        if (focus < guide.toolbarSize) {
+            guide.toolbarFocus = id;
+            if (horizontal) {
+                focusAt(Math.max(0, Math.min(guide.toolbarSize - 1, focus + (back ? -1 : 1))));
+            } else if (key === App.KEY.UP) {
+                if (App.isShellGuide()) { App.focusShellRail(); }
+            } else { focusGuideControl('channel-0'); }
+            return;
+        }
+        var row = focus - guide.toolbarSize;
+        if (row >= guide.visibleCount) {
+            if (horizontal) { focusGuideControl(back ? 'previous-page' : 'next-page'); }
+            else if (back) { focusGuideControl('channel-' + (guide.visibleCount - 1)); }
+            return;
+        }
+        if (horizontal) {
+            guide.offset = Math.max(0, Math.min(12, guide.offset + (back ? -2 : 2)));
+            App.showLiveGuide(guide, id);
+        } else if (row === 0 && back) {
+            focusGuideControl(guide.toolbarFocus || 'favorites');
+        } else if (row + 1 === guide.visibleCount && !back) {
+            if (!focusGuideControl('next-page')) { focusGuideControl('previous-page'); }
+        } else { focusAt(focus + (back ? -1 : 1)); }
+    }
+
+    App.showLiveGuide = function (state, focusKey) {
+        var playing = App.uiState === 'watch' ? App.playingItem() : null;
         state = state || { start: 0, offset: 0, favorites: false, now: false };
+        var opening = !App.isShellGuide();
         var host = surface(I18n.t('Guide TV'), 'guide');
+        if (opening && App.isShellGuide()) {
+            App.homeFocus.zone = 'content';
+            App.updateRailFocusUi();
+        }
         guide = state;
         var toolbar = node('div', null, 'feature-actions', host);
-        button(I18n.t('Favoris : {state}', { state: state.favorites ? I18n.t('oui') : I18n.t('non') }), function () {
-            state.favorites = !state.favorites; state.start = 0; App.showLiveGuide(state);
-        }, toolbar);
-        button(state.now ? I18n.t('Programmes en cours : oui') : I18n.t('Programmes en cours : tous'), function () {
-            state.now = !state.now; state.start = 0; state.offset = 0; App.showLiveGuide(state);
-        }, toolbar);
-        button(I18n.t('Chaîne précédente'), function () {
+        function guideButton(id, label, action, icon, parent) {
+            var el = button(label, action, parent || toolbar, icon);
+            el.setAttribute('data-guide-control', id);
+            return el;
+        }
+        guideButton('favorites', I18n.t('Favoris'), function () {
+            state.favorites = !state.favorites;
+            state.start = 0;
+            App.showLiveGuide(state, 'favorites');
+        }, 'favorite').setAttribute('aria-pressed', String(state.favorites));
+        guideButton('now-only', I18n.t('Programmes en cours'), function () {
+            state.now = !state.now;
+            state.start = 0;
+            state.offset = 0;
+            App.showLiveGuide(state, 'now-only');
+        }, 'live').setAttribute('aria-pressed', String(state.now));
+        guideButton('earlier', I18n.t('2 h'), function () {
+            state.offset = Math.max(0, state.offset - 2);
+            App.showLiveGuide(state, 'earlier');
+        }, 'previous');
+        guideButton('now', I18n.t('Maintenant'), function () {
+            state.offset = 0;
+            App.showLiveGuide(state, 'now');
+        }, 'guide');
+        guideButton('later', I18n.t('+ 2 h'), function () {
+            state.offset = Math.min(12, state.offset + 2);
+            App.showLiveGuide(state, 'later');
+        }, 'next');
+        guideButton('previous-live', I18n.t('Chaîne précédente'), function () {
             var previous = App.previousLive;
             if (!previous) { App.toast(I18n.t('Aucune chaîne précédente')); return; }
-            App.closeFeature(false); App.playItem(previous, 'live');
-        }, toolbar);
-        button(I18n.t('← 2 h'), function () { state.offset = Math.max(0, state.offset - 2); App.showLiveGuide(state); }, toolbar);
-        button(I18n.t('Maintenant'), function () { state.offset = 0; App.showLiveGuide(state); }, toolbar);
-        button(I18n.t('+ 2 h →'), function () { state.offset = Math.min(12, state.offset + 2); App.showLiveGuide(state); }, toolbar);
-        var channels = App.guideChannels(state.favorites, state.now);
-        state.count = channels.length;
-        var from = Date.now() + state.offset * 3600000;
+            App.closeFeature(false);
+            App.playItem(previous, 'live');
+        }, 'live');
+        state.toolbarSize = controls.length;
+
+        var favorites = App.listFavoriteChannels();
+        var channels = App.guideChannels(state.favorites, state.now, favorites);
+        var viewportHeight = window.innerHeight || 1080;
+        var pageSize = viewportHeight <= 580 ? 2 : (viewportHeight <= 800 ? 4 : 8);
+        if (playing) {
+            for (var i = 0; i < channels.length; i++) {
+                if (channels[i].url !== playing.url) { continue; }
+                state.start = i;
+                focusKey = 'channel-' + (i % pageSize);
+                break;
+            }
+        }
+        state.start = Math.floor(Math.min(state.start, Math.max(0, channels.length - 1)) / pageSize) * pageSize;
+        var now = Date.now();
+        var from = now + state.offset * 3600000;
         var until = from + 7200000;
-        node('p', I18n.t('{from} — {to} · OK : regarder · ← → : horaires · ↑ ↓ : chaînes', { from: EPG.fmtTime(from), to: EPG.fmtTime(until) }), 'feature-muted', host);
-        if (!channels.length) { node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host); }
-        channels.slice(state.start, state.start + 8).forEach(function (ch) {
-            var row = button('', function () { App.closeFeature(false); App.playItem(ch, 'live'); }, host);
+        var hours = node('div', null, 'guide-hours feature-muted', host);
+        node('span', EPG.fmtTime(from), '', hours);
+        node('span', EPG.fmtTime(from + 3600000), '', hours);
+        node('span', EPG.fmtTime(until), '', hours);
+        if (!channels.length) {
+            node('p', I18n.t('Aucune chaîne pour ce filtre. Désactivez-le pour afficher toutes les chaînes.'), '', host);
+        }
+        var visible = channels.slice(state.start, state.start + pageSize);
+        state.visibleCount = visible.length;
+        var favoriteUrls = Object.create(null);
+        favorites.forEach(function (ch) { favoriteUrls[ch.url] = true; });
+        visible.forEach(function (ch, index) {
+            var row = guideButton('channel-' + index, '', function () {
+                App.closeFeature(false);
+                App.playItem(ch, 'live', { liveFavorites: state.favorites });
+            }, null, host);
             row.classList.add('guide-row');
-            row.setAttribute('data-guide-channel', '1');
-            node('span', App.displayCatalogTitle(ch.name), 'guide-channel', row);
+            var channel = node('span', App.displayCatalogTitle(ch.name), 'guide-channel', row);
+            if (favoriteUrls[ch.url]) { channel.setAttribute('data-ui-icon', 'favorite'); }
             var timeline = node('span', null, 'guide-timeline', row);
             var programs = EPG.schedule(ch.id).filter(function (p) { return p.stop > from && p.start < until; });
             if (!programs.length) { node('span', I18n.t('Programme non renseigné'), 'guide-empty', timeline); }
             programs.forEach(function (p) {
                 var cell = node('span', EPG.fmtTime(p.start) + ' ' + p.title, 'guide-program', timeline);
+                if (p.start <= now && p.stop > now) { cell.classList.add('is-current'); }
                 cell.style.left = (Math.max(0, p.start - from) / 7200000 * 100) + '%';
                 cell.style.width = ((Math.min(until, p.stop) - Math.max(from, p.start)) / 7200000 * 100) + '%';
                 cell.title = p.title;
             });
         });
-        if (state.start > 0) { button(I18n.t('↑ Chaînes précédentes'), function () { state.start = Math.max(0, state.start - 8); App.showLiveGuide(state); }); }
-        if (state.start + 8 < channels.length) { button(I18n.t('↓ Chaînes suivantes'), function () { state.start += 8; App.showLiveGuide(state); }); }
-        focusAt(channels.length ? 7 : 1);
+        var pager = node('div', null, 'guide-pager', host);
+        if (state.start > 0) {
+            guideButton('previous-page', I18n.t('Chaînes précédentes'), function () {
+                state.start -= pageSize;
+                App.showLiveGuide(state, 'channel-' + (pageSize - 1));
+            }, 'up', pager);
+        }
+        if (state.start + pageSize < channels.length) {
+            guideButton('next-page', I18n.t('Chaînes suivantes'), function () {
+                state.start += pageSize;
+                App.showLiveGuide(state, 'channel-0');
+            }, 'down', pager);
+        }
+        if (App.isShellGuide() && App.isShellRailFocused()) { return; }
+        if (!focusGuideControl(focusKey || 'channel-0') && !focusGuideControl('channel-0')) { focusAt(0); }
     };
+
     App.refreshVisibleGuide = function () {
         if (App.uiState !== 'feature' || surfaceType !== 'guide' || !guide) { return; }
+        var current = controls[focus];
+        var railFocused = App.isShellGuide() && App.isShellRailFocused();
         var previousFocus = focus;
-        App.showLiveGuide(guide);
-        focusAt(previousFocus);
+        App.showLiveGuide(guide, current && current.getAttribute('data-guide-control'));
+        if (railFocused) { focus = Math.min(previousFocus, controls.length - 1); }
     };
 })(App);
 
@@ -12743,20 +14924,187 @@ var App = App || {};
 
     
 
+    var guideKeyCode;
+
     App.registerTvKeys = function () {
         if (typeof tizen === 'undefined' || !tizen.tvinputdevice) { return; }
         var names = [
             'ChannelUp', 'ChannelDown',
             'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop',
-            'MediaRewind', 'MediaFastForward', 'Info'
+            'MediaRewind', 'MediaFastForward', 'Info', 'Guide'
         ];
         for (var i = 0; i < names.length; i++) {
             try { tizen.tvinputdevice.registerKey(names[i]); } catch (e) {}
         }
+        try {
+            var guideKey = tizen.tvinputdevice.getKey('Guide');
+            if (guideKey) { guideKeyCode = guideKey.code; }
+        } catch (e) {}
+    }
+
+    var browseHold = null;
+    var categoryHold = null;
+
+    function categoryAtLeftEdge() {
+        var f = App.homeFocus;
+        if (App.uiState !== 'browse' || App.listLevel !== 'categories' || !f ||
+            f.zone !== 'content' || f.itemIndex !== 0 || App.sectionGuideEntryFocused) { return null; }
+        var row = App.homeRows && App.homeRows[f.rowIndex];
+        return row && row.categoryId != null ? row : null;
+    }
+
+    function handleCategoryHold(e) {
+        if (e.keyCode !== App.KEY.LEFT) {
+            if (categoryHold) { clearTimeout(categoryHold); }
+            return false;
+        }
+        if (categoryHold) {
+            e.preventDefault();
+            return true;
+        }
+        var row = categoryAtLeftEdge();
+        if (!row || e.repeat) { return false; }
+        e.preventDefault();
+        App.clearBrowseHold();
+        categoryHold = setTimeout(function () {
+            if (categoryAtLeftEdge() === row) { App.openContentList(row.categoryId, 0); }
+        }, 550);
+        return true;
+    }
+
+    function focusedPoster() {
+        var row, card, f;
+        if (App.uiState === 'search' && !App.searchEditing &&
+            !(App.isShellRailFocused && App.isShellRailFocused())) {
+            f = App.searchShellFocus;
+            row = f && f.zone === 'content' && App.searchRows[f.rowIndex];
+        } else if (App.uiState === 'browse' && !App.liveGuideEntryFocused && !App.sectionGuideEntryFocused &&
+            !(App.isShellRailFocused && App.isShellRailFocused())) {
+            if (App.isHomeDash && App.isHomeDash()) {
+                f = App.homeFocus;
+                row = f && f.zone === 'content' && App.homeRows[f.rowIndex];
+            } else if (App.isPosterBrowse && App.isPosterBrowse()) {
+                card = App.posterSource && App.posterSource[App.focusedIndex];
+            }
+        }
+        if (row) { card = row.items[f.itemIndex]; }
+        if (!card) { return null; }
+        var item = card.item || card;
+        if (card.kind === 'continue' && card.entry) { return card; }
+        return item && (item.kind === 'live' || item.kind === 'vod' || item.kind === 'series') ? item : null;
+    }
+
+    function stillOnPoster(hold) {
+        if (App.uiState !== hold.state) { return false; }
+        var item = focusedPoster();
+        if (!item || item.kind !== hold.item.kind) { return false; }
+        if (item.kind === 'continue') { return item.entry.key === hold.item.entry.key; }
+        return item === hold.item || (item.id != null && item.id === hold.item.id);
+    }
+
+    App.clearBrowseHold = function () {
+        if (!browseHold) { return; }
+        clearTimeout(browseHold.timer);
+        browseHold.cancelled = true;
+    };
+
+    App.resetBrowseHold = function () {
+        App.clearBrowseHold();
+        browseHold = null;
+        if (categoryHold) {
+            clearTimeout(categoryHold);
+            categoryHold = null;
+        }
+    };
+
+    App.onBrowseHoldKeyUp = function (e) {
+        if (e.keyCode === App.KEY.LEFT && categoryHold) {
+            clearTimeout(categoryHold);
+            categoryHold = null;
+            e.preventDefault();
+            return;
+        }
+        if (e.keyCode !== App.KEY.ENTER || !browseHold) { return; }
+        var hold = browseHold;
+        var activate = !hold.cancelled && stillOnPoster(hold);
+        App.resetBrowseHold();
+        e.preventDefault();
+        if (!activate) { return; }
+        if (App.uiState === 'search') { App.onSearchKeys(e); }
+        else { App.onBrowseKeys(e); }
+    };
+
+    function togglePosterSave(hold) {
+        var item = hold.item;
+        if (item.kind === 'continue') {
+            if (App.removeContinueEntry(item.entry)) { App.renderList(); }
+            return;
+        }
+        var added;
+        if (item.kind === 'live') {
+            added = App.toggleFavoriteChannel(item);
+        } else if (item.kind === 'vod') {
+            if (item.id == null) { return; }
+            added = App.toggleWatchLater(item);
+            App.toast(added ? I18n.t('Ajouté à la liste à regarder') : I18n.t('Retiré de la liste à regarder'));
+        } else {
+            var seriesId = App.seriesIdFromItem(item);
+            var followed = App.getFollowedSeriesEntry(seriesId);
+            var retry = followed && (!followed.seenIds.length || App.hasDismissedSeriesContinue(seriesId));
+            added = retry || App.toggleFollowSeries(item);
+            if (added) { App.addFollowedSeriesToContinue(item); }
+        }
+
+        var shelfChanged = App.listLevel === 'types' ||
+            (App.listLevel === 'categories' && item.kind !== 'series' && App.contentType === item.kind);
+        if (App.uiState === 'browse' && shelfChanged) { App.renderHomeDash(item); }
+        var card = document.activeElement;
+        if (card && stillOnPoster(hold)) {
+            var art = card.querySelector('.home-card-art');
+            if (art) { App.updatePosterSavedBadge(art, item, added); }
+        }
+    }
+
+    function handleBrowseHold(e) {
+        if (e.keyCode !== App.KEY.ENTER) {
+            App.clearBrowseHold();
+            return false;
+        }
+        if (browseHold) {
+            e.preventDefault();
+            return true;
+        }
+        var item = focusedPoster();
+        if (!item) { return false; }
+        e.preventDefault();
+        if (e.repeat) { return true; }
+        var hold = { item: item, state: App.uiState, cancelled: false };
+        browseHold = hold;
+        hold.timer = setTimeout(function () {
+            if (!hold.cancelled && stillOnPoster(hold)) {
+                App.clearBrowseHold();
+                togglePosterSave(hold);
+            }
+        }, 550);
+        return true;
     }
 
     App.onKeyDown = function (e) {
-        if (App.uiState === 'feature') { App.onFeatureKeys(e); return; }
+        if ((e.key === 'Guide' || (guideKeyCode && e.keyCode === guideKeyCode)) &&
+            (App.uiState === 'watch' || (App.uiState === 'browse' && App.contentType === 'live')) &&
+            !App.isSeekablePlaying() && App.showLiveGuide) {
+            App.showLiveGuide();
+            e.preventDefault();
+            return;
+        }
+        if (handleCategoryHold(e) || handleBrowseHold(e)) { return; }
+        if (App.uiState === 'feature') {
+            if (App.isShellGuide && App.isShellGuide() && App.isShellRailFocused()) {
+                App.onShellRailKeys(e);
+            } else { App.onFeatureKeys(e); }
+            return;
+        }
+        if (App.uiState === 'wizard') { App.onWizardKeys(e); return; }
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
         if (App.uiState === 'resume') { App.onResumeKeys(e); return; }
         if (App.uiState === 'nextEpisode') { App.onNextEpisodeKeys(e); return; }
@@ -12788,11 +15136,27 @@ var App = App || {};
         App.onWatchKeys(e);
     }
 
-    App.clearBrowseHold = function () {
-        /* Kept as a compatibility no-op for surfaces that cancel browse input. */
-    };
-
     App.onBrowseKeys = function (e) {
+        if (App.liveGuideEntryFocused && App.isLivePosterBrowse && App.isLivePosterBrowse()) {
+            if (e.keyCode === App.KEY.UP) {
+                App.liveGuideEntryFocused = false;
+                App.focusShellRail();
+            } else if (e.keyCode === App.KEY.DOWN || e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT) {
+                App.liveGuideEntryFocused = false;
+                App.updateListClasses();
+                if (e.keyCode !== App.KEY.DOWN) {
+                    App.movePosterFocus(0, e.keyCode === App.KEY.LEFT ? -1 : 1);
+                }
+            } else if (e.keyCode === App.KEY.ENTER) {
+                App.liveGuideEntryFocused = false;
+                App.showLiveGuide();
+            } else if (e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
+                App.liveGuideEntryFocused = false;
+                App.focusShellRail();
+            }
+            e.preventDefault();
+            return;
+        }
         if (App.usesBrowseShell && App.usesBrowseShell() &&
             App.isShellRailFocused && App.isShellRailFocused() &&
             typeof App.onShellRailKeys === 'function') {
@@ -12808,26 +15172,24 @@ var App = App || {};
         if (App.isPosterBrowse()) {
             switch (e.keyCode) {
                 case App.KEY.UP:
-                    App.movePosterFocus(-1, 0);
+                    if (App.usesBrowseShell && App.usesBrowseShell() &&
+                        App.focusedIndex < App.posterCols()) {
+                        if (App.isLivePosterBrowse && App.isLivePosterBrowse() &&
+                            App.focusLiveGuideEntry) { App.focusLiveGuideEntry(); }
+                        else { App.focusShellRail(); }
+                    } else {
+                        App.movePosterFocus(-1, 0);
+                    }
                     e.preventDefault();
                     break;
                 case App.KEY.DOWN:
                     App.movePosterFocus(1, 0);
                     e.preventDefault();
                     break;
-                case App.KEY.LEFT: {
-                    var cols = App.POSTER_COLS || 7;
-                    if (App.usesBrowseShell && App.usesBrowseShell() &&
-                        (App.focusedIndex % cols) === 0 &&
-                        typeof App.focusShellRail === 'function') {
-                        App.focusShellRail();
-                        e.preventDefault();
-                        break;
-                    }
+                case App.KEY.LEFT:
                     App.movePosterFocus(0, -1);
                     e.preventDefault();
                     break;
-                }
                 case App.KEY.RIGHT:
                     App.movePosterFocus(0, 1);
                     e.preventDefault();
@@ -12863,6 +15225,11 @@ var App = App || {};
                     e.preventDefault();
                     break;
                 }
+                if (App.focusedIndex === 0 && App.usesBrowseShell && App.usesBrowseShell()) {
+                    App.focusShellRail();
+                    e.preventDefault();
+                    break;
+                }
                 App.focusedIndex = Math.max(0, App.focusedIndex - 1);
                 if (typeof App.scheduleUi === 'function') {
                     App.scheduleUi(function () { App.updateListClasses(); });
@@ -12891,10 +15258,9 @@ var App = App || {};
                     e.preventDefault();
                     break;
                 }
-                /* Shell: LEFT → rail (BACK remonte d’un niveau). */
+                /* In the top-tab shell, LEFT stays in the list. */
                 if (App.usesBrowseShell && App.usesBrowseShell() &&
                     typeof App.focusShellRail === 'function') {
-                    App.focusShellRail();
                     e.preventDefault();
                     break;
                 }
@@ -12949,7 +15315,7 @@ var App = App || {};
          *   Play/Pause→ pause/play only (media keys + Space)
          *   VOD overlay (2 rows): timeline scrub (default) · Aspect | Audio & ST
          *     ▲▼      → timeline ↔ bottom row · ◀▶ scrub on timeline / toggle bottom
-         *   Live overlay: ◀▶ Aspect ↔ Audio ↔ Favori · ▼ guide
+         *   Live overlay: ◀▶ Guide ↔ Aspect ↔ Audio ↔ Favori · ▼ guide
          *   Arrows    → if overlay closed, open it (no blind seek)
          *   BACK      → 1) close overlay/info if open · 2) stop + catalogue
          *               (safer two-step; not single-shot quit)
@@ -12959,9 +15325,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
-                    } else if (App.moveVodFocus(-1)) {
-                        App.bumpVodControls();
                     } else {
+                        App.moveVodFocus(-1);
                         App.bumpVodControls();
                     }
                 } else {
@@ -13038,20 +15403,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
-                    } else if (App.vodFocus === 'subs') {
-                        App.showTracksPanel();
-                    } else if (App.vodFocus === 'follow') {
-                        if (typeof App.toggleFollowPlayingSeries === 'function') {
-                            App.toggleFollowPlayingSeries();
-                        }
-                        App.bumpVodControls();
-                    } else if (App.vodFocus === 'aspect') {
-                        App.cycleAspectFromOverlay();
-                        App.bumpVodControls();
-                    } else if (App.scrubTargetSec != null) {
-                        App.confirmVodScrub();
                     } else {
-                        App.bumpVodControls();
+                        App.activateVodAction();
                     }
                 } else if (App.isWatchOverlayOpen()) {
                     App.activateInfoAction();
@@ -13091,12 +15444,12 @@ var App = App || {};
                 break;
             case App.KEY.CH_UP:
             case App.KEY.PAGE_UP:
-                App.zap(1);
+                if (!App.isSeekablePlaying()) { App.zap(1); }
                 e.preventDefault();
                 break;
             case App.KEY.CH_DOWN:
             case App.KEY.PAGE_DOWN:
-                App.zap(-1);
+                if (!App.isSeekablePlaying()) { App.zap(-1); }
                 e.preventDefault();
                 break;
         }
@@ -13158,40 +15511,54 @@ var App = App || {};
         }
     }
 
+    function moveSettingsFocus(key) {
+        var items = App.settingsFocusables;
+        var from = items[App.settingsFocus].getBoundingClientRect();
+        var horizontal = key === App.KEY.LEFT || key === App.KEY.RIGHT;
+        var forward = key === App.KEY.RIGHT || key === App.KEY.DOWN;
+        /* Subpixel tolerance: zero-gap rows can overlap < 1px after layout
+         * rounding, which would misclassify the adjacent row as same-row. */
+        var EPS = 0.5;
+        var best = -1, nearest = Infinity, alignment = Infinity;
+        items.forEach(function (item, index) {
+            if (item.disabled || index === App.settingsFocus) { return; }
+            var rect = item.getBoundingClientRect();
+            if (!rect.width || !rect.height) { return; }
+            var sameRow = rect.top < from.bottom - EPS && rect.bottom > from.top + EPS;
+            if (sameRow !== horizontal) { return; }
+            var distance = horizontal ? rect.left - from.left : rect.top - from.top;
+            if (!forward) { distance = -distance; }
+            var offset = Math.abs(rect.left - from.left);
+            if (distance > 0 && (distance < nearest || (distance === nearest && offset < alignment))) {
+                best = index;
+                nearest = distance;
+                alignment = offset;
+            }
+        });
+        if (best >= 0) { App.setSettingsFocus(best); }
+        else if (key === App.KEY.UP && App.usesBrowseShell()) {
+            App.focusShellRail(App.currentShellRailIndex());
+            App.updateSettingsFocusClasses();
+        }
+    }
+
     App.onSettingsKeys = function (e) {
         switch (e.keyCode) {
             case App.KEY.UP:
-                if (App.settingsEditing) { App.blurSettingsInputs(); App.updateSettingsFocusClasses(); }
-                App.setSettingsFocus(App.settingsFocus - 1);
-                e.preventDefault();
-                break;
             case App.KEY.DOWN:
-                if (App.settingsEditing) { App.blurSettingsInputs(); App.updateSettingsFocusClasses(); }
-                App.setSettingsFocus(App.settingsFocus + 1);
-                e.preventDefault();
-                break;
             case App.KEY.LEFT:
-                if (App.settingsEditing) {
-                    /* Native caret movement inside an input, including TV keyboards. */
-                    break;
-                }
-                if (App.usesBrowseShell && App.usesBrowseShell() &&
-                    typeof App.focusShellRail === 'function') {
-                    App.focusShellRail(typeof App.currentShellRailIndex === 'function'
-                        ? App.currentShellRailIndex() : 0);
-                    App.updateSettingsFocusClasses();
-                }
-                e.preventDefault();
-                break;
             case App.KEY.RIGHT:
-                if (!App.settingsEditing) { e.preventDefault(); }
+                if (App.settingsEditing) { break; }
+                moveSettingsFocus(e.keyCode);
+                e.preventDefault();
                 break;
             case App.KEY.ENTER:
                 var el = App.settingsFocusables[App.settingsFocus];
                 if (el === App.$settingSave) { App.saveSettings(); }
                 else if (el === App.$settingRefresh) { App.refreshCatalogFromSettings(); }
-                else if (el === App.$settingCancel) { App.hideSettings(); }
+                else if (el === App.$settingCancel) { App.settingsGoBack(); }
                 else if (el && el === App.$settingLang && App.cycleLanguage) { App.cycleLanguage(); }
+                else if (el === App.$settingPrivacy) { App.showDataPrivacy(); }
                 else if (App.isSettingsInput(el)) {
                     if (App.settingsEditing) {
                         App.blurSettingsInputs();
@@ -13200,17 +15567,14 @@ var App = App || {};
                     } else {
                         App.beginSettingsEdit();
                     }
+                } else if (el && typeof el.click === 'function') {
+                    el.click();
                 }
                 e.preventDefault();
                 break;
             case App.KEY.RETURN:
             case App.KEY.ESC:
-                if (App.settingsEditing) {
-                    App.blurSettingsInputs();
-                    App.updateSettingsFocusClasses();
-                } else {
-                    App.hideSettings();
-                }
+                App.settingsGoBack();
                 e.preventDefault();
                 break;
         }
@@ -13265,6 +15629,41 @@ var App = App || {};
     /* Invalide les callbacks réseau périmés (Save rapide, double boot, etc.). */
     App.catalogLoadGen = 0;
 
+    App.startNetworkMonitor = function () {
+        if (App.networkMonitorStarted) { return; }
+        App.networkMonitorStarted = true;
+        var network = null, listener = null;
+        function update(online) {
+            var previous = App.networkOnline;
+            App.networkOnline = online;
+            var banner = document.getElementById('network-status');
+            if (banner) { banner.classList.toggle('hidden', online); }
+            if (online && previous === false) { App.toast(I18n.t('Connexion réseau rétablie')); }
+        }
+        function check() {
+            try { if (network) { update(network.isConnectedToGateway()); return; } } catch (e) {}
+            if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') { update(navigator.onLine); }
+        }
+        window.addEventListener('offline', function () { update(false); });
+        window.addEventListener('online', check);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { check(); } });
+        try {
+            if (typeof webapis !== 'undefined' && webapis.network) {
+                network = webapis.network;
+                listener = network.addNetworkStateChangeListener(function (state) {
+                    var states = network.NetworkState || {};
+                    if (state === states.INTERNET_DISCONNECTED || state === states.GATEWAY_DISCONNECTED) { update(false); }
+                    else if (state === states.INTERNET_CONNECTED || state === states.GATEWAY_CONNECTED) { update(true); }
+                    else { check(); }
+                });
+            }
+        } catch (eNetwork) {}
+        window.addEventListener('unload', function () {
+            try { if (network && listener !== null) { network.removeNetworkStateChangeListener(listener); } } catch (e) {}
+        });
+        check();
+    };
+
     
 
     App.loadEpg = function () {
@@ -13277,6 +15676,7 @@ var App = App || {};
             if (liveItems[i] && liveItems[i].id) { ids.push(liveItems[i].id); }
         }
         EPG.load(url, ids, function (count) {
+            if (App.refreshLiveProgrammes) { App.refreshLiveProgrammes(); }
             if (App.refreshVisibleGuide) { App.refreshVisibleGuide(); }
             App.toast(I18n.t('Guide TV chargé ({n} chaînes)', { n: count }));
             /* Avoid full menu rebuild — refresh only visible EPG surfaces. */
@@ -13379,15 +15779,15 @@ var App = App || {};
         var gen = ++App.catalogLoadGen;
         if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
         var fingerprint = App.catalogSourceFingerprint();
-        var creds = App.xtreamFromStorage();
+        var creds = opts.source || App.xtreamFromStorage();
         var server = creds.server;
         var user = creds.user;
         var pass = creds.pass;
-        var url = Storage.get(Storage.KEYS.playlistUrl);
+        var url = opts.source ? opts.source.m3u : Storage.get(Storage.KEYS.playlistUrl);
         var displayedProgress = false;
         App.catalogRequestActive = true;
-        var loadOptions = { format: 'ts', incremental: true, onProgress: function (catalog) {
-            if (!stillCurrent() || soft) { return; }
+        var loadOptions = { format: Xtream.liveFormat(), incremental: true, onProgress: function (catalog) {
+            if (!stillCurrent() || soft || opts.source) { return; }
             if (displayedProgress) { App.applyCatalogSoft(catalog); }
             else if (!App.hasCatalogContent()) {
                 App.startFromCatalog(catalog);
@@ -13415,21 +15815,23 @@ var App = App || {};
             };
         }
 
-        function xtreamDone(catalog) {
+        function loaded(catalog) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
             finishRefreshUi();
-            App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft || displayedProgress });
+            if (opts.onLoaded) { opts.onLoaded(catalog); }
+            else { App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft || displayedProgress }); }
         }
 
-        function xtreamFail(err) {
+        function failed(err) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
             finishRefreshUi();
-            App.onCatalogRefreshError(err, { soft: soft });
+            if (opts.onFailure) { opts.onFailure(err); }
+            else { App.onCatalogRefreshError(err, { soft: soft }); }
         }
 
         if (server && user && pass) {
-            if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
-            trackCancellation(Xtream.load(server, user, pass, loadOptions, xtreamDone, xtreamFail));
+            if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+            trackCancellation(Xtream.load(server, user, pass, loadOptions, loaded, failed));
             return;
         }
 
@@ -13440,9 +15842,9 @@ var App = App || {};
             Storage.set(Storage.KEYS.xtreamPass, parsed.password);
             Storage.flush();
             fingerprint = App.catalogSourceFingerprint();
-            if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+            if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
             trackCancellation(Xtream.load(parsed.base, parsed.username, parsed.password, loadOptions,
-                xtreamDone, xtreamFail));
+                loaded, failed));
             return;
         }
 
@@ -13450,15 +15852,15 @@ var App = App || {};
             finishRefreshUi();
             if (!App.hasCatalogContent()) {
                 App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-                App.showSettings();
+                if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+                else { App.showSettings(); }
             }
             return;
         }
 
-        if (!fromHome) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
+        if (!fromHome && !opts.source) { App.toast(I18n.t('Mise à jour du catalogue…'), true); }
         trackCancellation(Playlist.load(url, function (list, epgUrl, cats) {
             if (!stillCurrent()) { finishRefreshUi(); return; }
-            finishRefreshUi();
             var liveItems = [];
             for (var i = 0; i < list.length; i++) {
                 var ch = list[i] || {};
@@ -13479,12 +15881,8 @@ var App = App || {};
                 series: App.emptyBucket(),
                 epgUrl: epgUrl || ''
             });
-            App.onCatalogRefreshDone(fingerprint, catalog, { soft: soft });
-        }, function (err) {
-            if (!stillCurrent()) { finishRefreshUi(); return; }
-            finishRefreshUi();
-            App.onCatalogRefreshError(err, { soft: soft });
-        }));
+            loaded(catalog);
+        }, failed));
     }
 
     /* Actualisation manuelle du catalogue (anti double-trigger). */
@@ -13492,7 +15890,8 @@ var App = App || {};
         if (App.catalogRefreshing) { return; }
         if (!App.catalogSourceFingerprint()) {
             App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-            App.showSettings();
+            if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+            else { App.showSettings(); }
             return;
         }
         App.catalogRefreshing = true;
@@ -13542,8 +15941,11 @@ var App = App || {};
         var fingerprint = App.catalogSourceFingerprint();
 
         if (!fingerprint) {
-            App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
-            App.showSettings();
+            if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
+            else {
+                App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
+                App.showSettings();
+            }
             return;
         }
 
@@ -13613,6 +16015,7 @@ var App = App || {};
             Player.setTimeUpdate(App.onPlayerTimeUpdate);
             Player.setSubtitleHandler(App.setSubtitleText);
             App.registerTvKeys();
+            App.startNetworkMonitor();
             App.bindHomeBrandActions();
             if (typeof App.bindBrowseListClicks === 'function') {
                 App.bindBrowseListClicks();
@@ -13620,8 +16023,19 @@ var App = App || {};
             if (typeof App.bindSearchShellEvents === 'function') {
                 App.bindSearchShellEvents();
             }
+            window.addEventListener('resize', function () {
+                if (App.livePreviewActive) { App.applyLivePreviewDisplayRect(); }
+                if (App.uiState === 'browse' && App.isHomeDash()) {
+                    App.updateHomeFocusUi();
+                    App.loadVisibleHomeImages();
+                } else if (App.uiState === 'browse' && App.isCategoryPosterGrid()) {
+                    App.renderPosterWindow(false);
+                }
+            });
             document.addEventListener('keydown', App.onKeyDown);
+            window.addEventListener('blur', App.resetBrowseHold);
             document.addEventListener('keyup', function (e) {
+                App.onBrowseHoldKeyUp(e);
                 if (e.keyCode === App.KEY.LEFT || e.keyCode === App.KEY.RIGHT ||
                     e.keyCode === App.KEY.MEDIA_REWIND || e.keyCode === App.KEY.MEDIA_FF) {
                     if (typeof App.resetScrubHold === 'function') {
@@ -13630,6 +16044,7 @@ var App = App || {};
                 }
             });
             document.addEventListener('visibilitychange', function () {
+                if (App.dataResetStarted) { return; }
                 if (document.hidden) {
                     if (App.hideNextEpisodePrompt) { App.hideNextEpisodePrompt(true); }
                     App.persistResumePosition(true);
@@ -13643,6 +16058,7 @@ var App = App || {};
                 }
             });
             App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS);
+            App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000);
             Storage.hydrate(function () {
                 try {
                     /* Boot: cache si possible ; refresh réseau seulement sans cache. */
@@ -13663,8 +16079,10 @@ var App = App || {};
     App.setBackgroundSuspended = function (hidden) {
         App.backgroundSuspended = hidden;
         if (hidden) {
+            if (App.resetBrowseHold) { App.resetBrowseHold(); }
             if (App.stopResumeSaveLoop) { App.stopResumeSaveLoop(); }
             clearInterval(App.epgRefreshTimer); App.epgRefreshTimer = null;
+            clearInterval(App.liveProgrammeTimer); App.liveProgrammeTimer = null;
             clearTimeout(App._followRefreshTimer);
             App._followGeneration = (App._followGeneration || 0) + 1;
             App._followRefreshBusy = false;
@@ -13677,6 +16095,8 @@ var App = App || {};
             if (App.stopLivePreview) { App.stopLivePreview(); }
         } else {
             if (!App.epgRefreshTimer) { App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS); }
+            if (!App.liveProgrammeTimer) { App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000); }
+            App.refreshLiveProgrammes();
             if (App.uiState === 'search' && App.runSearchFilter) { App.runSearchFilter(true); }
             if (App.scheduleFollowedSeriesRefresh) { App.scheduleFollowedSeriesRefresh({ rebuildHome: true }); }
             if (!EPG.isLoaded || !EPG.isLoaded()) { App.loadEpg(); }
