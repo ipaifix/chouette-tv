@@ -89,8 +89,8 @@ async function main() {
                     id: 'live-' + (i + 1), categoryId: i < 22 ? 'france' : 'tv', url: base + '/fixture-' + (i + 1) + '.ts',
                     logo: base + '/icon-117.png'
                 })) },
-                vod: { categories: [{ id: 'films', name: 'Films' }], items: [{ kind: 'vod', name: 'Demo Film', id: 'film-1', categoryId: 'films', url: base + '/fixture.mp4', logo: base + '/icon-117.png' }] },
-                series: { categories: [{ id: 'series', name: 'Séries' }], items: [{ kind: 'series', name: 'Demo Series', id: 'series-1', seriesId: 'series-1', categoryId: 'series', logo: base + '/icon-117.png' }] }
+                vod: { categories: [{ id: 'films', name: 'Films' }], items: [{ kind: 'vod', name: 'Demo Film', originalLanguage: 'en', id: 'film-1', categoryId: 'films', url: base + '/fixture.mp4', logo: base + '/icon-117.png' }] },
+                series: { categories: [{ id: 'series', name: 'Séries' }], items: [{ kind: 'series', name: '|FR| Demo Series', id: 'series-1', seriesId: 'series-1', categoryId: 'series', logo: base + '/icon-117.png' }] }
             };
             Storage.set(Storage.KEYS.playlistUrl, base + '/fixture.m3u');
             localStorage.setItem('chouette-tv.catalogCache', JSON.stringify({ v: 1, fingerprint: App.catalogSourceFingerprint(), catalog: cat }));
@@ -147,6 +147,9 @@ async function main() {
         console.log('PASS single-profile boot, wrapped profile grid, exit cancellation and last viewer');
         assert.equal(await page.locator('#home-main').isVisible(), true);
         assert.ok((await page.locator('#home-rows').innerText()).includes('Demo Film'));
+        assert.deepEqual(await page.locator('#home-rows .home-row-title').allInnerTexts(),
+            ['Récemment ajouté dans Séries', 'Récemment ajouté dans Films']);
+        assert.deepEqual(await page.locator('#home-rows .home-card-meta').allInnerTexts(), ['Langue originale : en']);
         console.log('PASS cached live/films/series catalog restores and renders');
 
         const profileLogo = page.locator('[data-rail-id="profile"]');
@@ -263,6 +266,17 @@ async function main() {
         await liveFocus(0, 0);
         await page.keyboard.press('ArrowRight');
         await liveFocus(0, 1);
+        await page.keyboard.press('ArrowRight');
+        await liveFocus(0, 2);
+        await page.keyboard.down('ArrowLeft');
+        await liveFocus(0, 1);
+        await page.keyboard.down('ArrowLeft');
+        await liveFocus(0, 0);
+        await page.keyboard.down('ArrowLeft');
+        await page.waitForTimeout(600);
+        assert.equal(await page.evaluate(() => App.listLevel), 'categories');
+        await page.keyboard.up('ArrowLeft');
+        await page.keyboard.press('ArrowLeft');
         await page.keyboard.down('ArrowLeft');
         await page.waitForFunction(() => App.listLevel === 'content');
         await page.keyboard.down('ArrowLeft');
@@ -270,7 +284,8 @@ async function main() {
         assert.equal(await page.locator('#home-rail-nav').isVisible(), true);
         assert.equal(await page.locator('#home-rows').isVisible(), false);
         assert.equal(await page.locator('#channel-list-title').textContent(), 'France FHD');
-        assert.deepEqual(await page.evaluate(() => [App.posterSource.length, App.focusedIndex]), [22, 1]);
+        assert.deepEqual(await page.evaluate(() => [App.posterSource.length, App.focusedIndex]), [22, 0]);
+        await page.keyboard.press('ArrowRight');
         for (const [width, height] of [[1280, 720], [1920, 1080]]) {
             await page.setViewportSize({ width, height });
             await page.waitForFunction(() => {
@@ -300,8 +315,6 @@ async function main() {
         await reorderLiveCatalog(false);
         await page.locator('#channel-items .focused[data-index="1"]').waitFor();
         await page.keyboard.press('Escape');
-        await liveFocus(0, 1);
-        await page.keyboard.press('ArrowLeft');
         await liveFocus(0, 0);
         console.log('PASS long Left opens the category grid and Back restores the shelf focus');
 
@@ -420,9 +433,16 @@ async function main() {
         await page.evaluate(() => { App.catalogItems('vod').pop(); });
         console.log('PASS removing saved films focuses the next saved film, then the Films tab');
 
+        const firstShelfPoster = page.locator('#home-rows .home-card-art').first();
         for (const [width, height] of [[1920, 1080], [1280, 720], [7680, 4320]]) {
             await page.setViewportSize({ width, height });
+            await page.locator('[data-rail-id="home"]').click();
+            const homeSize = await firstShelfPoster.boundingBox();
             for (const type of ['live', 'vod', 'series']) {
+                await page.locator('[data-rail-id="' + type + '"]').click();
+                const posterSize = await firstShelfPoster.boundingBox();
+                assert.ok(Math.abs(posterSize.width - homeSize.width) < 1, type + ' width at ' + height + 'p');
+                assert.ok(Math.abs(posterSize.height - homeSize.height) < 1, type + ' height at ' + height + 'p');
                 await page.evaluate(type => {
                     App.enterType(type);
                     const row = App.homeRows[0];
@@ -470,6 +490,9 @@ async function main() {
 
         for (const [width, height] of [[1366, 768], [1600, 900], [2560, 1440], [3840, 2160], [5120, 2880], [7680, 4320]]) {
             await page.setViewportSize({ width, height });
+            await page.locator('[data-rail-id="home"]').click();
+            const homeSize = await firstShelfPoster.boundingBox();
+            await page.locator('[data-rail-id="live"]').click();
             const layout = await page.evaluate(() => {
                 const nav = document.querySelector('#home-rail-nav');
                 const right = nav.getBoundingClientRect().right;
@@ -486,8 +509,7 @@ async function main() {
             assert.equal(layout.overflow, 0);
             const scale = Math.max(1, height / 1080);
             assert.ok(Math.abs(layout.rootSize - 16 * scale) < 0.03, `root font at ${width}×${height}`);
-            const cardWidth = height >= 2160 ? 160 : height >= 1440 ? 184 : height <= 800 ? 160 : 210;
-            assert.ok(Math.abs(layout.cardWidth - cardWidth * scale) < 1, `catalogue cards at ${width}×${height}`);
+            assert.ok(Math.abs(layout.cardWidth - homeSize.width) < 1, `catalogue cards at ${width}×${height}`);
             assert.ok(layout.rows >= 2);
         }
         await page.setViewportSize({ width: 1920, height: 1080 });
@@ -547,32 +569,49 @@ async function main() {
 
 
         await page.locator('[data-rail-id="vod"]').click();
-        const filmTitle = await page.locator('#home-rows .home-row-title').first().innerText();
         await page.keyboard.press('ArrowUp');
-        await page.keyboard.press('ArrowLeft');
-        await page.waitForFunction(() => document.activeElement.getAttribute('data-rail-id') === 'live');
-        assert.equal(await page.locator('#home-rows .home-row-title').first().innerText(), filmTitle);
-        assert.equal(await page.locator('.home-rail-btn[aria-current="page"]').getAttribute('data-rail-id'), 'vod');
+        for (const [direction, target] of [
+            ['ArrowLeft', 'live'], ['ArrowLeft', 'home'], ['ArrowRight', 'live'],
+            ['ArrowRight', 'vod'], ['ArrowRight', 'series']
+        ]) {
+            await page.keyboard.press(direction);
+            assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), target);
+            assert.equal(await page.locator('.home-rail-btn[aria-current="page"]').getAttribute('data-rail-id'), target);
+        }
+        assert.equal(await page.evaluate(() => App.contentType), 'series');
         assert.equal(await page.locator('.home-rail-btn[tabindex="0"]').count(), 1);
         await page.keyboard.press('Tab');
         assert.equal(await page.evaluate(() => document.activeElement.classList.contains('focused') &&
             !document.activeElement.classList.contains('home-rail-btn')), true);
         await page.keyboard.press('Shift+Tab');
-        assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-rail-id')), 'vod');
-        assert.equal(await page.evaluate(() => App.homeFocus.zone), 'rail');
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), 'series');
         await page.locator('[data-rail-id="home"]').focus();
-        assert.equal(await page.evaluate(() => App.homeFocus.railIndex),
-            await page.evaluate(() => App.homeRailIndexForHome()));
+        assert.equal(await page.evaluate(() => App.listLevel), 'types');
+        assert.equal(await page.evaluate(() => App.homeFocus.zone), 'rail');
+
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), 'search');
+        assert.equal(await page.evaluate(() => App.contentType), 'series');
         await page.keyboard.press('Enter');
-        assert.equal(await page.locator('#home-main').isVisible(), true);
-        await page.locator('[data-rail-id="search"]').click();
-        await page.keyboard.press('Enter');
+        await page.keyboard.type('Demo');
+        await page.waitForFunction(() => App.searchResults.length === 3);
         await page.keyboard.press('ArrowUp');
-        assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-rail-id')), 'search');
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), 'search');
         await page.keyboard.press('ArrowDown');
         assert.equal(await page.evaluate(() => document.activeElement.id), 'search-query-shell');
-        await page.keyboard.press('Shift+Tab');
-        assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-rail-id')), 'search');
+        assert.equal(await page.locator('#search-query-shell').inputValue(), 'Demo');
+        await page.keyboard.press('ArrowDown');
+        await page.waitForFunction(() => document.activeElement.classList.contains('home-card'));
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowUp');
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), 'search');
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), 'series');
+        assert.equal(await page.locator('.home-rail-btn[aria-current="page"]').getAttribute('data-rail-id'), 'series');
+        assert.equal(await page.locator('#search-main').isVisible(), false);
         await page.locator('[data-rail-id="settings"]').click();
         assert.equal(await page.locator('.home-rail-btn[aria-current="page"]').getAttribute('data-rail-id'), 'settings');
         await page.keyboard.press('ArrowUp');

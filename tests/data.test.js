@@ -71,6 +71,22 @@ test('Xtream accepts a VOD-only account and encodes live credentials consistentl
         'https://example.test/live/a%2Fb/p%3F%23%25/2.' + Xtream.liveFormat());
 });
 
+test('Xtream preserves the original language supplied for movies and series', () => {
+    const responses = {
+        get_vod_streams: [{ stream_id: 1, name: '|FR| Demo Film', original_language: ' en ' }],
+        get_series: [{ series_id: 1, name: '|FR| Demo Series', original_language: 'ko' },
+            { series_id: 2, name: '|FR| Another Series' }]
+    };
+    const { Xtream } = load('xtream', { Http: { get(url, opts, done) {
+        done(JSON.stringify(responses[new URL(url).searchParams.get('action')] || []));
+    } } });
+    let result;
+    Xtream.load('https://example.test', 'user', 'pass', {}, value => { result = value; }, assert.fail);
+    assert.equal(result.vod.items[0].originalLanguage, 'en');
+    assert.equal(result.series.items[0].originalLanguage, 'ko');
+    assert.equal(result.series.items[1].originalLanguage, '');
+});
+
 test('Xtream marks only failed content endpoints as partial', () => {
     const { Xtream } = load('xtream', { Http: { get(url, opts, done, fail) {
         const action = new URL(url).searchParams.get('action');

@@ -224,6 +224,7 @@ var Xtream = (function () {
                 logo: s.stream_icon || '',
                 extension: ext,
                 addedAt: parseAddedAt(s),
+                originalLanguage: typeof s.original_language === 'string' ? s.original_language.trim() : '',
                 userAgent: '',
                 referrer: ''
             });
@@ -245,6 +246,7 @@ var Xtream = (function () {
                 categoryId: s.category_id != null ? String(s.category_id) : '',
                 logo: s.cover || '',
                 addedAt: parseAddedAt(s),
+                originalLanguage: typeof s.original_language === 'string' ? s.original_language.trim() : '',
                 userAgent: '',
                 referrer: ''
             });

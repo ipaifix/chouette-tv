@@ -116,9 +116,8 @@ var App = App || {};
                 ? (App.seasonEpisodeLabel(entry) || '')
                 : '';
         }
-        var raw = entry.title || '';
-        return typeof App.catalogTitleCountry === 'function'
-            ? App.catalogTitleCountry(raw) : '';
+        var item = typeof App.itemFromResumeEntry === 'function' ? App.itemFromResumeEntry(entry) : null;
+        return App.homeMetaForCatalogItem(item);
     };
 
     App.homeMetaForLive = function (ch) {
@@ -154,9 +153,10 @@ var App = App || {};
     };
 
     App.homeMetaForCatalogItem = function (item) {
-        if (!item) { return ''; }
-        return typeof App.catalogTitleCountry === 'function'
-            ? App.catalogTitleCountry(item.name) : '';
+        var language = item && typeof item.originalLanguage === 'string'
+            ? item.originalLanguage.trim() : '';
+        if (!language || /^(und|zxx)$/i.test(language)) { return ''; }
+        return I18n.t('Langue originale : {language}', { language: language });
     };
 
     App.buildHomeRows = function () {
@@ -270,9 +270,6 @@ var App = App || {};
             var picks = App.personalizedAdditions(max);
             if (picks.length) { rows.splice(personalItems.length ? 1 : 0, 0,
                 { id: 'for-you', title: I18n.t('Ajouts dans vos catégories'), items: picks }); }
-        }
-        if (App.currentViewer && rows.length) {
-            rows[0].title = App.currentViewer().name + ' · ' + rows[0].title;
         }
         App.homeRows = rows;
     };
@@ -445,36 +442,37 @@ var App = App || {};
         var host = App.$homeRailNav || App.$homeRail;
         if (!host) { return; }
         var rail = App.HOME_RAIL || [];
-        /* Always rebuild: language / profile changes must refresh labels immediately. */
-        host.innerHTML = '';
         for (var r = 0; r < rail.length; r++) {
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'home-rail-btn';
-            if (rail[r].section === 'secondary' && (r === 0 || rail[r - 1].section !== 'secondary')) {
-                btn.className += ' is-secondary-start';
+            var item = rail[r];
+            var btn = host.children[r];
+            if (!btn || btn.getAttribute('data-rail-id') !== item.id) {
+                var old = btn;
+                btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'home-rail-btn';
+                btn.setAttribute('data-rail', String(r));
+                btn.setAttribute('data-rail-id', item.id);
+                if (item.action === 'profile') {
+                    btn.setAttribute('aria-haspopup', 'dialog');
+                    var logo = document.createElement('img');
+                    logo.src = 'icon-117.png';
+                    logo.alt = '';
+                    logo.width = 52;
+                    logo.height = 52;
+                    btn.appendChild(logo);
+                } else {
+                    btn.setAttribute('data-ui-icon', item.id);
+                }
+                if (old) { host.replaceChild(btn, old); }
+                else { host.appendChild(btn); }
             }
-            btn.setAttribute('data-rail', String(r));
-            btn.setAttribute('data-rail-id', rail[r].id || '');
-            if (rail[r].action === 'profile') {
-                btn.setAttribute('aria-label', rail[r].label);
-                btn.setAttribute('aria-haspopup', 'dialog');
-                var logo = document.createElement('img');
-                logo.src = 'icon-117.png';
-                logo.alt = '';
-                logo.width = 52;
-                logo.height = 52;
-                btn.appendChild(logo);
-            } else {
-                btn.setAttribute('data-ui-icon', rail[r].id);
-                btn.textContent = rail[r].label;
-            }
-            host.appendChild(btn);
+            if (item.action === 'profile') { btn.setAttribute('aria-label', item.label); }
+            else if (btn.textContent !== item.label) { btn.textContent = item.label; }
+            btn.classList.toggle('is-secondary-start',
+                item.section === 'secondary' && (r === 0 || rail[r - 1].section !== 'secondary'));
+            btn.classList.toggle('hidden', !App.shellRailAvailable(r));
         }
-        for (var visible = 0; visible < host.children.length; visible++) {
-            if (App.shellRailAvailable(visible)) { host.children[visible].classList.remove('hidden'); }
-            else { host.children[visible].classList.add('hidden'); }
-        }
+        while (host.children.length > rail.length) { host.removeChild(host.lastChild); }
         App.updateRailFocusUi();
     };
     App.shellRailAvailable = function (index) {
@@ -515,7 +513,7 @@ var App = App || {};
         }
     };
 
-    App.focusShellRail = function (preferIndex) {
+    App.focusShellRail = function (preferIndex, followFocus) {
         if (!App.usesBrowseShell()) { return; }
         App.sectionGuideEntryFocused = false;
         if (App.$sectionGuideEntry) { App.$sectionGuideEntry.classList.remove('focused'); }
@@ -527,12 +525,22 @@ var App = App || {};
         App.homeFocus.zone = 'rail';
         App.homeFocus.railIndex = idx;
         App.clampHomeFocus();
+        var focusedTab = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
+        if (followFocus && focusedTab && (focusedTab.action === 'home' || focusedTab.action === 'type') &&
+            App.currentShellRailIndex() !== App.homeFocus.railIndex) {
+            App.activateHomeRail(true);
+            return;
+        }
         App.updateRailFocusUi();
         if (shellGuideOpen()) {
             App.clearGuideFocus();
             return;
         }
-        if (App.isHomeDash()) {
+        if (App.uiState === 'settings' && typeof App.updateSettingsFocusClasses === 'function') {
+            App.updateSettingsFocusClasses();
+        } else if (App.uiState === 'search' && typeof App.updateSearchFocusUi === 'function') {
+            App.updateSearchFocusUi();
+        } else if (App.isHomeDash()) {
             App.updateHomeContentFocusUi();
         } else if (typeof App.updateListClasses === 'function') {
             App.updateListClasses();
@@ -973,7 +981,6 @@ var App = App || {};
 
     App.mountSectionRowWindows = function () {
         if (App.listLevel !== 'categories' || !App.$homeRows) { return; }
-        var rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
         var focus = App.homeFocus || {};
         var active = focus.rowIndex || 0;
         var sections = App.$homeRows.children;
@@ -993,28 +1000,34 @@ var App = App || {};
             }
 
             var n = row.items.length;
+            if (!n) { continue; }
             var selected = i === active ? (focus.itemIndex || 0) : (track._sectionIndex || 0);
-            var metrics = window.getComputedStyle(track);
-            var cardWidthRem = parseFloat(metrics.getPropertyValue('--section-card-width')) || 13.125;
-            var spacingRem = parseFloat(metrics.getPropertyValue('--section-card-spacing')) || 1.25;
-            var cardStepRem = cardWidthRem + spacingRem;
-            var buffer = Math.ceil(track.clientWidth / (cardStepRem * rootFontSize)) + 2;
-            var start = Math.max(0, selected - buffer);
-            var end = Math.min(n, selected + buffer + 1);
-            var key = start + ':' + end + ':' + cardStepRem;
-            track._sectionIndex = selected;
-            if (track._sectionWindow === key) { continue; }
-
             var left = track.scrollLeft;
+            var category = row.id.indexOf('category:') === 0 || row.id === 'other';
             if (!track.firstChild) {
                 var before = document.createElement('span');
                 var after = document.createElement('span');
                 before.className = after.className = 'home-row-spacer';
+                var selectedItem = category ? App.sectionCardForItem(row.items[selected]) : row.items[selected];
                 track.appendChild(before);
+                track.appendChild(App.createHomeCard(selectedItem, i, selected));
                 track.appendChild(after);
             }
-            track.firstChild.style.width = (start * cardStepRem) + 'rem';
-            track.lastChild.style.width = ((n - end) * cardStepRem) + 'rem';
+
+            // Measure the rendered card so the virtual spacers follow the shared CSS size.
+            var card = track.firstChild.nextSibling;
+            var spacing = parseFloat(window.getComputedStyle(card).marginRight) || 0;
+            var cardStep = card.getBoundingClientRect().width + spacing;
+            if (!cardStep) { continue; }
+            var buffer = Math.ceil(track.clientWidth / cardStep) + 2;
+            var start = Math.max(0, selected - buffer);
+            var end = Math.min(n, selected + buffer + 1);
+            var key = start + ':' + end + ':' + cardStep;
+            track._sectionIndex = selected;
+            if (track._sectionWindow === key) { continue; }
+
+            track.firstChild.style.width = (start * cardStep) + 'px';
+            track.lastChild.style.width = ((n - end) * cardStep) + 'px';
 
             /* Keep overlapping cards attached so their focus and images survive. */
             var child = track.firstChild.nextSibling;
@@ -1033,8 +1046,7 @@ var App = App || {};
                     cursor = cursor.nextSibling;
                     continue;
                 }
-                var item = row.id.indexOf('category:') === 0 || row.id === 'other'
-                    ? App.sectionCardForItem(row.items[j]) : row.items[j];
+                var item = category ? App.sectionCardForItem(row.items[j]) : row.items[j];
                 track.insertBefore(App.createHomeCard(item, i, j), cursor);
             }
             track.scrollLeft = left;
@@ -1184,31 +1196,12 @@ var App = App || {};
         App.$sectionGuideEntry.focus();
     };
 
-    App.moveShellRailFocus = function (dRow) {
-        var f = App.homeFocus || { zone: 'rail', railIndex: 0, rowIndex: 0, itemIndex: 0 };
+    App.moveShellRailFocus = function (delta) {
+        var index = App.homeFocus ? App.homeFocus.railIndex : App.currentShellRailIndex();
         var rail = App.HOME_RAIL || [];
-        f.zone = 'rail';
-        var next = (f.railIndex || 0) + dRow;
-        while (next >= 0 && next < rail.length && !App.shellRailAvailable(next)) { next += dRow < 0 ? -1 : 1; }
-        if (next >= 0 && next < rail.length) { f.railIndex = next; }
-        App.homeFocus = f;
-        if (typeof App.scheduleUi === 'function') {
-            App.scheduleUi(function () {
-                App.updateRailFocusUi();
-                if (App.isHomeDash()) {
-                    App.updateHomeContentFocusUi();
-                } else if (typeof App.updateListClasses === 'function') {
-                    App.updateListClasses();
-                }
-            });
-        } else {
-            App.updateRailFocusUi();
-            if (App.isHomeDash()) {
-                App.updateHomeContentFocusUi();
-            } else if (typeof App.updateListClasses === 'function') {
-                App.updateListClasses();
-            }
-        }
+        var next = index + delta;
+        while (next >= 0 && next < rail.length && !App.shellRailAvailable(next)) { next += delta; }
+        if (next >= 0 && next < rail.length) { App.focusShellRail(next, true); }
     };
 
     App.moveHomeFocus = function (dRow, dCol) {
@@ -1261,7 +1254,7 @@ var App = App || {};
         }
     };
 
-    App.activateHomeRail = function () {
+    App.activateHomeRail = function (keepRailFocus) {
         var rail = (App.HOME_RAIL || [])[App.homeFocus.railIndex];
         if (!rail) { return; }
         if (!App.shellRailAvailable(App.homeFocus.railIndex)) { return; }
@@ -1311,7 +1304,7 @@ var App = App || {};
                 return;
             }
             App.openTypes({
-                homeZone: 'content',
+                homeZone: keepRailFocus ? 'rail' : 'content',
                 homeRailIndex: App.homeRailIndexForHome(),
                 homeRowIndex: 0,
                 homeItemIndex: 0
@@ -1336,7 +1329,7 @@ var App = App || {};
                 App.focusShellContent();
                 return;
             }
-            App.enterType(rail.type);
+            App.enterType(rail.type, keepRailFocus ? 'rail' : 'content');
         }
     };
 
@@ -1570,9 +1563,7 @@ var App = App || {};
                 App.homeFocus.railIndex === idx) { return; }
             if (App.uiState !== 'browse' && App.uiState !== 'search' &&
                 App.uiState !== 'settings' && !shellGuideOpen()) { return; }
-            App.focusShellRail(idx);
-            if (App.uiState === 'settings') { App.updateSettingsFocusClasses(); }
-            if (App.uiState === 'search') { App.updateSearchFocusUi(); }
+            App.focusShellRail(idx, true);
         });
         host.addEventListener('click', function (e) {
             var shellState = App.uiState === 'browse' || App.uiState === 'search' ||

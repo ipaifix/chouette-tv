@@ -20,36 +20,29 @@ var App = App || {};
     var browseHold = null;
     var categoryHold = null;
 
-    function focusedCategoryRow() {
+    function categoryAtLeftEdge() {
         var f = App.homeFocus;
         if (App.uiState !== 'browse' || App.listLevel !== 'categories' || !f ||
-            f.zone !== 'content' || App.sectionGuideEntryFocused) { return null; }
+            f.zone !== 'content' || f.itemIndex !== 0 || App.sectionGuideEntryFocused) { return null; }
         var row = App.homeRows && App.homeRows[f.rowIndex];
         return row && row.categoryId != null ? row : null;
     }
 
     function handleCategoryHold(e) {
         if (e.keyCode !== App.KEY.LEFT) {
-            if (categoryHold) {
-                clearTimeout(categoryHold.timer);
-                categoryHold.cancelled = true;
-            }
+            if (categoryHold) { clearTimeout(categoryHold); }
             return false;
         }
         if (categoryHold) {
             e.preventDefault();
             return true;
         }
-        var row = focusedCategoryRow();
+        var row = categoryAtLeftEdge();
         if (!row || e.repeat) { return false; }
         e.preventDefault();
         App.clearBrowseHold();
-        var hold = { row: row, index: App.homeFocus.itemIndex };
-        categoryHold = hold;
-        hold.timer = setTimeout(function () {
-            hold.cancelled = true;
-            if (focusedCategoryRow() !== row || App.homeFocus.itemIndex !== hold.index) { return; }
-            App.openContentList(row.categoryId, hold.index);
+        categoryHold = setTimeout(function () {
+            if (categoryAtLeftEdge() === row) { App.openContentList(row.categoryId, 0); }
         }, 550);
         return true;
     }
@@ -94,19 +87,16 @@ var App = App || {};
         App.clearBrowseHold();
         browseHold = null;
         if (categoryHold) {
-            clearTimeout(categoryHold.timer);
+            clearTimeout(categoryHold);
             categoryHold = null;
         }
     };
 
     App.onBrowseHoldKeyUp = function (e) {
         if (e.keyCode === App.KEY.LEFT && categoryHold) {
-            var category = categoryHold;
-            clearTimeout(category.timer);
+            clearTimeout(categoryHold);
             categoryHold = null;
             e.preventDefault();
-            if (!category.cancelled && focusedCategoryRow() === category.row &&
-                App.homeFocus.itemIndex === category.index) { App.moveHomeFocus(0, -1); }
             return;
         }
         if (e.keyCode !== App.KEY.ENTER || !browseHold) { return; }

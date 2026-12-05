@@ -58,7 +58,7 @@ var App = App || {};
         App.renderList();
     }
 
-    App.openCategories = function (restoreFocus) {
+    App.openCategories = function (restoreFocus, focusZone) {
         App.listLevel = 'categories';
         App.activeCategoryId = null;
         App.activeSeries = null;
@@ -75,7 +75,7 @@ var App = App || {};
             App.focusedIndex = App.defaultListFocusIndex();
         }
         App.homeFocus = App.homeFocus || {};
-        App.homeFocus.zone = 'content';
+        App.homeFocus.zone = focusZone || 'content';
         App.homeFocus.railIndex = typeof App.homeRailIndexForType === 'function'
             ? App.homeRailIndexForType(App.contentType) : 0;
         App.renderList();
@@ -206,22 +206,20 @@ var App = App || {};
         App.renderList();
     }
 
-    App.enterType = function (type) {
+    App.enterType = function (type, focusZone) {
         App.setContentType(type);
         if (!App.channels.length) {
             App.toast(I18n.t('Aucun contenu pour {type}', { type: App.typeLabel(type) }));
             return;
         }
         App.homeFocus = App.homeFocus || {};
-        App.homeFocus.zone = 'content';
+        App.homeFocus.zone = focusZone || 'content';
         App.homeFocus.railIndex = typeof App.homeRailIndexForType === 'function'
             ? App.homeRailIndexForType(type) : 0;
         App.homeFocus.rowIndex = 0;
         App.homeFocus.itemIndex = 0;
-        if (App.usesBrowseShell && App.usesBrowseShell()) {
-            App.openCategories();
-        } else if (App.categories.length) {
-            App.openCategories();
+        if ((App.usesBrowseShell && App.usesBrowseShell()) || App.categories.length) {
+            App.openCategories(null, focusZone);
         } else {
             App.openContentList(null);
         }

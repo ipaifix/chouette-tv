@@ -48,8 +48,8 @@ test('Dutch falls back to English before French for a key missing only in nl', (
 
 test('plural picks the singular or plural key', () => {
     const en = load({ navigator: { language: 'en' } }).I18n;
-    assert.equal(en.plural(1, '{n} résultat', '{n} résultats'), '1 result');
-    assert.equal(en.plural(3, '{n} résultat', '{n} résultats'), '3 results');
+    assert.equal(en.plural(1, '{n} article', '{n} articles'), '1 article');
+    assert.equal(en.plural(3, '{n} article', '{n} articles'), '3 articles');
 });
 
 test('placeholders are filled in every language', () => {

@@ -240,30 +240,8 @@ var App = App || {};
         App.$searchShellRows.innerHTML = '';
         var q = App.$searchQuery ? App.$searchQuery.value.trim() : '';
         if (App.$searchShellMeta) {
-            if (!q) {
-                App.$searchShellMeta.textContent = App.searchRows.length
-                    ? I18n.t('Recherches récentes')
-                    : '';
-            } else if (!App.searchRows.length) {
-                App.$searchShellMeta.textContent = I18n.t('Aucun résultat');
-            } else {
-                App.$searchShellMeta.textContent = I18n.plural(App.searchResults.length, '{n} résultat', '{n} résultats');
-            }
-        }
-        if (!q) {
-            if (!App.searchRows.length) {
-                var tip = document.createElement('div');
-                tip.className = 'home-empty';
-                tip.textContent = I18n.t('Tape une recherche pour afficher TV, Films et Séries.');
-                App.$searchShellRows.appendChild(tip);
-                return;
-            }
-        } else if (!App.searchRows.length) {
-            var none = document.createElement('div');
-            none.className = 'home-empty';
-            none.textContent = I18n.t('Aucun résultat pour « {query} ».', { query: q });
-            App.$searchShellRows.appendChild(none);
-            return;
+            App.$searchShellMeta.textContent = q && !App.searchRows.length
+                ? I18n.t('Aucun résultat pour « {query} ».', { query: q }) : '';
         }
         for (var i = 0; i < App.searchRows.length; i++) {
             var row = App.searchRows[i];
@@ -304,7 +282,7 @@ var App = App || {};
                 var content = model.item;
                 var cardData = content ? { kind: model.kind, item: content,
                     title: App.displayCatalogTitle(content.name || ''),
-                    meta: model.kind === 'live' ? '' : App.catalogTitleCountry(content.name),
+                    meta: model.kind === 'live' ? '' : App.homeMetaForCatalogItem(content),
                     logo: content.logo || '' } : model;
                 var card = App.createHomeCard(cardData, i, j);
                 track.appendChild(card);
@@ -425,10 +403,6 @@ var App = App || {};
         App.$searchQuery.classList.add('is-editing');
         App.$searchQuery.focus();
         try { App.$searchQuery.select(); } catch (e) {}
-        if (App.$searchShellMeta && !App.$searchQuery.value.trim() &&
-            !(App.searchRows || []).length) {
-            App.$searchShellMeta.textContent = I18n.t('Saisissez une chaîne, un film ou une série');
-        }
         App.updateSearchFocusUi();
     };
 
@@ -629,7 +603,7 @@ var App = App || {};
         if (f.zone === 'query') {
             if (dRow < 0 && App.usesBrowseShell && App.usesBrowseShell()) {
                 App.blurSearchInput();
-                App.focusShellRail(App.homeFocus.railIndex);
+                App.focusShellRail(App.currentShellRailIndex());
                 return;
             }
             if (dRow > 0 && rows.length) {
@@ -692,6 +666,12 @@ var App = App || {};
                 e.preventDefault();
                 return;
             }
+            if ((e.keyCode === App.KEY.UP || (e.keyCode === 9 && e.shiftKey)) &&
+                App.usesBrowseShell && App.usesBrowseShell()) {
+                App.moveSearchFocus(-1, 0);
+                e.preventDefault();
+                return;
+            }
             if (e.keyCode === App.KEY.ENTER) {
                 App.blurSearchInput();
                 var typedEnter = App.$searchQuery ? App.$searchQuery.value.trim() : '';
@@ -719,6 +699,13 @@ var App = App || {};
         }
 
         switch (e.keyCode) {
+            case 9:
+                if (e.shiftKey && App.usesBrowseShell && App.usesBrowseShell()) {
+                    App.blurSearchInput();
+                    App.focusShellRail(App.currentShellRailIndex());
+                    e.preventDefault();
+                }
+                break;
             case App.KEY.UP:
                 App.moveSearchFocus(-1, 0);
                 e.preventDefault();

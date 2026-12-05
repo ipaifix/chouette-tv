@@ -348,8 +348,9 @@ test('imported indices remain consistent with full indexing after normalization 
 });
 
 test('unavailable rail destinations are skipped while M3U retains the shared shell', () => {
-    const { App } = load(['home-ui']);
+    const { App } = load(['home-ui'], { document: { getElementById: () => null } });
     Object.assign(App, { HOME_RAIL: [{ action: 'home' }, { action: 'type', type: 'vod' }, { action: 'search' }],
+        useTypeMenu: () => true,
         hasCatalogContent: () => true, catalogItems: type => type === 'live' ? [{}] : [],
         homeFocus: { zone: 'rail', railIndex: 0 }, isHomeDash: () => false,
         updateRailFocusUi() {}, updateShellKeysHint() {} });

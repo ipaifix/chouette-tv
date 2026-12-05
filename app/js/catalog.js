@@ -60,28 +60,13 @@ var App = App || {};
 
     /*
      * Playlist titles often look like "|FR| TF1 FHD".
-     * Split leading |CODE| for display; keep raw name for matching/favorites.
+     * Hide the leading |CODE| for display; keep raw name for matching/favorites.
      */
-    App.splitCatalogTitle = function (raw) {
-        var full = String(raw == null ? '' : raw);
-        var country = '';
-        var title = full;
-        var m = title.match(/^\s*\|\s*([^|]+?)\s*\|\s*/);
-        if (m) {
-            country = String(m[1] || '').trim();
-            title = title.slice(m[0].length);
-        }
-        title = title.replace(/^\s*\|+\s*/, '').replace(/\s*\|+\s*$/, '').trim();
-        if (!title) { title = full.replace(/\|/g, '').trim() || full.trim(); }
-        return { title: title, country: country };
-    }
-
     App.displayCatalogTitle = function (raw) {
-        return App.splitCatalogTitle(raw).title;
-    }
-
-    App.catalogTitleCountry = function (raw) {
-        return App.splitCatalogTitle(raw).country;
+        var full = String(raw == null ? '' : raw);
+        var title = full.replace(/^\s*\|\s*[^|]+?\s*\|\s*/, '');
+        title = title.replace(/^\s*\|+\s*/, '').replace(/\s*\|+\s*$/, '').trim();
+        return title || full.replace(/\|/g, '').trim() || full.trim();
     }
 
     App.setContentType = function (type) {

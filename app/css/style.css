@@ -418,8 +418,6 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     align-items: stretch;
     padding: 0 0 3vh;
     padding: 0 0 var(--shell-pad-bot);
-    background: #050507;
-    background-image: radial-gradient(120% 80% at 70% 20%, #1a2438 0%, #050507 55%);
 }
 
 #channel-list.is-shell #home-rail {
@@ -461,8 +459,6 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
 
 /* Live preview: top tabs + (liste + aperçu) */
 #channel-list.is-shell.is-live-preview {
-    background: #050507;
-    background-image: radial-gradient(120% 80% at 70% 20%, #1a2438 0%, #050507 55%);
     padding: 0 0 3.3vh;
 }
 
@@ -671,9 +667,7 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     white-space: nowrap;
 }
 #channel-list.is-section-rows .home-row-track {
-    --section-card-width: 13.125rem;
-    --section-card-spacing: 1.25rem;
-    height: 27rem;
+    height: calc(15vw + 4.625rem);
     -webkit-box-align: start;
     -webkit-align-items: flex-start;
     align-items: flex-start;
@@ -688,21 +682,10 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     line-height: 1.2;
     max-height: 2.4em;
 }
-#channel-list.is-section-rows .home-card {
-    -webkit-flex-basis: 13.125rem;
-    -webkit-flex-basis: var(--section-card-width);
-    flex-basis: 13.125rem;
-    flex-basis: var(--section-card-width);
-    width: 13.125rem;
-    width: var(--section-card-width);
-    margin-right: 1.25rem;
-    margin-right: var(--section-card-spacing);
+@media (max-width: 1150px) {
+    #channel-list.is-section-rows .home-row-track { height: calc(15vw + 5.375rem); }
 }
 @media (max-height: 800px) {
-    #channel-list.is-section-rows .home-row-track {
-        --section-card-width: 10rem;
-        height: 22.25rem;
-    }
     #channel-list.is-section-rows .home-row-title { font-size: 1.75rem; }
 }
 .home-row-spacer {
@@ -800,12 +783,8 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
 
 /* Spend extra viewport space on more covers while keeping text and focus at TV scale. */
 @media (min-width: 2560px) and (min-height: 1440px) {
-    #channel-list.is-section-rows .home-row-track,
     #search-shell-rows .home-row-track {
         --section-card-width: 11.5rem;
-    }
-    #channel-list.is-section-rows .home-row-track {
-        height: 24.5rem;
     }
     #search-shell-rows .home-card:not(.is-query) {
         -webkit-flex-basis: 11.5rem;
@@ -817,12 +796,8 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     }
 }
 @media (min-width: 3840px) and (min-height: 2160px) {
-    #channel-list.is-section-rows .home-row-track,
     #search-shell-rows .home-row-track {
         --section-card-width: 10rem;
-    }
-    #channel-list.is-section-rows .home-row-track {
-        height: 22.25rem;
     }
 }
 
@@ -1346,8 +1321,6 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     -webkit-flex-direction: column;
     flex-direction: column;
     padding: 0 0 2.2vh;
-    background: #050507;
-    background-image: radial-gradient(120% 80% at 70% 20%, #1a2438 0%, #050507 55%);
 }
 
 #channel-list.is-shell.is-poster #browse-pane {
@@ -1851,25 +1824,16 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     text-align: center;
 }
 
-#search-shell-head label {
-    display: block;
-    font-size: 2.25rem;
-    font-weight: 700;
-    color: #f5f5f7;
-    margin-bottom: 0.875rem;
+#search-shell-head .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip: rect(0, 0, 0, 0);
+    overflow: hidden;
 }
 
 #search-query-shell {
     font-size: 1.75rem;
-}
-
-.settings-intro {
-    color: #7a8499;
-    color: var(--c-muted);
-    font-size: 1.125rem;
-    line-height: 1.45;
-    margin: -0.25rem 0 1.7vh;
-    max-width: 48%;
 }
 
 #search-shell-meta {
@@ -1879,6 +1843,8 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     flex-shrink: 0;
     text-align: center;
 }
+
+#search-shell-meta:empty { margin: 0; }
 
 #search-shell-rows {
     -webkit-flex: 0 1 auto;
@@ -3329,8 +3295,8 @@ button:disabled, #setting-refresh[aria-disabled="true"] {
     align-items: flex-start;
 }
 
-/* Match the artwork inside each of the ten category-grid cells. */
-#channel-list.is-home:not(.is-section-rows) #home-rows .home-card {
+/* Accueil and catalogue shelves use the dimensions of the ten-column grid. */
+#channel-list.is-home #home-rows .home-card {
     -webkit-flex-basis: calc(10vw - 1.95rem);
     flex-basis: calc(10vw - 1.95rem);
     width: calc(10vw - 1.95rem);
@@ -3343,7 +3309,7 @@ button:disabled, #setting-refresh[aria-disabled="true"] {
 }
 
 @media (max-width: 1150px) {
-    #channel-list.is-home:not(.is-section-rows) #home-rows .home-card {
+    #channel-list.is-home #home-rows .home-card {
         -webkit-flex-basis: calc(10vw - 1.45rem);
         flex-basis: calc(10vw - 1.45rem);
         width: calc(10vw - 1.45rem);
