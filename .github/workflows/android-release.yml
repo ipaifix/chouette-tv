@@ -61,11 +61,12 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           tools="$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p release
-          "$tools/zipalign" -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/chouette-aligned.apk"
+          "$tools/zipalign" -f -P 16 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/chouette-aligned.apk"
           "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --out release/chouette-tv.apk "$RUNNER_TEMP/chouette-aligned.apk"
           "$tools/apksigner" verify release/chouette-tv.apk
+          "$tools/zipalign" -c -P 16 4 release/chouette-tv.apk
           "$tools/aapt" dump xmltree release/chouette-tv.apk AndroidManifest.xml > "$RUNNER_TEMP/chouette-apk.txt"
           grep -q 'android.intent.category.LEANBACK_LAUNCHER' "$RUNNER_TEMP/chouette-apk.txt"
           cd release

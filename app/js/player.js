@@ -1,4 +1,4 @@
-/* Chouette playback controller. Samsung and browser transports share lifecycle tokens. */
+/* Chouette playback controller. Native and browser transports share lifecycle tokens. */
 var Player = (function createPlaybackController() {
     'use strict';
     var projectionProfiles = [
@@ -7,9 +7,12 @@ var Player = (function createPlaybackController() {
         ['letterbox', 'LETTER_BOX', 'contain', 1],
         ['wide43', 'FULL_SCREEN', 'contain', 4 / 3]
     ];
-    var hasAvplay;
-    try { hasAvplay = typeof webapis === 'object' && !!webapis.avplay; }
-    catch (unavailable) { hasAvplay = false; }
+    var androidPlayer = typeof ChouetteAndroidPlayer !== 'undefined' ? ChouetteAndroidPlayer : null;
+    var nativePlayer = androidPlayer;
+    if (!nativePlayer) {
+        try { nativePlayer = typeof webapis === 'object' && webapis.avplay; }
+        catch (unavailable) { nativePlayer = null; }
+    }
     var modeIndex = 0, videoEl = null, customRect = null, customRectViewport = null;
     var statusCb = function () {}, timeCb = function () {}, subtitleCb = function () {};
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
@@ -45,7 +48,7 @@ var Player = (function createPlaybackController() {
     function init(onStatus) {
         if (typeof onStatus === 'function') { statusCb = onStatus; }
         updateScreenSaver();
-        if (hasAvplay) { return; }
+        if (nativePlayer) { return; }
         videoEl = document.getElementById('html5-player');
         if (!videoEl) { return; }
         var nativeSurface = document.getElementById('av-player');
@@ -122,7 +125,7 @@ var Player = (function createPlaybackController() {
 
     function startTimePoll() {
         stopTimePoll();
-        if (!hasAvplay) { return; }
+        if (!nativePlayer) { return; }
         timePollTimer = setInterval(emitTime, TIME_POLL_MS);
     }
 
@@ -161,17 +164,17 @@ var Player = (function createPlaybackController() {
             x: Math.round(screenWidth * (1 - profile[3]) / 2), y: 0,
             w: Math.round(screenWidth * profile[3]), h: screenHeight
         };
-        if (hasAvplay) {
+        if (nativePlayer) {
             attempt(function () {
                 var method = customRect ? 'AUTO_ASPECT_RATIO' : profile[1];
-                webapis.avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_' + method);
+                nativePlayer.setDisplayMethod('PLAYER_DISPLAY_MODE_' + method);
             });
             var accepted = attempt(function () {
-                setNativeDisplayRect(webapis.avplay, customRect || (profile[3] === 1 ? null : rectangle));
+                setNativeDisplayRect(nativePlayer, customRect || (profile[3] === 1 ? null : rectangle));
                 return true;
             });
             if (!accepted) {
-                attempt(function () { setNativeDisplayRect(webapis.avplay, null); });
+                attempt(function () { setNativeDisplayRect(nativePlayer, null); });
             }
         } else if (videoEl) {
             var layout = customRect ? { left: rectangle.x + 'px', top: rectangle.y + 'px',
@@ -186,7 +189,7 @@ var Player = (function createPlaybackController() {
     function setDisplayRect(x, y, width, height) {
         var rectangle = x == null || width == null || height == null ? null
             : { x: Math.round(x), y: Math.round(y), w: Math.max(1, Math.round(width)), h: Math.max(1, Math.round(height)) };
-        var viewport = rectangle && hasAvplay ? window.innerWidth + ':' + window.innerHeight : null;
+        var viewport = rectangle && nativePlayer ? window.innerWidth + ':' + window.innerHeight : null;
         var changed = JSON.stringify(customRect) !== JSON.stringify(rectangle) || viewport !== customRectViewport;
         customRect = rectangle;
         customRectViewport = viewport;
@@ -224,8 +227,9 @@ var Player = (function createPlaybackController() {
         subtitlesSilent = false;
         selectedTextIndex = selectedAudioIndex = -1;
         emitSubtitle('');
-        if (hasAvplay) {
-            ['stop', 'close'].forEach(function (method) { attempt(function () { webapis.avplay[method](); }); });
+        if (androidPlayer) { androidPlayer.close(); return; }
+        if (nativePlayer) {
+            ['stop', 'close'].forEach(function (method) { attempt(function () { nativePlayer[method](); }); });
             return;
         }
         if (!videoEl) { return; }
@@ -238,8 +242,37 @@ var Player = (function createPlaybackController() {
 
     function play(address, options) {
         stop();
-        if (hasAvplay) { openSamsung(address, options || {}); }
+        if (androidPlayer) { openAndroid(address, options || {}); }
+        else if (nativePlayer) { openSamsung(address, options || {}); }
         else { openBrowser(address); }
+    }
+
+    function openAndroid(address, options) {
+        var session = playbackToken;
+        applyDisplayMode();
+        reportStatus('buffering');
+        androidPlayer.open(session, address, options, function (event) {
+            if (session !== playbackToken) { return; }
+            if (event === 'time' || event === 'tracks') {
+                emitTime();
+            } else if (event === 'playing') {
+                pausedFlag = false;
+                reportStatus('playing');
+                emitTime();
+            } else if (event === 'paused') {
+                if (!pausedFlag) { reportStatus('paused'); }
+                pausedFlag = true;
+                emitTime();
+            } else if (event === 'ended') {
+                playbackToken++;
+                pausedFlag = false;
+                reportStatus('ended');
+            } else if (event === 'error') {
+                reportStatus('error', I18n.t('Lecture vidéo indisponible'));
+            } else if (event === 'buffering') {
+                reportStatus('buffering');
+            }
+        });
     }
 
     function openSamsung(address, options) {
@@ -249,7 +282,7 @@ var Player = (function createPlaybackController() {
         }
         function failure(error) { reportStatus('error', error && error.message ? error.message : error); }
         try {
-            var native = webapis.avplay;
+            var native = nativePlayer;
             native.open(address);
             [['userAgent', 'USER_AGENT'], ['cookie', 'COOKIE']].forEach(function (setting) {
                 if (options[setting[0]]) { attempt(function () { native.setStreamingProperty(setting[1], options[setting[0]]); }); }
@@ -372,11 +405,17 @@ var Player = (function createPlaybackController() {
     }
 
     function pause() {
-        if (hasAvplay) {
+        if (androidPlayer && androidPlayer.getState() === 'OPENING') {
+            androidPlayer.pause();
+            pausedFlag = true;
+            reportStatus('paused');
+            return true;
+        }
+        if (nativePlayer) {
             try {
-                var st = webapis.avplay.getState();
+                var st = nativePlayer.getState();
                 if (st === 'PLAYING') {
-                    webapis.avplay.pause();
+                    nativePlayer.pause();
                     pausedFlag = true;
                     reportStatus('paused');
                     emitTime();
@@ -396,18 +435,23 @@ var Player = (function createPlaybackController() {
     }
 
     function resume() {
-        if (hasAvplay) {
+        if (androidPlayer) {
+            if (!isPaused()) { return false; }
+            androidPlayer.play();
+            return true;
+        }
+        if (nativePlayer) {
             try {
-                var st = webapis.avplay.getState();
+                var st = nativePlayer.getState();
                 if (st === 'PAUSED') {
-                    webapis.avplay.play();
+                    nativePlayer.play();
                     pausedFlag = false;
                     reportStatus('playing');
                     emitTime();
                     return true;
                 }
                 if (st === 'READY' || st === 'IDLE') {
-                    webapis.avplay.play();
+                    nativePlayer.play();
                     pausedFlag = false;
                     reportStatus('playing');
                     return true;
@@ -435,9 +479,9 @@ var Player = (function createPlaybackController() {
     }
 
     function isPaused() {
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                return webapis.avplay.getState() === 'PAUSED';
+                return nativePlayer.getState() === 'PAUSED';
             } catch (e) {
                 return pausedFlag;
             }
@@ -448,9 +492,9 @@ var Player = (function createPlaybackController() {
 
     /* Position / duration in seconds (AVPlay APIs return ms). */
     function getPosition() {
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                var t = webapis.avplay.getCurrentTime();
+                var t = nativePlayer.getCurrentTime();
                 return (typeof t === 'number' && t >= 0) ? t / 1000 : 0;
             } catch (e) {
                 return 0;
@@ -464,9 +508,9 @@ var Player = (function createPlaybackController() {
     }
 
     function getDuration() {
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                var d = webapis.avplay.getDuration();
+                var d = nativePlayer.getDuration();
                 return (typeof d === 'number' && d > 0) ? d / 1000 : 0;
             } catch (e) {
                 return 0;
@@ -491,11 +535,12 @@ var Player = (function createPlaybackController() {
         if (dur > 0) {
             seconds = Math.min(seconds, Math.max(0, dur - 0.5));
         }
-        if (hasAvplay) {
+        if (nativePlayer) {
+            if (androidPlayer && !androidPlayer.isSeekable()) { return unavailable(); }
             try {
                 var ms = Math.round(seconds * 1000);
                 reportStatus('seeking');
-                webapis.avplay.seekTo(ms, function () {
+                nativePlayer.seekTo(ms, function () {
                     if (token !== playbackToken) { return; }
                     emitTime();
                     reportStatus('seeked');
@@ -506,7 +551,7 @@ var Player = (function createPlaybackController() {
                 return true;
             } catch (e) {
                 try {
-                    webapis.avplay.seekTo(Math.round(seconds * 1000));
+                    nativePlayer.seekTo(Math.round(seconds * 1000));
                     emitTime();
                     reportStatus('seeked');
                     return true;
@@ -533,7 +578,7 @@ var Player = (function createPlaybackController() {
     }
 
     function decoderLifecycle(method) {
-        if (hasAvplay) { attempt(function () { webapis.avplay[method](); }); }
+        if (nativePlayer && !androidPlayer) { attempt(function () { nativePlayer[method](); }); }
     }
     function suspend() {
         background = true;
@@ -557,9 +602,9 @@ var Player = (function createPlaybackController() {
     }
 
     function refreshSelectedFromStream() {
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                var cur = webapis.avplay.getCurrentStreamInfo();
+                var cur = nativePlayer.getCurrentStreamInfo();
                 if (!cur || !cur.length) { return; }
                 for (var i = 0; i < cur.length; i++) {
                     var t = cur[i];
@@ -592,9 +637,9 @@ var Player = (function createPlaybackController() {
     function getTracks() {
         var audio = [];
         var text = [];
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                var all = webapis.avplay.getTotalTrackInfo() || [];
+                var all = nativePlayer.getTotalTrackInfo() || [];
                 for (var i = 0; i < all.length; i++) {
                     var tr = all[i];
                     if (!tr) { continue; }
@@ -661,9 +706,9 @@ var Player = (function createPlaybackController() {
     function selectAudioTrack(index) {
         index = Number(index);
         if (!isFinite(index) || index < 0) { return false; }
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                webapis.avplay.setSelectTrack('AUDIO', index);
+                nativePlayer.setSelectTrack('AUDIO', index);
                 selectedAudioIndex = index;
                 return true;
             } catch (e) {
@@ -688,11 +733,11 @@ var Player = (function createPlaybackController() {
         index = Number(index);
         if (!isFinite(index) || index < 0) { return false; }
 
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                try { webapis.avplay.setSilentSubtitle(false); } catch (e1) {}
+                try { nativePlayer.setSilentSubtitle(false); } catch (e1) {}
                 subtitlesSilent = false;
-                webapis.avplay.setSelectTrack('TEXT', index);
+                nativePlayer.setSelectTrack('TEXT', index);
                 selectedTextIndex = index;
                 return true;
             } catch (e) {
@@ -714,9 +759,9 @@ var Player = (function createPlaybackController() {
     function setSubtitlesOff() {
         clearSubtitleDisplay();
         selectedTextIndex = -1;
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                webapis.avplay.setSilentSubtitle(true);
+                nativePlayer.setSilentSubtitle(true);
                 subtitlesSilent = true;
                 return true;
             } catch (e) {
@@ -868,9 +913,9 @@ var Player = (function createPlaybackController() {
         var videoExtra = null;
         var audioExtra = null;
 
-        if (hasAvplay) {
+        if (nativePlayer) {
             try {
-                var all = webapis.avplay.getTotalTrackInfo() || [];
+                var all = nativePlayer.getTotalTrackInfo() || [];
                 refreshSelectedFromStream();
                 for (var i = 0; i < all.length; i++) {
                     var tr = all[i];
@@ -888,7 +933,7 @@ var Player = (function createPlaybackController() {
                 }
                 /* Prefer current stream when available (adaptive may differ). */
                 try {
-                    var cur = webapis.avplay.getCurrentStreamInfo() || [];
+                    var cur = nativePlayer.getCurrentStreamInfo() || [];
                     for (var c = 0; c < cur.length; c++) {
                         var ct = cur[c];
                         if (!ct) { continue; }

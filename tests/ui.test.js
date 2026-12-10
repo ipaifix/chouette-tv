@@ -56,6 +56,37 @@ test('a background refresh rebuilds the recent selection from newly added titles
     assert.deepEqual(Array.from(App.posterSource, row => row.item.url), ['new', 'old']);
 });
 
+test('Movies and Series keep their places alongside Search and Settings while loading', () => {
+    const { App } = loadUi(['home-ui.js']);
+    const rail = [
+        { id: 'vod', type: 'vod', action: 'type', label: 'Movies' },
+        { id: 'series', type: 'series', action: 'type', label: 'Series' },
+        { id: 'search', action: 'search', label: 'Search', section: 'secondary' },
+        { id: 'settings', action: 'settings', label: 'Settings', section: 'secondary' }
+    ];
+    const buttons = rail.map(item => {
+        const classes = new Set();
+        return { classes, getAttribute: () => item.id,
+            classList: { toggle(name, on) { if (on) { classes.add(name); } else { classes.delete(name); } } } };
+    });
+    const catalog = { vod: [], series: [] };
+    Object.assign(App, {
+        HOME_RAIL: rail,
+        $homeRailNav: { children: buttons },
+        catalogItems: type => catalog[type],
+        updateRailFocusUi() {}
+    });
+
+    App.renderRail();
+    assert.ok(buttons.every(button => !button.classes.has('hidden')));
+    assert.deepEqual(buttons.map(button => button.disabled), [true, true, false, false]);
+
+    catalog.series.push({ kind: 'series', name: 'Série démo' });
+    App.renderRail();
+    assert.ok(buttons.every(button => !button.classes.has('hidden')));
+    assert.deepEqual(buttons.map(button => button.disabled), [true, false, false, false]);
+});
+
 function seriesApp() {
     const seasons = [{ season: '1', name: 'Saison 1', episodes: [{ id: 'episode-1' }] }];
     const { App } = loadUi(['browse-nav.js', 'search-ui.js'], {
@@ -370,6 +401,34 @@ test('search loads visible artwork and loads later cards when their focus change
     searchRows.querySelector = () => null;
     App.updateSearchFocusUi();
     assert.equal(searchRows.cards[9].img.src, 'https://example.invalid/9.png');
+});
+
+test('poster requests start with focus, then fill the viewport before overscan', () => {
+    const { App } = loadUi(['home-ui.js']);
+    const requests = [];
+    const sections = [0, 1].map(row => {
+        const cards = Array.from({ length: 5 }, (_, col) => {
+            const url = `https://example.test/${row}-${col}.png`;
+            const img = {
+                style: {},
+                getAttribute(name) { return name === 'data-src' ? url : null; },
+                addEventListener() {}, removeEventListener() {},
+                set src(value) { requests.push(value); }
+            };
+            return { offsetWidth: 100, getAttribute: () => String(col), querySelector: () => img };
+        });
+        const track = { children: cards, clientWidth: 232, scrollLeft: row ? 0 : 116 };
+        return {
+            classList: { contains: cls => cls === 'home-row' }, getAttribute: () => String(row),
+            querySelector: () => track,
+            getBoundingClientRect: () => ({ top: row * 180, bottom: (row + 1) * 180 })
+        };
+    });
+    App.listLevel = 'types';
+    App.loadVisibleHomeImages({
+        children: sections, clientHeight: 360, getBoundingClientRect: () => ({ top: 0, bottom: 360 })
+    }, { zone: 'content', rowIndex: 0, itemIndex: 2 });
+    assert.deepEqual(requests.map(url => new URL(url).pathname), ['/0-2.png', '/0-1.png', '/1-0.png', '/1-1.png']);
 });
 
 test('home image loading follows the visible screen size instead of fixed row and card limits', () => {

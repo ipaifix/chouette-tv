@@ -24,7 +24,7 @@ function buildAndroidAssets(configFile, output) {
         buildVariant(configFile, app);
         const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
         if (!html.includes(WEBAPIS)) throw Error('Expected the Samsung Web API script in app/index.html');
-        const index = html.replace(WEBAPIS, '  <script src="platform.js"></script>')
+        const index = html.replace(WEBAPIS, '  <script src="platform.js"></script>\n  <script src="playback.js"></script>')
             .replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n  <meta http-equiv="Content-Security-Policy" content="' + POLICY + '">\n  <meta name="referrer" content="no-referrer">')
             .replace(/^.*<object[^>]*id="av-player"[^>]*><\/object>\n/m, '');
 
@@ -40,7 +40,9 @@ function buildAndroidAssets(configFile, output) {
             fs.copyFileSync(path.join(app, filename), target);
         }
         fs.writeFileSync(path.join(assets, 'index.html'), index);
-        fs.copyFileSync(path.join(ROOT, 'android/web/platform.js'), path.join(assets, 'platform.js'));
+        for (const filename of ['platform.js', 'playback.js']) {
+            fs.copyFileSync(path.join(ROOT, 'android/web', filename), path.join(assets, filename));
+        }
         fs.copyFileSync(path.join(app, 'icon-512.png'), path.join(res, 'drawable-xhdpi/tv_icon.png'));
         const label = escapeXml(brand.name.replace(/[\\"']/g, char => '\\' + char));
         fs.writeFileSync(path.join(res, 'values/strings.xml'), '<resources><string name="app_name">"' + label + '"</string></resources>\n');

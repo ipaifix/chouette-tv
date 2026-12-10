@@ -1,11 +1,10 @@
 # Android TV et Google TV
 
-La version Android de Chouette TV reprend l’interface et le lecteur HTML5 de
-l’application. L’interface est conçue pour les téléviseurs et les boîtiers sous
+La version Android de Chouette TV reprend l’interface de l’application et utilise
+le lecteur natif LibVLC. L’interface est conçue pour les téléviseurs et les boîtiers sous
 Android TV ou Google TV. Le manifeste accepte Android 7 (API 24) ou plus récent.
-La lecture dépend aussi de la WebView et des codecs de l’appareil. Les Fire TV
-sous Fire OS 6 ou plus récent peuvent installer l’APK si leur logiciel autorise
-l’installation manuelle. Les appareils Amazon sous Vega OS utilisent un autre
+Les Fire TV sous Fire OS 6 ou plus récent peuvent installer l’APK si leur logiciel
+autorise l’installation manuelle. Les appareils Amazon sous Vega OS utilisent un autre
 format d’application.
 
 ## Installer l’APK
@@ -88,9 +87,13 @@ profils et favoris après mise à jour. Le catalogue est conservé dans IndexedD
 les réglages dans le stockage local de la WebView. Android désactive la
 sauvegarde automatique de l’application.
 
-La WebView lit les médias selon les codecs pris en charge par l’appareil.
-Les flux HLS sont servis via hls.js et les listes et segments passent par
-le transport HTTP natif de l’application. Les sources HTTP non chiffrées
-restent compatibles. HTTPS conserve la validation TLS du système. La
-qualification des pistes, des sous-titres et des flux directs autres que
-HLS sur les appareils visés reste nécessaire.
+Le lecteur natif lit le HLS et les flux MPEG-TS. Pour le direct Xtream, il tente
+le MPEG-TS sur le même serveur si le HLS échoue au démarrage. Ce repli couvre
+aussi les liens au format Xtream importés depuis une playlist M3U. Il décode les pistes
+audio et les transmet en PCM, y compris les pistes Dolby Digital et Dolby Digital
+Plus prises en charge par LibVLC. La WebView continue de gérer l’interface et le
+catalogue.
+
+L’APK Android utilise [LibVLC Android 3.6.5](https://central.sonatype.com/artifact/org.videolan.android/libvlc-all/3.6.5),
+distribué par VideoLAN sous [LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html).
+Le [code de LibVLC Android](https://code.videolan.org/videolan/libvlcjni) est disponible auprès de VideoLAN.

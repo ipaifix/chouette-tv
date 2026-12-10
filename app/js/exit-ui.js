@@ -16,7 +16,7 @@ var App = App || {};
         App.uiState = 'exit';
         App.exitChoiceYes = typeof onCancel !== 'function';
         App.updateExitChoice();
-        App.setExclusiveOverlays({ exit: true, dim: true });
+        App.setExclusiveOverlays({ exit: true, dim: true, loading: App.exitReturnState === 'loading' });
     }
 
     App.hideExit = function () {

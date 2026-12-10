@@ -12,13 +12,20 @@ function element(tag = 'div') {
         classList: { add(...v) { v.forEach(c => classes.add(c)); }, remove(...v) { v.forEach(c => classes.delete(c)); },
             contains(v) { return classes.has(v); }, toggle(v, on) { on ? classes.add(v) : classes.delete(v); } },
         set textContent(v) { this.text = String(v); this.children = []; }, get textContent() { return this.text || ''; },
+        get firstChild() { return this.children[0] || null; },
+        removeChild(el) { this.children.splice(this.children.indexOf(el), 1); },
+        insertBefore(el, sibling) {
+            if (this.children.includes(el)) { this.removeChild(el); }
+            this.children.splice(sibling ? this.children.indexOf(sibling) : this.children.length, 0, el);
+        },
+        querySelector(selector) { return this.children.find(el => selector === '.' + el.className) || null; },
         appendChild(el) { this.children.push(el); }, setAttribute(k, v) { attrs[k] = v; }, getAttribute(k) { return attrs[k]; },
         addEventListener(k, fn) { this[k] = fn; }, focus() {}, scrollIntoView() {} };
 }
-function harness(files) {
+function harness(files, app = {}) {
     const local = new Map(), tasks = new Map();
     let seq = 0;
-    const ctx = vm.createContext({ I18n: frenchI18n(),  App: {}, window: { localStorage: {
+    const ctx = vm.createContext({ I18n: frenchI18n(), App: app, window: { localStorage: {
         getItem: k => local.get(k) || null, setItem: (k, v) => local.set(k, v), removeItem: k => local.delete(k)
     } }, document: { createElement: element, body: element(), getElementById() { return null; } },
     setTimeout(fn, delay) { const id = ++seq; tasks.set(id, { fn, delay }); return id; },
@@ -283,6 +290,57 @@ test('Continue watching resumes directly and DOWN moves to the next row', () => 
     a.activateHomeCard(); assert.equal(played, 2);
 });
 
+test('incremental Home renders keep existing poster nodes when shelves arrive or stay unchanged', () => {
+    const host = element();
+    const { App } = harness(['home-ui.js']);
+    const released = [];
+    const errors = [];
+    let rows = [];
+    const series = { id: 'recent-series', title: 'Séries', items: [{ kind: 'series', title: 'Série démo' }] };
+    const films = { id: 'recent-vod', title: 'Films', items: [{ kind: 'vod', title: 'Film démo' }] };
+    Object.assign(App, {
+        listLevel: 'types', $homeRows: host, $list: element(), $homeMain: element(),
+        $catalogSkeleton: { querySelector: () => ({ cloneNode: () => element() }) },
+        catalogRequestActive: true,
+        catalogFocusKey: card => card && card.title,
+        buildHomeRows() { App.homeRows = rows; },
+        createHomeCard(item, row) {
+            const card = element();
+            card.setAttribute('data-row', String(row));
+            return card;
+        },
+        releaseHomeArtwork: row => released.push(row),
+        toast: message => errors.push(message),
+        beginResumeSnap() {}, endResumeSnap() {}, showHomePane() {}, updateHomeFocusUi() {}
+    });
+
+    App.renderHomeDash();
+    const placeholder = host.firstChild;
+    assert.equal(placeholder.className, 'catalog-skeleton-shelves');
+    assert.equal(App.$homeMain.getAttribute('aria-busy'), 'true');
+
+    rows = [films];
+    App.renderHomeDash();
+    assert.equal(App.$homeMain.getAttribute('aria-busy'), 'false');
+    assert.deepEqual(released, [placeholder]);
+    const filmRow = host.firstChild;
+    const filmCard = filmRow.querySelector('.home-row-track').firstChild;
+    rows = [series, films];
+    App.renderHomeDash(true);
+    App.renderHomeDash(true);
+    assert.deepEqual(errors, []);
+    assert.equal(host.children[1], filmRow);
+    assert.equal(filmRow.querySelector('.home-row-track').firstChild, filmCard);
+    assert.equal(filmCard.getAttribute('data-row'), '1');
+    assert.deepEqual(released, [placeholder]);
+
+    const seriesRow = host.firstChild;
+    rows = [series, { ...films, items: [{ kind: 'vod', title: 'Autre film' }] }];
+    App.renderHomeDash(true);
+    assert.equal(host.firstChild, seriesRow);
+    assert.deepEqual(released, [placeholder, filmRow]);
+});
+
 test('an open guide is repainted after import without changing its channel page or timeline', () => {
     const h = harness(['experience-ui.js']), a = h.App;
     let populated = false;
@@ -300,30 +358,29 @@ test('an open guide is repainted after import without changing its channel page 
     assert.equal(channels[0].classList.contains('focused'), true);
 });
 
-test('live favorites use a dedicated player popup without stopping playback', () => {
-    const h = harness(['live-favorite-ui.js']), a = h.App;
-    let favorite = true, toggles = 0;
-    const live = { kind: 'live', name: 'La Une', url: 'live' };
-    const popup = element(); popup.classList.add('hidden');
-    Object.assign(a, { KEY: { LEFT: 37, RIGHT: 39, ENTER: 13, RETURN: 10009, ESC: 27 },
-        uiState: 'watch', $liveFavoritePopup: popup, $liveFavoriteMessage: element(),
-        $liveFavoriteConfirm: element('button'), $liveFavoriteCancel: element('button'),
-        playingItem: () => live, isFavoriteChannel: () => favorite,
-        toggleFavoriteChannel() { favorite = false; toggles++; },
-        setExclusiveOverlays(keep) {
-            if (keep.liveFavorite) { popup.classList.remove('hidden'); }
-        } });
-    assert.equal(a.showLiveFavoritePopup(), true);
-    assert.equal(a.uiState, 'liveFavorite');
-    assert.equal(popup.classList.contains('hidden'), false);
-    assert.equal(a.$liveFavoriteConfirm.textContent, 'Retirer des favoris');
-    assert.match(a.$liveFavoriteMessage.textContent, /La Une/);
-    a.confirmLiveFavorite();
-    assert.equal(toggles, 1);
+test('the live player toggles favorites directly and keeps the button state in sync', () => {
+    const button = element('button');
+    const h = harness(['storage.js', 'ui-overlays.js', 'favorites.js'], {
+        uiState: 'watch', $infoBar: element(), $infoActionFavorite: button, $toast: element(),
+        zapList: [{ kind: 'live', name: 'La Une', url: 'https://example.test/live.ts' }],
+        playingIndex: 0, isGroupHeader: () => false
+    });
+    const a = h.App;
+    a.renderInfoBar = a.updateInfoFocusUi;
+
+    button.click();
+    assert.equal(a.loadFavoriteList().length, 1);
+    assert.equal(button.getAttribute('aria-pressed'), 'true');
+    assert.equal(button.classList.contains('focused'), true);
+    assert.equal(a.$toast.textContent, 'Ajouté aux favoris');
+
+    a.activateInfoAction();
+    assert.equal(a.loadFavoriteList().length, 0);
+    assert.equal(button.getAttribute('aria-pressed'), 'false');
+    assert.equal(a.$toast.textContent, 'Retiré des favoris');
     assert.equal(a.uiState, 'watch');
-    assert.equal(popup.classList.contains('hidden'), true);
-    a.showLiveFavoritePopup();
-    assert.equal(a.$liveFavoriteConfirm.textContent, 'Ajouter aux favoris');
+    assert.equal(a.playingIndex, 0);
+    assert.equal(a.$infoBar.classList.contains('hidden'), false);
 });
 
 test('continue watching can be cleaned from its visible action menu even if content vanished', () => {

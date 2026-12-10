@@ -3,6 +3,8 @@ package io.github.ipaifix.chouettetv;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Color;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
@@ -15,6 +17,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import androidx.webkit.WebViewAssetLoader;
 
@@ -22,13 +25,19 @@ public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "http://" + HOST + "/assets/index.html";
     private WebView web;
+    private NativePlayback playback;
     private boolean foreground;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setBackgroundColor(0xff000000);
-        setContentView(web);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        playback = new NativePlayback(this, web, root);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
 
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -62,6 +71,7 @@ public final class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new TvControls(), "ChouetteNative");
+        web.addJavascriptInterface(playback, "ChouettePlayback");
         web.requestFocus();
         web.loadUrl(HOME);
     }
@@ -82,17 +92,21 @@ public final class MainActivity extends Activity {
         super.onResume();
         foreground = true;
         web.onResume();
+        playback.setForeground(true);
         immersive();
     }
 
     @Override protected void onPause() {
         foreground = false;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        playback.setForeground(false);
         web.onPause();
         super.onPause();
     }
 
     @Override protected void onDestroy() {
+        playback.destroy();
+        web.removeJavascriptInterface("ChouettePlayback");
         web.removeJavascriptInterface("ChouetteNative");
         setContentView(new View(this));
         web.destroy();

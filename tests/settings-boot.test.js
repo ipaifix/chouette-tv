@@ -85,7 +85,7 @@ test('invalid URL schemes are rejected before persisting', () => {
     assert.deepEqual(calls.map(c => c[0]), ['toast']);
 });
 
-function boot() {
+function boot(xtream) {
     const timers = [];
     const callbacks = [];
     const applied = [];
@@ -95,18 +95,54 @@ function boot() {
         catalogSourceFingerprint: () => fingerprint,
         startFromCatalog: cat => { applied.push(cat); return true; }
     };
-    const ctx = vm.createContext({ I18n: frenchI18n(), 
-        App, Storage: { loadCatalogCache: cb => callbacks.push(cb) },
+    const ctx = vm.createContext({ I18n: frenchI18n(),
+        App, Xtream: xtream, Storage: { KEYS: { playlistUrl: 'playlistUrl' },
+            get: () => '', loadCatalogCache: cb => callbacks.push(cb) },
         window: { addEventListener() {} },
         setTimeout: cb => timers.push(cb)
     });
     vm.runInContext(source('boot.js'), ctx);
-    App.refreshCatalogFromServer = () => { App.catalogLoadGen++; refreshes++; };
+    if (!xtream) {
+        App.refreshCatalogFromServer = () => { App.catalogLoadGen++; refreshes++; };
+    }
     return { App, callbacks, applied, setSource: s => { fingerprint = s; },
         drain: () => { while (timers.length) timers.shift()(); },
         refreshes: () => refreshes };
 }
 const catalog = () => ({ live: { items: [{ name: 'Demo', url: 'https://example.test/live.ts' }], categories: [] } });
+
+test('a cold Xtream refresh opens the navigation as soon as Live arrives and updates in place', () => {
+    let progress, done, finalSoft;
+    const updates = [];
+    const { App, callbacks, applied, drain } = boot({
+        liveFormat: () => 'ts',
+        load(server, user, pass, options, onDone) {
+            progress = options.onProgress;
+            done = onDone;
+        }
+    });
+    App.uiState = 'loading';
+    App.xtreamFromStorage = () => ({ server: 'https://example.test', user: 'demo', pass: 'demo' });
+    App.hasCatalogContent = () => applied.length > 0;
+    App.applyCatalogSoft = cat => updates.push(cat);
+    App.onCatalogRefreshDone = (_, cat, opts) => { finalSoft = opts.soft; };
+    App.loadPlaylist({ fromBoot: true });
+    callbacks[0](null);
+    drain();
+
+    const liveFirst = { ...catalog(), vod: { items: [] }, series: { items: [] } };
+    progress(liveFirst);
+    assert.deepEqual(applied, [liveFirst]);
+    assert.equal(App.catalogRequestActive, true);
+
+    const ready = { ...liveFirst, vod: { items: [{ name: 'Film démo' }] } };
+    progress(ready);
+    assert.deepEqual(updates, [ready]);
+    done(ready);
+    assert.deepEqual(applied, [liveFirst]);
+    assert.equal(finalSoft, true);
+    assert.equal(App.catalogRequestActive, false);
+});
 
 test('valid boot cache displays without an automatic network refresh', () => {
     const b = boot();

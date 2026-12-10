@@ -171,6 +171,13 @@ var App = App || {};
     }
 
     App.onKeyDown = function (e) {
+        if (App.uiState === 'loading') {
+            e.preventDefault();
+            if (e.keyCode === App.KEY.RETURN || e.keyCode === App.KEY.ESC) {
+                App.showExit(App.showCatalogLoading);
+            }
+            return;
+        }
         if ((e.key === 'Guide' || (guideKeyCode && e.keyCode === guideKeyCode)) &&
             (App.uiState === 'watch' || (App.uiState === 'browse' && App.contentType === 'live')) &&
             !App.isSeekablePlaying() && App.showLiveGuide) {
@@ -189,7 +196,6 @@ var App = App || {};
         if (App.uiState === 'exit') { App.onExitKeys(e); return; }
         if (App.uiState === 'resume') { App.onResumeKeys(e); return; }
         if (App.uiState === 'nextEpisode') { App.onNextEpisodeKeys(e); return; }
-        if (App.uiState === 'liveFavorite') { App.onLiveFavoriteKeys(e); return; }
 
         /* Play/Pause/Stop/RW/FF — always while a seekable stream is active. */
         if (App.isSeekablePlaying() && App.handleVodMediaKeys(e)) { return; }
@@ -488,7 +494,7 @@ var App = App || {};
                         App.activateVodAction();
                     }
                 } else if (App.isWatchOverlayOpen()) {
-                    App.activateInfoAction();
+                    if (!e.repeat || App.infoFocus !== 'favorite') { App.activateInfoAction(); }
                 } else {
                     App.openWatchOverlay();
                 }

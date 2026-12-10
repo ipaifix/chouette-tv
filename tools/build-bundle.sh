@@ -38,7 +38,6 @@ FILES=(
   setup-wizard.js
   exit-ui.js
   favorites.js
-  live-favorite-ui.js
   resume.js
   follow.js
   vod-controls.js

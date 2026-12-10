@@ -88,6 +88,44 @@ async function main() {
         assert.equal(await page.evaluate(() => Storage.get(Storage.KEYS.xtreamUser)), '');
         console.log('PASS incomplete credentials stay in Settings without saving');
 
+        for (const ok of [false, true]) {
+            const playlistUrl = origin + '/setup-fixture.m3u';
+            await page.route(url => url.origin + url.pathname === playlistUrl, async route => {
+                await page.waitForFunction(() => window.releaseSetupPlaylist === true);
+                await route.fulfill({
+                    status: ok ? 200 : 503,
+                    body: ok ? '#EXTM3U\n#EXTINF:-1,Demo Live\n' + origin + '/fixture.ts\n' : ''
+                });
+            }, { times: 1 });
+            await page.evaluate(url => {
+                window.releaseSetupPlaylist = false;
+                App.showSetupWizard();
+                App.wizardKind = 'm3u';
+                App.wizardDraft.m3u = url;
+                App.wizardDraft.profileName = 'Athéna';
+                App.wizardStep = 'avatar';
+                App.renderWizardStep();
+            }, playlistUrl);
+            await page.locator('#wizard-body .profile-avatar-btn.is-current').click();
+            assert.equal(await page.locator('#setup-wizard').isVisible(), false);
+            assert.equal(await page.locator('#catalog-skeleton').isVisible(), true);
+            assert.equal(await page.locator('#channel-list').isVisible(), false);
+            for (const icon of ['home', 'live', 'vod', 'series', 'search', 'settings']) {
+                const button = page.locator('#catalog-skeleton button[data-ui-icon="' + icon + '"]');
+                assert.equal(await button.isVisible(), true);
+                assert.equal(await button.isDisabled(), true);
+            }
+            await page.keyboard.press('Escape');
+            assert.equal(await page.locator('#exit-confirm').isVisible(), true);
+            await page.keyboard.press('Escape');
+            assert.equal(await page.locator('#catalog-skeleton').isVisible(), true);
+            await page.evaluate(() => { window.releaseSetupPlaylist = true; });
+            await page.waitForFunction(expected => App.uiState === expected, ok ? 'browse' : 'settings');
+            assert.equal(await page.locator('#catalog-skeleton').isVisible(), false);
+            assert.equal(await page.locator(ok ? '#home-main' : '#settings').isVisible(), true);
+        }
+        console.log('PASS delayed setup playlist uses catalog skeleton until success or error');
+
         await page.evaluate(base => {
             const cat = {
                 live: { categories: [{ id: 'france', name: 'France FHD' }, { id: 'tv', name: 'TV' }], items: Array.from({ length: 28 }, (_, i) => ({

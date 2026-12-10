@@ -370,7 +370,7 @@ var App = App || {};
         var kind = App.wizardKind === 'm3u' ? 'm3u' : 'xtream';
         var draft = App.wizardDraft;
         if (!App.validateWizardFields()) { return; }
-        var name = App.writeWizardProfile(draft.profileName, draft.avatar);
+        App.writeWizardProfile(draft.profileName, draft.avatar);
         if (!App.persistSourceConfig({
             kind: kind,
             server: draft.server,
@@ -379,8 +379,7 @@ var App = App || {};
             m3u: draft.m3u,
             epg: draft.epg
         })) { return; }
-        App.hideSetupWizard(false);
-        App.toast(I18n.t('Profil « {name} » prêt — chargement du catalogue…', { name: name }));
+        App.hideSetupWizard('loading');
         App.loadPlaylist();
     };
 
@@ -471,7 +470,7 @@ var App = App || {};
     };
 
     App.hideSetupWizard = function (restore) {
-        if (restore !== false && restore !== 'settings' &&
+        if (restore !== false && restore !== 'settings' && restore !== 'loading' &&
             (!App.hasCatalogContent || !App.hasCatalogContent()) &&
             (!App.playingItem || !App.playingItem())) {
             App.blurWizardInputs();
@@ -483,6 +482,10 @@ var App = App || {};
         App.wizardFocusables = [];
         if (App.$wizardBody) { App.$wizardBody.innerHTML = ''; }
         App.wizardMode = 'setup';
+        if (restore === 'loading') {
+            App.showCatalogLoading();
+            return;
+        }
         if (restore === 'settings') {
             App.uiState = 'settings';
             App.enterSettingsShell();

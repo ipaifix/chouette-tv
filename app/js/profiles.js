@@ -161,6 +161,7 @@ var App = App || {};
             if (rec.seriesId) { watched['series:' + rec.seriesId] = true; }
         });
         App.loadFollowedSeries().forEach(function (rec) { watched['series:' + rec.seriesId] = true; });
+        if (!Object.keys(watched).length) { return []; }
         ['vod', 'series'].forEach(function (type) {
             App.catalogItems(type).forEach(function (item) {
                 if (watched[type + ':' + (item.seriesId || item.id)] && item.categoryId) {

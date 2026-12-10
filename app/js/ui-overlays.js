@@ -153,8 +153,10 @@ var App = App || {};
             return;
         }
         if (App.infoFocus === 'favorite') {
-            if (typeof App.showLiveFavoritePopup === 'function') {
-                App.showLiveFavoritePopup();
+            var item = App.playingItem();
+            if (item && item.kind === 'live') {
+                App.toggleFavoriteChannel(item);
+                App.bumpInfo();
             }
             return;
         }
@@ -187,16 +189,13 @@ var App = App || {};
 
     /*
      * Exclusive overlay layers — only one primary UI surface at a time.
-     * keep: { list, search, settings, wizard, exit, epg, tracks, resume, nextEpisode, liveFavorite, vod, info, pause, dim }
+     * keep: { list, loading, search, settings, wizard, exit, epg, tracks, resume, nextEpisode, vod, info, pause, dim }
      * Toast + subtitles stay independent (transient / stream-synced).
      */
     App.setExclusiveOverlays = function (keep) {
         keep = keep || {};
         if (!keep.feature && App.$featurePanel) { App.$featurePanel.classList.add('hidden'); }
         if (!keep.wizard && App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
-        if (!keep.liveFavorite && App.$liveFavoritePopup) {
-            App.$liveFavoritePopup.classList.add('hidden');
-        }
         function showEl(el, on) {
             if (!el) { return; }
             if (on) { el.classList.remove('hidden'); }
@@ -224,6 +223,7 @@ var App = App || {};
             App.$tracksPanel.classList.add('hidden');
         }
         showEl(App.$list, !!keep.list);
+        showEl(App.$catalogSkeleton, !!keep.loading);
         showEl(App.$search, !!keep.search);
         showEl(App.$settings, !!keep.settings);
         showEl(App.$setupWizard, !!keep.wizard);
@@ -232,7 +232,6 @@ var App = App || {};
         showEl(App.$tracksPanel, !!keep.tracks);
         showEl(App.$resumeDialog, !!keep.resume);
         showEl(App.$nextEpisodePrompt, !!keep.nextEpisode);
-        showEl(App.$liveFavoritePopup, !!keep.liveFavorite);
         if (keep.vod && App.$vodControls) { App.$vodControls.classList.remove('hidden'); }
         if (keep.info && App.$infoBar) { App.$infoBar.classList.remove('hidden'); }
         if (keep.pause && App.$vodPause) { App.$vodPause.classList.remove('hidden'); }

@@ -33,7 +33,7 @@ function wizardHarness(opts = {}) {
     const App = {
         KEY: { UP: 38, DOWN: 40, LEFT: 37, RIGHT: 39, ENTER: 13, RETURN: 10009, ESC: 27 },
         toast: message => calls.push(['toast', message]),
-        loadPlaylist: () => calls.push(['load']),
+        catalogSourceFingerprint: () => values.playlistUrl || '',
         setExclusiveOverlays: keep => calls.push(['overlays', keep]),
         showExit: () => calls.push(['exit']),
         hasCatalogContent: () => false,
@@ -96,11 +96,14 @@ function wizardHarness(opts = {}) {
         App,
         Storage,
         document: documentStub,
-        webapis
+        webapis,
+        window: { addEventListener() {} }
     });
     vm.runInContext(source('xtream.js'), ctx);
     vm.runInContext(source('settings-ui.js'), ctx);
     vm.runInContext(source('setup-wizard.js'), ctx);
+    vm.runInContext(source('boot.js'), ctx);
+    App.refreshCatalogFromServer = () => calls.push(['load']);
     return { App: ctx.App, values, calls, Storage };
 }
 
@@ -182,6 +185,26 @@ test('wizard Back walks kind → lang without quitting', () => {
     App.wizardGoBack();
     assert.equal(App.wizardStep, 'lang');
     assert.ok(!calls.some(c => c[0] === 'exit'));
+});
+
+test('finishing initial setup shows only the loading surface before requesting the catalogue', () => {
+    const { App, calls, values } = wizardHarness();
+    App.showSetupWizard();
+    App.wizardKind = 'm3u';
+    App.wizardDraft.m3u = 'https://example.test/playlist.m3u';
+    App.wizardDraft.profileName = 'Athéna';
+    App.wizardStep = 'avatar';
+    App.renderWizardStep();
+
+    calls.length = 0;
+    App.finishSetupWizard();
+
+    assert.equal(values.playlistUrl, 'https://example.test/playlist.m3u');
+    assert.equal(App.uiState, 'loading');
+    assert.equal(App.$wizardBody.innerHTML, '');
+    assert.equal(calls.at(-2)[0], 'overlays');
+    assert.deepEqual({ ...calls.at(-2)[1] }, { loading: true });
+    assert.deepEqual(calls.at(-1), ['load']);
 });
 
 test('writeWizardProfile stores Athéna by default', () => {

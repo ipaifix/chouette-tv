@@ -57,6 +57,31 @@
     </div>
   </main>
 
+  <div id="catalog-skeleton">
+    <p class="sr-only" role="status" data-i18n>Chargement…</p>
+    <nav class="catalog-skeleton-nav" aria-label="Rubriques" data-i18n-attr="aria-label">
+      <button class="home-rail-btn" type="button" data-rail-id="profile" aria-label="Qui regarde ?" data-i18n-attr="aria-label" disabled><img src="icon-117.png" alt="" width="52" height="52"></button>
+      <button class="home-rail-btn" type="button" data-ui-icon="home" data-i18n disabled>Accueil</button>
+      <button class="home-rail-btn" type="button" data-ui-icon="live" data-i18n disabled>En direct</button>
+      <button class="home-rail-btn" type="button" data-ui-icon="vod" data-i18n disabled>Films</button>
+      <button class="home-rail-btn" type="button" data-ui-icon="series" data-i18n disabled>Séries</button>
+      <button class="home-rail-btn is-secondary-start" type="button" data-ui-icon="search" data-i18n disabled>Recherche</button>
+      <button class="home-rail-btn" type="button" data-ui-icon="settings" data-i18n disabled>Réglages</button>
+    </nav>
+    <div class="catalog-skeleton-shelves" aria-hidden="true">
+      <div class="catalog-skeleton-title"></div>
+      <div class="catalog-skeleton-row">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="catalog-skeleton-title"></div>
+      <div class="catalog-skeleton-row">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+
   <section id="setup-wizard" class="hidden" aria-labelledby="wizard-title">
     <div id="wizard-panel">
       <div id="wizard-title"></div>
@@ -141,15 +166,6 @@
       <button class="watch-action" id="info-action-aspect" data-ui-icon="aspect" type="button" tabindex="-1" data-i18n>Aspect</button>
       <button class="watch-action" id="info-action-subs" data-ui-icon="tracks" type="button" tabindex="-1" data-i18n>Audio &amp; sous-titres</button>
       <button class="watch-action" id="info-action-favorite" data-ui-icon="favorite" type="button" tabindex="-1" data-i18n>Favori</button>
-    </div>
-  </section>
-  <section id="live-favorite-popup" class="tv-dialog hidden">
-    <div role="dialog" aria-modal="true" aria-labelledby="live-favorite-title" id="live-favorite-dialog" class="tv-dialog-panel">
-      <div id="live-favorite-title" class="tv-dialog-title" data-i18n>Favoris</div><div id="live-favorite-message" class="tv-dialog-text"></div>
-      <div class="tv-dialog-actions">
-        <button class="focused" id="live-favorite-confirm" data-ui-icon="favorite" type="button" data-i18n>Ajouter aux favoris</button>
-        <button id="live-favorite-cancel" data-ui-icon="close" type="button" data-i18n>Annuler</button>
-      </div>
     </div>
   </section>
   <section id="vod-controls" class="playback-overlay hidden" aria-label="Commandes de lecture" data-i18n-attr="aria-label">

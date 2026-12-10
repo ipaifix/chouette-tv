@@ -8,8 +8,10 @@ const ROOT = path.resolve(__dirname, '..');
 const FILES = [
     '.gitignore', '.github/workflows/check.yml', '.github/workflows/android-release.yml',
     'android/settings.gradle', 'android/gradle.properties', 'android/app/build.gradle',
-    'android/app/src/main/AndroidManifest.xml', 'android/web/platform.js',
+    'android/app/src/main/AndroidManifest.xml', 'android/app/src/main/assets/licenses/libvlc.txt',
+    'android/web/platform.js', 'android/web/playback.js',
     'android/app/src/main/java/io/github/ipaifix/chouettetv/MainActivity.java',
+    'android/app/src/main/java/io/github/ipaifix/chouettetv/NativePlayback.java',
     'android/app/src/main/java/io/github/ipaifix/chouettetv/SourceRequest.java', 'README.md', 'LICENSE',
     'CONTRIBUTING.md', 'SECURITY.md', 'branding/public.json', 'branding/custom.example.json',
     'branding/chouette/logo.svg', 'branding/chouette/icon.png', 'branding/chouette/icon-117.png', 'branding/chouette/icon-512.png',

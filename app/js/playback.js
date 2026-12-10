@@ -139,7 +139,10 @@ var App = App || {};
         if (!opts.silent) {
             App.toast(I18n.t('Chargement de {name}…', { name: item.name }), true);
         }
-        Player.play(item.url, { userAgent: item.userAgent || '' });
+        Player.play(item.url, {
+            userAgent: item.userAgent || '',
+            live: kind === 'live'
+        });
 
         if (App.uiState === 'epg') {
             App.epgFocusIndex = 0;

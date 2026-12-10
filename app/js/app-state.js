@@ -34,6 +34,7 @@ var App = App || {};
 
     /*
      * UI modes (Netflix / Flex style):
+     *   'loading' — chargement initial du catalogue
      *   'browse'  — catalogue (types / categories / content / …)
      *   'watch'   — fullscreen playback (+ optional player overlay)
      *   'search' | 'settings' | 'epg' | 'tracks' | 'exit' | 'resume'
@@ -136,6 +137,7 @@ var App = App || {};
         '$homeRows': 'home-rows',
         '$homeDash': 'home-main',
         '$homeRefreshOverlay': 'home-refresh-overlay',
+        '$catalogSkeleton': 'catalog-skeleton',
         '$listTitle': 'channel-list-title',
         '$listSub': 'channel-list-sub',
         '$posterFocusMeta': 'poster-focus-meta',
@@ -215,10 +217,6 @@ var App = App || {};
         '$infoActionSubs': 'info-action-subs',
         '$infoActionFavorite': 'info-action-favorite',
         '$infoActionGuide': 'info-action-guide',
-        '$liveFavoritePopup': 'live-favorite-popup',
-        '$liveFavoriteMessage': 'live-favorite-message',
-        '$liveFavoriteConfirm': 'live-favorite-confirm',
-        '$liveFavoriteCancel': 'live-favorite-cancel',
         '$resumeDialog': 'resume-dialog',
         '$resumeSub': 'resume-sub',
         '$resumeYes': 'resume-yes',
@@ -371,7 +369,6 @@ var App = App || {};
     App.tracksFocus = 0;
     App.vodFocus = 'seek'; /* 'seek' | 'aspect' | 'subs' | 'follow' */
     App.infoFocus = 'aspect';
-    App.liveFavoriteFocus = 'confirm';
     App.scrubTargetSec = null; /* null = follow live position; number = scrubbing */
 
     /* Restore file → memory/localStorage/preference when WebStorage was wiped (debug reinstall). */
