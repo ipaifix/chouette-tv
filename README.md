@@ -25,6 +25,10 @@ Get the unsigned Samsung Tizen WGT from [GitHub Releases](https://github.com/ipa
 
 The [source installation guide](docs/INSTALLATION.md#install-from-source-with-vs-code) covers the Samsung Tizen TV extension, Developer Mode, certificates, signing and deployment from VS Code. Playback formats and compatibility depend on the TV model and firmware.
 
+## Install on Android TV or Google TV
+
+Download the signed `chouette-tv.apk` from [GitHub Releases](https://github.com/ipaifix/chouette-tv/releases) and follow the [Android installation guide](docs/ANDROID.md). The app uses the native LibVLC player on Android.
+
 ## Screenshots
 
 The 1920 × 1080 captures show the current interface with fictional channels, programmes, films and series. The [screenshots guide](docs/screenshots/README.md) explains how to reproduce them with the local demo.
@@ -79,7 +83,7 @@ The unsigned project is generated in `dist/chouette-tv/app/`. Open that folder i
 node tools/build-variant.js private/personal.json dist/personal/app
 ```
 
-See [building and branding](docs/BUILDING.md) and [development tools](tools/README.md) (French). Edit `app/js/` modules, then rebuild `app/js/app.bundle.js`. Samsung playback uses AVPlay; browser development uses HTML5 video.
+See [building and branding](docs/BUILDING.md) and [development tools](tools/README.md) (French). Edit `app/js/` modules, then rebuild `app/js/app.bundle.js`. Playback uses AVPlay on Samsung, LibVLC on Android and HTML5 video in the development browser.
 
 To explore without a provider:
 

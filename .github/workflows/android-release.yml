@@ -1,20 +1,23 @@
-name: Publish Android APK
+name: Prepare signed Android APK
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: Stable version tag (for example v1.1.0)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-release-${{ github.event.release.tag_name }}
+  group: android-release-${{ inputs.version_tag }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: ${{ !github.event.release.prerelease }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,8 +35,9 @@ jobs:
       - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - run: bash tools/check.sh
       - name: Build public release APK
+        id: apk
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ inputs.version_tag }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
             echo "Use a stable vMAJOR.MINOR.PATCH tag." >&2
@@ -46,8 +50,11 @@ jobs:
           fi
           gradle -p android :app:assembleRelease :app:lintRelease \
             -PappVersion="${RELEASE_TAG#v}" -PappVersionCode="$code"
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
       - name: Sign and verify APK
         env:
+          RELEASE_TAG: ${{ inputs.version_tag }}
+          EXPECTED_VERSION_CODE: ${{ steps.apk.outputs.version_code }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -69,6 +76,10 @@ jobs:
           "$tools/zipalign" -c -P 16 4 release/chouette-tv.apk
           "$tools/aapt" dump xmltree release/chouette-tv.apk AndroidManifest.xml > "$RUNNER_TEMP/chouette-apk.txt"
           grep -q 'android.intent.category.LEANBACK_LAUNCHER' "$RUNNER_TEMP/chouette-apk.txt"
+          "$tools/aapt" dump badging release/chouette-tv.apk > "$RUNNER_TEMP/chouette-badging.txt"
+          grep -Fq "name='io.github.ipaifix.chouettetv'" "$RUNNER_TEMP/chouette-badging.txt"
+          grep -Fq "versionCode='$EXPECTED_VERSION_CODE'" "$RUNNER_TEMP/chouette-badging.txt"
+          grep -Fq "versionName='${RELEASE_TAG#v}'" "$RUNNER_TEMP/chouette-badging.txt"
           cd release
           sha256sum chouette-tv.apk > chouette-tv.apk.sha256
       - uses: actions/upload-artifact@v4
@@ -76,29 +87,3 @@ jobs:
           name: chouette-tv-android-release
           path: release/
           if-no-files-found: error
-
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: chouette-tv-android-release
-          path: release/
-      - name: Attach files to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
-          for name in chouette-tv.apk chouette-tv.apk.sha256; do
-            if grep -Fxq "$name" <<< "$assets"; then
-              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-                --pattern "$name" --output "$RUNNER_TEMP/$name"
-              cmp "$RUNNER_TEMP/$name" "release/$name"
-            else
-              gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "release/$name"
-            fi
-          done

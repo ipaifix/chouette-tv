@@ -69,14 +69,16 @@ Configurer les secrets Actions `ANDROID_KEYSTORE_BASE64`,
 Le premier contient le keystore encodé en Base64. Conserver une sauvegarde du
 keystore. Android exige la même identité et la même clé pour une mise à jour.
 
-Publier une release GitHub stable avec un tag `vMAJOR.MINOR.PATCH`. Le workflow
-compile, signe, vérifie et joint `chouette-tv.apk` et `chouette-tv.apk.sha256`
-à cette release. Le `versionCode` vaut `MAJOR × 1 000 000 + MINOR × 1 000 + PATCH`,
+Sur la révision à publier, lancer le workflow GitHub Actions
+**Prepare signed Android APK** avec le futur tag stable `vMAJOR.MINOR.PATCH`.
+Il compile, signe et vérifie l’APK de la révision sélectionnée. Télécharger
+`chouette-tv.apk` et `chouette-tv.apk.sha256` depuis l’artefact
+`chouette-tv-android-release`. Tester cet APK, puis joindre les deux fichiers
+au brouillon GitHub ciblant la même révision avant de le publier.
+
+Le `versionCode` vaut `MAJOR × 1 000 000 + MINOR × 1 000 + PATCH`,
 avec au plus trois chiffres pour les deux derniers champs. Publier les tags dans
-l’ordre croissant. La release doit autoriser l’ajout de fichiers après sa
-publication. Le projet Tizen public reste disponible dans la CI.
-La signature Samsung utilise le profil de certificats configuré dans les outils
-Samsung pour la TV ou le canal de distribution concerné.
+l’ordre croissant. Le projet Tizen public reste disponible dans la CI.
 
 ## Qualification sur téléviseur
 

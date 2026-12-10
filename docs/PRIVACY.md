@@ -1,7 +1,6 @@
 # Données et confidentialité — Chouette TV
 
-Document de fonctionnement pour la version préparée le 29 novembre 2026.
-À adapter si des services, de la télémétrie ou des fonctions réseau sont ajoutés.
+Ce document couvre Chouette TV 1.1.0 sur Samsung Tizen et Android TV / Google TV.
 
 L’application ne fournit pas de compte Chouette TV ni de serveur de contenus.
 Elle ne contient pas de fournisseur, playlist ou identifiants préconfigurés.
@@ -13,8 +12,11 @@ Les profils de personnes sont locaux à l’appareil.
 - Cache du catalogue et du guide, métadonnées et URL nécessaires à la lecture.
 - Noms de profils, langues, favoris, recherches, suivis et positions de reprise.
 
-La persistance utilise localStorage, les préférences Tizen et des fichiers dans
-l’espace privé `wgt-private/`. Les identifiants de connexion sont nécessaires au fonctionnement
+Sur Samsung, la persistance utilise localStorage, les préférences Tizen et des
+fichiers dans l’espace privé `wgt-private/`. Sur Android, les réglages utilisent
+localStorage et le catalogue utilise IndexedDB dans la WebView. La sauvegarde
+automatique Android est désactivée pour l’application. Les identifiants de
+connexion sont nécessaires au fonctionnement
 et **ne sont pas chiffrés par l’application**. Les identifiants opaques des
 sources/profils évitent certaines répétitions ; ils ne rendent pas anonymes
 les données privées d’un utilisateur.
@@ -37,13 +39,14 @@ Préférer HTTPS ; l’application accepte également HTTP selon la source.
 
 Le lecteur de développement dans un navigateur peut télécharger hls.js depuis
 jsDelivr. Cela ajoute une requête à ce service. Le lecteur Samsung utilise
-AVPlay. Aucun service de télémétrie du projet n’est intégré dans cette version.
+AVPlay. Sur Android, LibVLC lit les flux fournis par la source. Aucun service de télémétrie du projet n’est intégré dans cette version.
 
 ## Effacement et support
 
 Dans Réglages → Données et confidentialité → Effacer toutes les données,
 une confirmation supprime les accès, profils, favoris, historiques et caches
-du namespace de cette application. Elle couvre localStorage, les préférences,
+de cette application. Sur Android, elle couvre localStorage et les caches
+IndexedDB de la WebView. Sur Samsung, elle couvre localStorage, les préférences,
 les fichiers privés connus et les anciens fichiers connus dans `documents/`.
 Les données des autres applications ne sont pas concernées. L’application
 redémarre au premier lancement après succès. Un échec d’accès au stockage est
