@@ -292,17 +292,19 @@ test('legacy TV colors have static declarations and non-zero flex gaps are not r
     assert.doesNotMatch(css, /\bgap:\s*(?!0[;\s])\d+/);
 });
 
+function fixtureArtwork(index, width, height) {
+    const listeners = {}, attrs = { 'data-src': 'https://example.invalid/' + index };
+    return { naturalWidth: width, naturalHeight: height, style: {},
+        getAttribute: key => attrs[key], removeAttribute: key => { delete attrs[key]; },
+        set src(value) { attrs.src = value; }, get src() { return attrs.src; },
+        addEventListener(type, fn) { listeners[type] = fn; }, removeEventListener(type) { delete listeners[type]; },
+        finish() { if (listeners.load) listeners.load({ type: 'load' }); }
+    };
+}
+
 test('artwork has four in-flight loads and a retained pixel budget, and oversized sources are dropped', () => {
     const { App } = load(['home-ui']);
-    const images = Array.from({ length: 100 }, (_, i) => {
-        const listeners = {}, attrs = { 'data-src': 'https://example.invalid/' + i };
-        return { naturalWidth: 300, naturalHeight: 450, style: {},
-            getAttribute: key => attrs[key], removeAttribute: key => { delete attrs[key]; },
-            set src(value) { attrs.src = value; }, get src() { return attrs.src; },
-            addEventListener(type, fn) { listeners[type] = fn; }, removeEventListener(type) { delete listeners[type]; },
-            finish() { if (listeners.load) listeners.load({ type: 'load' }); }
-        };
-    });
+    const images = Array.from({ length: 100 }, (_, i) => fixtureArtwork(i, 300, 450));
     images.forEach(img => App.loadHomeCardImage({ querySelector: () => img }));
     assert.equal(images.filter(img => img.src).length, 4);
     images.forEach(img => img.finish());
@@ -312,6 +314,64 @@ test('artwork has four in-flight loads and a retained pixel budget, and oversize
     assert.equal(images[0].src, undefined); assert.equal(images[0]._homeOversized, true);
     App.$homeRows = { querySelectorAll: () => images, textContent: '' };
     App.releaseBrowseViews(); assert.ok(images.every(img => !img.src));
+});
+
+test('large artwork stays loaded while visible after losing focus', () => {
+    const { App } = load(['home-ui']);
+    const images = Array.from({ length: 8 }, (_, i) => fixtureArtwork(i, 1100, 1100));
+    const cards = images.map((image, index) => ({
+        offsetWidth: 100,
+        getAttribute: () => String(index),
+        querySelector: () => image
+    }));
+    const track = { children: cards, clientWidth: 580, scrollLeft: 0 };
+    const row = { classList: { contains: () => true }, getAttribute: () => '0', querySelector: () => track };
+    const host = { children: [row], querySelectorAll: () => images };
+    App.$homeRows = host;
+    App.homeFocus = { zone: 'content', rowIndex: 0, itemIndex: 0 };
+    App.loadVisibleHomeImages(host);
+    images.forEach(image => image.finish());
+    assert.ok(images.slice(0, 5).every(image => image.src));
+
+    App.homeFocus.itemIndex = 5;
+    track.scrollLeft = 116;
+    App.loadVisibleHomeImages(host);
+    images.forEach(image => image.finish());
+    assert.ok(images.slice(1, 6).every(image => image.src), 'all visible images survive the cache trim');
+    App.releaseBrowseViews();
+});
+
+test('a shifted poster window leaves overlapping cards attached', () => {
+    const { App } = load(['browse']);
+    const children = [];
+    const host = {
+        children,
+        set textContent(value) { children.length = 0; },
+        get firstElementChild() { return children[0] || null; },
+        querySelector: () => children[0] || null,
+        insertBefore(card, cursor) { children.splice(cursor ? children.indexOf(cursor) : children.length, 0, card); },
+        removeChild(card) { children.splice(children.indexOf(card), 1); }
+    };
+    Object.assign(App, {
+        $items: host, focusedIndex: 0, posterSource: Array.from({ length: 8 }, () => ({ item: {} })),
+        rebuildPosterSource() {}, posterCols: () => 2, getPosterWindowRows: () => 2,
+        isLivePosterBrowse: () => false, isCategoryPosterGrid: () => false,
+        loadVisiblePosterImages() {}, updatePosterFocus() {},
+        createPosterCard(item, index) {
+            return {
+                get nextElementSibling() { return children[children.indexOf(this) + 1] || null; },
+                getAttribute: name => name === 'data-index' ? String(index) : null,
+                setAttribute() {}
+            };
+        }
+    });
+    App.renderPosterWindow(true);
+    const overlap = children.slice(2);
+    App.focusedIndex = 4;
+    App.renderPosterWindow(false);
+    assert.equal(children[0], overlap[0]);
+    assert.equal(children[1], overlap[1]);
+    assert.deepEqual(children.map(card => card.getAttribute('data-index')), ['2', '3', '4', '5']);
 });
 
 test('a superseded chunked search never publishes its old results', () => {

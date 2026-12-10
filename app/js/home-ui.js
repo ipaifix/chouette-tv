@@ -686,13 +686,19 @@ var App = App || {};
     };
 
     var imageQueue = [], imageActive = 0, imageGeneration = 0, retainedImages = [];
+    var artworkViewport = null;
     function trimArtwork() {
         var pixels = 0;
         for (var p = 0; p < retainedImages.length; p++) { pixels += retainedImages[p]._homePixels || 0; }
         while (retainedImages.length > 64 || pixels > 8000000) {
             var victim = -1;
             for (var i = 0; i < retainedImages.length; i++) {
-                if (!retainedImages[i]._homePinned) { victim = i; break; }
+                var candidate = retainedImages[i];
+                // The cache budget covers preloaded artwork before it can affect the viewport.
+                if (!candidate._homePinned && (!artworkViewport || candidate._homeViewport !== artworkViewport)) {
+                    victim = i;
+                    break;
+                }
             }
             if (victim < 0) { break; }
             var image = retainedImages.splice(victim, 1)[0];
@@ -744,7 +750,7 @@ var App = App || {};
         var job = img._homeLoadJob;
         var retained = retainedImages.indexOf(img);
         if (retained >= 0) { retainedImages.splice(retained, 1); }
-        img._homePixels = 0; img._homePinned = false;
+        img._homePixels = 0; img._homePinned = false; img._homeViewport = null;
         img._homeLoadJob = null;
         if (job && job.cancel) { job.cancel(); }
         if (img.removeAttribute) { img.removeAttribute('src'); }
@@ -755,10 +761,11 @@ var App = App || {};
         var cards = host.querySelectorAll('.home-card, .detail-body');
         for (var i = 0; i < cards.length; i++) { unloadImage(cards[i]); }
     };
-    App.loadHomeCardImage = function (card) {
+    App.loadHomeCardImage = function (card, visible) {
         if (!card) { return; }
         var img = card.querySelector('img[data-src]');
         if (!img) { return; }
+        if (visible) { img._homeViewport = artworkViewport; }
         var src = img.getAttribute('data-src');
         if (!src || img._homeOversized || img.getAttribute('src') === src) { return; }
         if (!img.addEventListener || !img.removeEventListener) { img.src = src; return; }
@@ -770,6 +777,7 @@ var App = App || {};
     App.releaseBrowseViews = function () {
         imageGeneration++;
         imageQueue = []; imageActive = 0; retainedImages = [];
+        artworkViewport = null;
         clearTimeout(App._searchWorkTimer);
         App._searchGeneration = (App._searchGeneration || 0) + 1;
         [App.$homeRows, App.$searchShellRows, App.$items].forEach(function (host) {
@@ -792,6 +800,7 @@ var App = App || {};
     App.loadVisibleHomeImages = function (rowsHost, focus) {
         rowsHost = rowsHost || App.$homeRows;
         if (!rowsHost) { return; }
+        artworkViewport = {};
         var f = focus || App.homeFocus || {};
         var rowIdx = f.zone === 'content' ? (f.rowIndex || 0) : 0;
         var rowH = App.HOME_ROW_EST_H || 320;
@@ -801,6 +810,7 @@ var App = App || {};
             : rowIdx;
         /* One row of margin covers mixed live/poster heights and the next scroll. */
         var visibleRowCount = hostH ? Math.ceil(hostH / rowH) + 2 : 2;
+        var pane = hostH && rowsHost.getBoundingClientRect ? rowsHost.getBoundingClientRect() : null;
         var firstRow = Math.max(0, Math.min(firstVisibleRow, rowIdx) - 1);
         var lastRow = Math.max(
             firstVisibleRow + visibleRowCount,
@@ -827,6 +837,9 @@ var App = App || {};
                 for (var off = 0; off < cards.length; off++) { unloadImage(cards[off]); }
                 continue;
             }
+            var rowBounds = pane && section.getBoundingClientRect ? section.getBoundingClientRect() : null;
+            var rowOnScreen = rowBounds ? rowBounds.bottom > pane.top && rowBounds.top < pane.bottom
+                : ri >= firstVisibleRow && ri < firstVisibleRow + visibleRowCount - 1;
             if (App.listLevel === 'categories') {
                 var viewport = track.getBoundingClientRect();
                 var margin = viewport.width / 4;
@@ -835,7 +848,9 @@ var App = App || {};
                     if (!visibleCard.classList.contains('home-card')) { continue; }
                     var bounds = visibleCard.getBoundingClientRect();
                     if (bounds.right >= viewport.left - margin && bounds.left <= viewport.right + margin) {
-                        App.loadHomeCardImage(visibleCard);
+                        var onScreen = rowOnScreen && bounds.right > viewport.left && bounds.left < viewport.right &&
+                            (!pane || (bounds.bottom > pane.top && bounds.top < pane.bottom));
+                        App.loadHomeCardImage(visibleCard, onScreen);
                     } else { unloadImage(visibleCard); }
                 }
                 continue;
@@ -849,9 +864,10 @@ var App = App || {};
             var span = cardW + gap;
             var viewW = track.clientWidth || rowsHost.clientWidth || 1200;
             var scrollLeft = track.scrollLeft || 0;
-            var start = Math.max(0, Math.floor(scrollLeft / span) - 1);
-            var end = Math.min(cards.length,
-                Math.ceil((scrollLeft + viewW) / span) + 1);
+            var visibleStart = Math.floor(scrollLeft / span);
+            var visibleEnd = Math.ceil((scrollLeft + viewW) / span);
+            var start = Math.max(0, visibleStart - 1);
+            var end = Math.min(cards.length, visibleEnd + 1);
             if (ri === rowIdx && f.zone === 'content') {
                 var focusedItem = (f.itemIndex || 0) -
                     (parseInt(cards[0] && cards[0].getAttribute && cards[0].getAttribute('data-item'), 10) || 0);
@@ -863,9 +879,10 @@ var App = App || {};
                 if (far < start - 1 || far > end + 1) { unloadImage(cards[far]); }
             }
             for (var c = start; c < end; c++) {
-                App.loadHomeCardImage(cards[c]);
+                App.loadHomeCardImage(cards[c], rowOnScreen && c >= visibleStart && c < visibleEnd);
             }
         }
+        trimArtwork();
     };
 
     App.renderHomeDash = function (keepFocus) {

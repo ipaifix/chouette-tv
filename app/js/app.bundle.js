@@ -1116,6 +1116,7 @@ var I18n = (function () {
             "Sélectionnez une chaîne": "Select a channel",
             "Erreur de démarrage : {error}": "Start-up error: {error}",
             "Lecture en cours": "Playing",
+            "Cette position est indisponible": "This playback position is unavailable",
             "Lecture automatique bloquée": "Autoplay blocked",
             "Lecture terminée": "Playback finished",
             "Lecture impossible : {reason}": "Can’t play: {reason}",
@@ -1417,6 +1418,7 @@ var I18n = (function () {
             "Sélectionnez une chaîne": "Selecteer een zender",
             "Erreur de démarrage : {error}": "Fout bij starten: {error}",
             "Lecture en cours": "Wordt afgespeeld",
+            "Cette position est indisponible": "Deze afspeelpositie is niet beschikbaar",
             "Lecture automatique bloquée": "Automatisch afspelen geblokkeerd",
             "Lecture terminée": "Afspelen voltooid",
             "Lecture impossible : {reason}": "Afspelen mislukt: {reason}",
@@ -2983,7 +2985,10 @@ var Player = (function createPlaybackController() {
             if (current()) { playbackToken++; clearAutoplayResume(); pausedFlag = false; reportStatus('ended'); }
         };
         videoEl.onerror = function () {
-            if (current()) { reportStatus('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo')); }
+            if (!current()) { return; }
+            var code = videoEl.error && videoEl.error.code;
+            var message = code === 2 ? I18n.t('Erreur réseau') : I18n.t('Ce navigateur ne peut pas lire cette vidéo');
+            reportStatus('error', message);
         };
         applyDisplayMode();
         reportStatus('buffering');
@@ -3155,6 +3160,10 @@ var Player = (function createPlaybackController() {
 
     function seekTo(seconds) {
         var token = playbackToken;
+        function unavailable() {
+            reportStatus('seek-unavailable');
+            return false;
+        }
         seconds = Number(seconds);
         if (!isFinite(seconds) || seconds < 0) { seconds = 0; }
         var dur = getDuration();
@@ -3171,8 +3180,7 @@ var Player = (function createPlaybackController() {
                     reportStatus('seeked');
                 }, function () {
                     if (token !== playbackToken) { return; }
-                    emitTime();
-                    reportStatus('seeked');
+                    unavailable();
                 });
                 return true;
             } catch (e) {
@@ -3182,20 +3190,25 @@ var Player = (function createPlaybackController() {
                     reportStatus('seeked');
                     return true;
                 } catch (e2) {
-                    return false;
+                    return unavailable();
                 }
             }
         }
         if (videoEl) {
             try {
+                var ranges = videoEl.seekable;
+                if (ranges) {
+                    var i = 0;
+                    while (i < ranges.length && (seconds < ranges.start(i) || seconds > ranges.end(i))) { i++; }
+                    if (i === ranges.length) { return unavailable(); }
+                }
                 videoEl.currentTime = seconds;
-                emitTime();
                 return true;
             } catch (e3) {
-                return false;
+                return unavailable();
             }
         }
-        return false;
+        return unavailable();
     }
 
     function decoderLifecycle(method) {
@@ -5773,18 +5786,10 @@ var App = App || {};
             return;
         }
 
-        var frag = document.createDocumentFragment();
-        var reusable = {};
-        if (live && !force && previousSource === App.posterSource) {
-            var mounted = App.$items.querySelectorAll('li.is-poster[data-index]');
-            for (var m = 0; m < mounted.length; m++) {
-                reusable[mounted[m].getAttribute('data-index')] = mounted[m];
-            }
-        }
-        App.$items.textContent = '';
         App.$items.scrollTop = 0;
-        App._posterFocusedEl = null;
         if (!n) {
+            App.$items.textContent = '';
+            App._posterFocusedEl = null;
             var empty = document.createElement('li');
             empty.className = 'is-poster-empty';
             empty.textContent = App.contentType === 'live'
@@ -5798,11 +5803,32 @@ var App = App || {};
         var startIdx = startRow * cols;
         var endRow = live ? focusRow + 2 : startRow + winRows + (App.isCategoryPosterGrid() ? 1 : 0);
         var endIdx = Math.min(n, endRow * cols);
+        if (force || previousSource !== App.posterSource) {
+            App.$items.textContent = '';
+            App._posterFocusedEl = null;
+        } else {
+            /* Keep overlapping cards attached, including images still loading. */
+            var mounted = App.$items.children;
+            for (var m = mounted.length - 1; m >= 0; m--) {
+                var existing = mounted[m].getAttribute('data-index');
+                if (existing === null || Number(existing) < startIdx || Number(existing) >= endIdx) {
+                    App.$items.removeChild(mounted[m]);
+                }
+            }
+        }
+        var cursor = App.$items.firstElementChild;
         for (var i = startIdx; i < endIdx; i++) {
             var entry = App.posterSource[i];
             var item = entry && entry.item;
             if (!item) { continue; }
-            var card = reusable[i] || App.createPosterCard(item, i);
+            var card;
+            if (cursor && cursor.getAttribute('data-index') === String(i)) {
+                card = cursor;
+                cursor = cursor.nextElementSibling;
+            } else {
+                card = App.createPosterCard(item, i);
+                App.$items.insertBefore(card, cursor);
+            }
             var row = Math.floor(i / cols);
             var col = i % cols;
             /* Focus row always maps to band 1 (middle). */
@@ -5810,10 +5836,7 @@ var App = App || {};
             card.setAttribute('data-row', String(row));
             card.setAttribute('data-col', String(col));
             card.setAttribute('data-band', String(band));
-            card.classList.remove('focused');
-            frag.appendChild(card);
         }
-        App.$items.appendChild(frag);
         App.loadVisiblePosterImages();
         App.updatePosterFocus();
     }
@@ -7152,13 +7175,19 @@ var App = App || {};
     };
 
     var imageQueue = [], imageActive = 0, imageGeneration = 0, retainedImages = [];
+    var artworkViewport = null;
     function trimArtwork() {
         var pixels = 0;
         for (var p = 0; p < retainedImages.length; p++) { pixels += retainedImages[p]._homePixels || 0; }
         while (retainedImages.length > 64 || pixels > 8000000) {
             var victim = -1;
             for (var i = 0; i < retainedImages.length; i++) {
-                if (!retainedImages[i]._homePinned) { victim = i; break; }
+                var candidate = retainedImages[i];
+                // The cache budget covers preloaded artwork before it can affect the viewport.
+                if (!candidate._homePinned && (!artworkViewport || candidate._homeViewport !== artworkViewport)) {
+                    victim = i;
+                    break;
+                }
             }
             if (victim < 0) { break; }
             var image = retainedImages.splice(victim, 1)[0];
@@ -7210,7 +7239,7 @@ var App = App || {};
         var job = img._homeLoadJob;
         var retained = retainedImages.indexOf(img);
         if (retained >= 0) { retainedImages.splice(retained, 1); }
-        img._homePixels = 0; img._homePinned = false;
+        img._homePixels = 0; img._homePinned = false; img._homeViewport = null;
         img._homeLoadJob = null;
         if (job && job.cancel) { job.cancel(); }
         if (img.removeAttribute) { img.removeAttribute('src'); }
@@ -7221,10 +7250,11 @@ var App = App || {};
         var cards = host.querySelectorAll('.home-card, .detail-body');
         for (var i = 0; i < cards.length; i++) { unloadImage(cards[i]); }
     };
-    App.loadHomeCardImage = function (card) {
+    App.loadHomeCardImage = function (card, visible) {
         if (!card) { return; }
         var img = card.querySelector('img[data-src]');
         if (!img) { return; }
+        if (visible) { img._homeViewport = artworkViewport; }
         var src = img.getAttribute('data-src');
         if (!src || img._homeOversized || img.getAttribute('src') === src) { return; }
         if (!img.addEventListener || !img.removeEventListener) { img.src = src; return; }
@@ -7236,6 +7266,7 @@ var App = App || {};
     App.releaseBrowseViews = function () {
         imageGeneration++;
         imageQueue = []; imageActive = 0; retainedImages = [];
+        artworkViewport = null;
         clearTimeout(App._searchWorkTimer);
         App._searchGeneration = (App._searchGeneration || 0) + 1;
         [App.$homeRows, App.$searchShellRows, App.$items].forEach(function (host) {
@@ -7258,6 +7289,7 @@ var App = App || {};
     App.loadVisibleHomeImages = function (rowsHost, focus) {
         rowsHost = rowsHost || App.$homeRows;
         if (!rowsHost) { return; }
+        artworkViewport = {};
         var f = focus || App.homeFocus || {};
         var rowIdx = f.zone === 'content' ? (f.rowIndex || 0) : 0;
         var rowH = App.HOME_ROW_EST_H || 320;
@@ -7267,6 +7299,7 @@ var App = App || {};
             : rowIdx;
         /* One row of margin covers mixed live/poster heights and the next scroll. */
         var visibleRowCount = hostH ? Math.ceil(hostH / rowH) + 2 : 2;
+        var pane = hostH && rowsHost.getBoundingClientRect ? rowsHost.getBoundingClientRect() : null;
         var firstRow = Math.max(0, Math.min(firstVisibleRow, rowIdx) - 1);
         var lastRow = Math.max(
             firstVisibleRow + visibleRowCount,
@@ -7293,6 +7326,9 @@ var App = App || {};
                 for (var off = 0; off < cards.length; off++) { unloadImage(cards[off]); }
                 continue;
             }
+            var rowBounds = pane && section.getBoundingClientRect ? section.getBoundingClientRect() : null;
+            var rowOnScreen = rowBounds ? rowBounds.bottom > pane.top && rowBounds.top < pane.bottom
+                : ri >= firstVisibleRow && ri < firstVisibleRow + visibleRowCount - 1;
             if (App.listLevel === 'categories') {
                 var viewport = track.getBoundingClientRect();
                 var margin = viewport.width / 4;
@@ -7301,7 +7337,9 @@ var App = App || {};
                     if (!visibleCard.classList.contains('home-card')) { continue; }
                     var bounds = visibleCard.getBoundingClientRect();
                     if (bounds.right >= viewport.left - margin && bounds.left <= viewport.right + margin) {
-                        App.loadHomeCardImage(visibleCard);
+                        var onScreen = rowOnScreen && bounds.right > viewport.left && bounds.left < viewport.right &&
+                            (!pane || (bounds.bottom > pane.top && bounds.top < pane.bottom));
+                        App.loadHomeCardImage(visibleCard, onScreen);
                     } else { unloadImage(visibleCard); }
                 }
                 continue;
@@ -7315,9 +7353,10 @@ var App = App || {};
             var span = cardW + gap;
             var viewW = track.clientWidth || rowsHost.clientWidth || 1200;
             var scrollLeft = track.scrollLeft || 0;
-            var start = Math.max(0, Math.floor(scrollLeft / span) - 1);
-            var end = Math.min(cards.length,
-                Math.ceil((scrollLeft + viewW) / span) + 1);
+            var visibleStart = Math.floor(scrollLeft / span);
+            var visibleEnd = Math.ceil((scrollLeft + viewW) / span);
+            var start = Math.max(0, visibleStart - 1);
+            var end = Math.min(cards.length, visibleEnd + 1);
             if (ri === rowIdx && f.zone === 'content') {
                 var focusedItem = (f.itemIndex || 0) -
                     (parseInt(cards[0] && cards[0].getAttribute && cards[0].getAttribute('data-item'), 10) || 0);
@@ -7329,9 +7368,10 @@ var App = App || {};
                 if (far < start - 1 || far > end + 1) { unloadImage(cards[far]); }
             }
             for (var c = start; c < end; c++) {
-                App.loadHomeCardImage(cards[c]);
+                App.loadHomeCardImage(cards[c], rowOnScreen && c >= visibleStart && c < visibleEnd);
             }
         }
+        trimArtwork();
     };
 
     App.renderHomeDash = function (keepFocus) {
@@ -13135,8 +13175,21 @@ var App = App || {};
         App.clearVodScrub();
         Player.seekTo(target);
         App.bumpVodControls();
-        App.persistResumePosition(true);
         return true;
+    }
+
+    if (App.$vodBar && App.$vodBar.addEventListener) {
+        App.$vodBar.addEventListener('click', function (event) {
+            if (App.uiState !== 'watch' || !App.isSeekablePlaying()) { return; }
+            var bounds = App.$vodBar.getBoundingClientRect();
+            if (!bounds.width) { return; }
+            var duration = Player.getDuration();
+            if (!(duration > 0)) { App.toast(I18n.t('Cette position est indisponible')); return; }
+            var fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+            App.vodFocus = 'seek';
+            App.scrubTargetSec = fraction * duration;
+            App.confirmVodScrub();
+        });
     }
 
     App.toggleVodPause = function () {
@@ -13160,7 +13213,6 @@ var App = App || {};
         if (dur > 0) { target = Math.min(target, Math.max(0, dur - 0.5)); }
         Player.seekTo(target);
         App.bumpVodControls();
-        App.persistResumePosition(true);
     }
 
     App.updateResumeChoice = function () {
@@ -14243,10 +14295,12 @@ var App = App || {};
                 App.setVodBufferingUi(true);
                 if (App.uiState === 'watch') { App.bumpVodControls(); }
             }
-        } else if (state === 'seeked') {
+        } else if (state === 'seeked' || state === 'seek-unavailable') {
             App.setVodBufferingUi(false);
             if (App.isSeekablePlaying()) {
                 App.updateVodProgressUi(Player.getPosition(), Player.getDuration());
+                if (state === 'seeked') { App.persistResumePosition(true); }
+                else { App.toast(I18n.t('Cette position est indisponible')); }
                 if (App.uiState === 'watch') { App.bumpVodControls(); }
             }
         } else if (state === 'paused') {
@@ -14275,6 +14329,7 @@ var App = App || {};
                 App.toast(I18n.t('Lecture terminée'));
             }
         } else if (state === 'error') {
+            App.setVodBufferingUi(false);
             if (!App.livePreviewActive) {
                 App.toast(I18n.t('Lecture impossible : {reason}',
                     { reason: detail || I18n.t('cause inconnue') }));

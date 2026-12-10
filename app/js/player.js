@@ -306,7 +306,10 @@ var Player = (function createPlaybackController() {
             if (current()) { playbackToken++; clearAutoplayResume(); pausedFlag = false; reportStatus('ended'); }
         };
         videoEl.onerror = function () {
-            if (current()) { reportStatus('error', I18n.t('Ce navigateur ne peut pas lire cette vidéo')); }
+            if (!current()) { return; }
+            var code = videoEl.error && videoEl.error.code;
+            var message = code === 2 ? I18n.t('Erreur réseau') : I18n.t('Ce navigateur ne peut pas lire cette vidéo');
+            reportStatus('error', message);
         };
         applyDisplayMode();
         reportStatus('buffering');
@@ -478,6 +481,10 @@ var Player = (function createPlaybackController() {
 
     function seekTo(seconds) {
         var token = playbackToken;
+        function unavailable() {
+            reportStatus('seek-unavailable');
+            return false;
+        }
         seconds = Number(seconds);
         if (!isFinite(seconds) || seconds < 0) { seconds = 0; }
         var dur = getDuration();
@@ -494,8 +501,7 @@ var Player = (function createPlaybackController() {
                     reportStatus('seeked');
                 }, function () {
                     if (token !== playbackToken) { return; }
-                    emitTime();
-                    reportStatus('seeked');
+                    unavailable();
                 });
                 return true;
             } catch (e) {
@@ -505,20 +511,25 @@ var Player = (function createPlaybackController() {
                     reportStatus('seeked');
                     return true;
                 } catch (e2) {
-                    return false;
+                    return unavailable();
                 }
             }
         }
         if (videoEl) {
             try {
+                var ranges = videoEl.seekable;
+                if (ranges) {
+                    var i = 0;
+                    while (i < ranges.length && (seconds < ranges.start(i) || seconds > ranges.end(i))) { i++; }
+                    if (i === ranges.length) { return unavailable(); }
+                }
                 videoEl.currentTime = seconds;
-                emitTime();
                 return true;
             } catch (e3) {
-                return false;
+                return unavailable();
             }
         }
-        return false;
+        return unavailable();
     }
 
     function decoderLifecycle(method) {

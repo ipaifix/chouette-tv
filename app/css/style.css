@@ -2624,6 +2624,7 @@ button:disabled, #setting-refresh[aria-disabled="true"] {
 
 #vod-bar {
     position: relative;
+    cursor: pointer;
     margin-top: 1.25rem;
     height: 0.5rem;
     background: #343946;

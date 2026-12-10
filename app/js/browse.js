@@ -741,18 +741,10 @@ var App = App || {};
             return;
         }
 
-        var frag = document.createDocumentFragment();
-        var reusable = {};
-        if (live && !force && previousSource === App.posterSource) {
-            var mounted = App.$items.querySelectorAll('li.is-poster[data-index]');
-            for (var m = 0; m < mounted.length; m++) {
-                reusable[mounted[m].getAttribute('data-index')] = mounted[m];
-            }
-        }
-        App.$items.textContent = '';
         App.$items.scrollTop = 0;
-        App._posterFocusedEl = null;
         if (!n) {
+            App.$items.textContent = '';
+            App._posterFocusedEl = null;
             var empty = document.createElement('li');
             empty.className = 'is-poster-empty';
             empty.textContent = App.contentType === 'live'
@@ -766,11 +758,32 @@ var App = App || {};
         var startIdx = startRow * cols;
         var endRow = live ? focusRow + 2 : startRow + winRows + (App.isCategoryPosterGrid() ? 1 : 0);
         var endIdx = Math.min(n, endRow * cols);
+        if (force || previousSource !== App.posterSource) {
+            App.$items.textContent = '';
+            App._posterFocusedEl = null;
+        } else {
+            /* Keep overlapping cards attached, including images still loading. */
+            var mounted = App.$items.children;
+            for (var m = mounted.length - 1; m >= 0; m--) {
+                var existing = mounted[m].getAttribute('data-index');
+                if (existing === null || Number(existing) < startIdx || Number(existing) >= endIdx) {
+                    App.$items.removeChild(mounted[m]);
+                }
+            }
+        }
+        var cursor = App.$items.firstElementChild;
         for (var i = startIdx; i < endIdx; i++) {
             var entry = App.posterSource[i];
             var item = entry && entry.item;
             if (!item) { continue; }
-            var card = reusable[i] || App.createPosterCard(item, i);
+            var card;
+            if (cursor && cursor.getAttribute('data-index') === String(i)) {
+                card = cursor;
+                cursor = cursor.nextElementSibling;
+            } else {
+                card = App.createPosterCard(item, i);
+                App.$items.insertBefore(card, cursor);
+            }
             var row = Math.floor(i / cols);
             var col = i % cols;
             /* Focus row always maps to band 1 (middle). */
@@ -778,10 +791,7 @@ var App = App || {};
             card.setAttribute('data-row', String(row));
             card.setAttribute('data-col', String(col));
             card.setAttribute('data-band', String(band));
-            card.classList.remove('focused');
-            frag.appendChild(card);
         }
-        App.$items.appendChild(frag);
         App.loadVisiblePosterImages();
         App.updatePosterFocus();
     }

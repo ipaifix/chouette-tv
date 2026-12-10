@@ -167,6 +167,24 @@ function html5Harness() {
     return { Player: context.Player, window: context.window, video, scripts, events };
 }
 
+test('browser playback distinguishes network errors and refuses unavailable seek positions', () => {
+    const { Player, video } = html5Harness();
+    const statuses = [];
+    Player.init((...args) => statuses.push(args));
+    Player.play('https://example.test/film.mp4');
+    video.seekable = { length: 1, start: () => 0, end: () => 30 };
+
+    assert.equal(Player.seekTo(80), false);
+    assert.equal(video.currentTime, 0);
+    assert.deepEqual(statuses.at(-1), ['seek-unavailable']);
+    assert.equal(Player.seekTo(25), true);
+    assert.equal(video.currentTime, 25);
+
+    video.error = { code: 2 };
+    video.onerror();
+    assert.deepEqual(statuses.at(-1), ['error', 'Erreur réseau']);
+});
+
 test('late hls.js load cannot attach the previous stream after a channel change', async () => {
     const h = html5Harness();
     const sources = [];
@@ -300,6 +318,29 @@ test('delayed resume seek belongs only to the playback that scheduled it', () =>
     App.onPlayerStatus('playing');
     clock.flush(200);
     assert.deepEqual(seeks, [200]);
+});
+
+test('clicking the film timeline seeks and only a completed seek saves progress', () => {
+    const { App, Player, context } = appHarness();
+    const seeks = [], saved = [];
+    let click;
+    App.current = { kind: 'vod', id: 'demo' };
+    App.$vodBar = {
+        addEventListener(name, callback) { if (name === 'click') { click = callback; } },
+        getBoundingClientRect: () => ({ left: 100, width: 400 })
+    };
+    Player.getDuration = () => 200;
+    Player.seekTo = seconds => seeks.push(seconds);
+    load(context, 'vod-controls.js');
+    App.persistResumePosition = force => saved.push(force);
+
+    click({ clientX: 400 });
+    assert.deepEqual(seeks, [150]);
+    assert.deepEqual(saved, []);
+    App.onPlayerStatus('seek-unavailable');
+    assert.deepEqual(saved, []);
+    App.onPlayerStatus('seeked');
+    assert.deepEqual(saved, [true]);
 });
 
 test('resume metadata follows the episode even when another series is active', () => {

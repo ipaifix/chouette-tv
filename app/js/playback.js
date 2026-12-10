@@ -357,10 +357,12 @@ var App = App || {};
                 App.setVodBufferingUi(true);
                 if (App.uiState === 'watch') { App.bumpVodControls(); }
             }
-        } else if (state === 'seeked') {
+        } else if (state === 'seeked' || state === 'seek-unavailable') {
             App.setVodBufferingUi(false);
             if (App.isSeekablePlaying()) {
                 App.updateVodProgressUi(Player.getPosition(), Player.getDuration());
+                if (state === 'seeked') { App.persistResumePosition(true); }
+                else { App.toast(I18n.t('Cette position est indisponible')); }
                 if (App.uiState === 'watch') { App.bumpVodControls(); }
             }
         } else if (state === 'paused') {
@@ -389,6 +391,7 @@ var App = App || {};
                 App.toast(I18n.t('Lecture terminée'));
             }
         } else if (state === 'error') {
+            App.setVodBufferingUi(false);
             if (!App.livePreviewActive) {
                 App.toast(I18n.t('Lecture impossible : {reason}',
                     { reason: detail || I18n.t('cause inconnue') }));

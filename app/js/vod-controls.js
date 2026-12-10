@@ -294,8 +294,21 @@ var App = App || {};
         App.clearVodScrub();
         Player.seekTo(target);
         App.bumpVodControls();
-        App.persistResumePosition(true);
         return true;
+    }
+
+    if (App.$vodBar && App.$vodBar.addEventListener) {
+        App.$vodBar.addEventListener('click', function (event) {
+            if (App.uiState !== 'watch' || !App.isSeekablePlaying()) { return; }
+            var bounds = App.$vodBar.getBoundingClientRect();
+            if (!bounds.width) { return; }
+            var duration = Player.getDuration();
+            if (!(duration > 0)) { App.toast(I18n.t('Cette position est indisponible')); return; }
+            var fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+            App.vodFocus = 'seek';
+            App.scrubTargetSec = fraction * duration;
+            App.confirmVodScrub();
+        });
     }
 
     App.toggleVodPause = function () {
@@ -319,7 +332,6 @@ var App = App || {};
         if (dur > 0) { target = Math.min(target, Math.max(0, dur - 0.5)); }
         Player.seekTo(target);
         App.bumpVodControls();
-        App.persistResumePosition(true);
     }
 
     App.updateResumeChoice = function () {
