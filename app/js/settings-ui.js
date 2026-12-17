@@ -91,8 +91,42 @@ var App = App || {};
         if (App.$settingsHub) { App.$settingsHub.classList.toggle('hidden', view !== 'hub'); }
         if (App.$settingsSource) { App.$settingsSource.classList.toggle('hidden', view !== 'source'); }
         if (App.$settingsLanguage) { App.$settingsLanguage.classList.toggle('hidden', view !== 'language'); }
+        if (App.$settingsDisplay) { App.$settingsDisplay.classList.toggle('hidden', view !== 'display'); }
         if (App.$settingsProfile) { App.$settingsProfile.classList.toggle('hidden', view !== 'profile'); }
     }
+
+    var coverSizes = {
+        standard: { categoryColumns: 10, posterColumns: 7 },
+        large: { categoryColumns: 8, posterColumns: 6 },
+        largest: { categoryColumns: 6, posterColumns: 5 }
+    };
+
+    App.applyDisplaySettings = function () {
+        var margin = Storage.get(Storage.KEYS.displayMargin);
+        if (['3', '5', '7'].indexOf(margin) < 0) { margin = '0'; }
+        var size = Storage.get(Storage.KEYS.coverSize);
+        if (!Object.prototype.hasOwnProperty.call(coverSizes, size)) { size = 'standard'; }
+        App.coverLayout = coverSizes[size];
+        var root = document.documentElement;
+        root.style.setProperty('--display-margin-x', margin + 'vw');
+        root.style.setProperty('--display-margin-y', margin + 'vh');
+        root.style.setProperty('--display-margin-preview', margin + '%');
+        root.style.setProperty('--category-cover-columns', App.coverLayout.categoryColumns);
+        root.style.setProperty('--poster-cover-columns', App.coverLayout.posterColumns);
+        root.classList.toggle('has-display-margins', margin !== '0');
+        root.setAttribute('data-cover-layout', size);
+
+        if (App.$settingsDisplay) {
+            var buttons = App.$settingsDisplay.querySelectorAll('button');
+            for (var i = 0; i < buttons.length; i++) {
+                var button = buttons[i];
+                button.setAttribute('aria-pressed', String(
+                    button.getAttribute('data-display-margin') === margin ||
+                    button.getAttribute('data-cover-size') === size
+                ));
+            }
+        }
+    };
 
     function hubButton(label, action, icon) {
         var btn = document.createElement('button');
@@ -111,6 +145,7 @@ var App = App || {};
         host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }, 'live'));
         host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }, 'language'));
         host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }, 'profile'));
+        host.appendChild(hubButton(I18n.t('Affichage'), function () { App.openSettingsDestination('display'); }, 'aspect'));
         host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }, 'privacy'));
         if (App.$settingRefresh) {
             App.$settingRefresh.className = 'feature-button settings-hub-button';
@@ -191,7 +226,7 @@ var App = App || {};
     App.openSettingsDestination = function (id) {
         cancelSourceTest();
         if (App.settingsView === 'hub' && id !== 'hub') {
-            hubFocus = { source: 0, language: 1, profile: 2, privacy: 3 }[id] || 0;
+            hubFocus = { source: 0, language: 1, profile: 2, display: 3, privacy: 4 }[id] || 0;
         }
         App.blurSettingsInputs();
         if (id === 'privacy') {
@@ -225,6 +260,11 @@ var App = App || {};
             focusIndex = App.renderSettingsProfile() || 0;
             showSettingsPane('profile');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Profils'); }
+        } else if (id === 'display') {
+            App.settingsView = 'display';
+            showSettingsPane('display');
+            App.applyDisplaySettings();
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Affichage'); }
         } else {
             focusIndex = hubFocus;
             App.settingsView = 'hub';
@@ -293,8 +333,7 @@ var App = App || {};
             App.updateSettingsFocusClasses();
             return;
         }
-        if (App.settingsView === 'source' || App.settingsView === 'language' ||
-            App.settingsView === 'profile') {
+        if (App.settingsView !== 'hub') {
             App.openSettingsDestination('hub');
             return;
         }
@@ -342,10 +381,7 @@ var App = App || {};
         App.blurSettingsInputs();
         App.fillSettingsSourceFields(!!keepDraft);
         App.enterSettingsShell();
-        App.openSettingsDestination(
-            draftView === 'source' || draftView === 'language' || draftView === 'profile'
-                ? draftView : 'hub'
-        );
+        App.openSettingsDestination(draftView);
         if (keepDraft && App.settingsFocusables.length) {
             App.setSettingsFocus(draftFocus);
         }
@@ -612,9 +648,7 @@ var App = App || {};
         }
         if (App.uiState === 'settings' && typeof App.openSettingsDestination === 'function') {
             try {
-                var stay = App.settingsView === 'source' || App.settingsView === 'language' ||
-                    App.settingsView === 'profile';
-                App.openSettingsDestination(stay ? App.settingsView : 'hub');
+                App.openSettingsDestination(App.settingsView);
             } catch (eSettings) {
                 if (typeof App.updateSettingsFocusClasses === 'function') {
                     App.updateSettingsFocusClasses();
@@ -642,6 +676,18 @@ var App = App || {};
         App.$settingLang.addEventListener('click', App.cycleLanguage);
     }
     App.showLanguageSetting();
+
+    if (App.$settingsDisplay) {
+        App.$settingsDisplay.addEventListener('click', function (event) {
+            var margin = event.target.getAttribute('data-display-margin');
+            var size = event.target.getAttribute('data-cover-size');
+            if (margin !== null) { Storage.set(Storage.KEYS.displayMargin, margin); }
+            else if (size !== null) { Storage.set(Storage.KEYS.coverSize, size); }
+            else { return; }
+            Storage.flush();
+            App.applyDisplaySettings();
+        });
+    }
     if (App.$settingPrivacy && App.$settingPrivacy.addEventListener) {
         App.$settingPrivacy.addEventListener('click', function () { App.showDataPrivacy(); });
     }

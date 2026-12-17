@@ -2,11 +2,20 @@
 var EPG = (function createGuideRepository() {
     'use strict';
     var repository = Object.create(null), available = false, revision = 0;
-    var pending = [];
+    var pending = [], jsonWorker = null, jsonTimer = null;
     var own = Object.prototype.hasOwnProperty;
 
     function abortPending() {
+        stopJsonWorker();
+        if (jsonTimer !== null) { clearTimeout(jsonTimer); }
+        jsonTimer = null;
         pending.splice(0).forEach(function (abort) { if (typeof abort === 'function') { abort(); } });
+    }
+
+    function stopJsonWorker() {
+        if (!jsonWorker) { return; }
+        jsonWorker.terminate();
+        jsonWorker = null;
     }
 
     function xmlTimestamp(raw) {
@@ -49,17 +58,122 @@ var EPG = (function createGuideRepository() {
         if (bucket.length < 512) { bucket.push({ title: String(title || ''), stop: Math.max(start, stop), start: start }); }
     }
 
-    function jsonGuide(body, selected, window) {
-        var source = JSON.parse(body), buckets = Object.create(null);
+    function parseJsonSource(body) {
+        var source = JSON.parse(body);
         if (!source || typeof source !== 'object' || Array.isArray(source)) { throw Error('channel map required'); }
-        Object.keys(source).forEach(function (channel) {
-            if (!Array.isArray(source[channel])) { return; }
-            source[channel].forEach(function (programme) {
-                if (!programme || typeof programme !== 'object') { return; }
-                add(buckets, channel, timestamp(programme.start), timestamp(programme.stop), programme.title, selected, window);
-            });
+        return source;
+    }
+
+    function jsonChannel(programmes, channel, window) {
+        var bucket = Object.create(null);
+        if (!Array.isArray(programmes)) { return null; }
+        programmes.forEach(function (programme) {
+            if (!programme || typeof programme !== 'object') { return; }
+            add(bucket, channel, timestamp(programme.start), timestamp(programme.stop), programme.title, null, window);
         });
-        return buckets;
+        return bucket[channel] ? index(bucket[channel]) : null;
+    }
+
+    function jsonGuide(body, selected, window) {
+        var source = parseJsonSource(body), guide = Object.create(null);
+        Object.keys(selected || source).forEach(function (channel) {
+            if (!own.call(source, channel)) { return; }
+            var indexed = jsonChannel(source[channel], channel, window);
+            if (indexed) { guide[channel] = indexed; }
+        });
+        return guide;
+    }
+
+    function indexGuide(buckets) {
+        var result = Object.create(null);
+        Object.keys(buckets).forEach(function (channel) { result[channel] = index(buckets[channel]); });
+        return result;
+    }
+
+    function runJsonWorker() {
+        self.onmessage = function (event) {
+            var input = event.data;
+            try {
+                var result = jsonGuide(input.body, input.selected, input.window);
+                self.postMessage({ guide: result });
+            } catch (error) {
+                self.postMessage({ invalid: true });
+            }
+        };
+    }
+
+    function loadJsonGuide(body, selected, window, ready, invalid) {
+        if (body.length < 262144) {
+            ready(jsonGuide(body, selected, window));
+            return;
+        }
+        function parseInSlices() {
+            var source, channels, position = 0, guide = Object.create(null);
+            function step() {
+                jsonTimer = null;
+                try {
+                    if (!source) {
+                        source = parseJsonSource(body);
+                        channels = Object.keys(selected || source);
+                        jsonTimer = setTimeout(step, 0);
+                        return;
+                    }
+                    var start = Date.now();
+                    while (position < channels.length) {
+                        var channel = channels[position++];
+                        if (own.call(source, channel)) {
+                            var indexed = jsonChannel(source[channel], channel, window);
+                            if (indexed) { guide[channel] = indexed; }
+                        }
+                        if (Date.now() - start >= 6) {
+                            jsonTimer = setTimeout(step, 0);
+                            return;
+                        }
+                    }
+                    ready(guide);
+                } catch (error) { invalid(); }
+            }
+            jsonTimer = setTimeout(step, 0);
+        }
+        if (typeof Worker === 'undefined' || typeof Blob === 'undefined' ||
+            typeof URL === 'undefined' || !URL.createObjectURL) {
+            parseInSlices();
+            return;
+        }
+        var url, worker;
+        try {
+            // Share the parser with the synchronous fallback on older TVs.
+            var source = 'var own = Object.prototype.hasOwnProperty;\n' +
+                [timestamp, index, add, parseJsonSource, jsonChannel, jsonGuide].join('\n') +
+                '\n(' + runJsonWorker + ')();';
+            url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+            worker = jsonWorker = new Worker(url);
+            worker.onmessage = function (event) {
+                if (jsonWorker !== worker) { return; }
+                stopJsonWorker();
+                if (event.data.invalid) { invalid(); }
+                else {
+                    // Structured cloning can restore a regular object prototype.
+                    var guide = Object.create(null);
+                    Object.keys(event.data.guide).forEach(function (channel) {
+                        guide[channel] = event.data.guide[channel];
+                    });
+                    ready(guide);
+                }
+            };
+            worker.onerror = function (event) {
+                if (jsonWorker !== worker) { return; }
+                if (event.preventDefault) { event.preventDefault(); }
+                stopJsonWorker();
+                parseInSlices();
+            };
+            worker.postMessage({ body: body, selected: selected, window: window });
+        } catch (error) {
+            stopJsonWorker();
+            parseInSlices();
+        } finally {
+            if (url) { URL.revokeObjectURL(url); }
+        }
     }
 
     function domGuide(body, selected, window) {
@@ -85,24 +199,27 @@ var EPG = (function createGuideRepository() {
             channels.forEach(function (channel) { if (channel) { selected[channel] = true; } });
         }
         function failure(reason) { if (requestId === revision) { rejected(reason); } }
-        function commit(buckets) {
+        function commit(replacement) {
             if (requestId !== revision) { return; }
-            var replacement = Object.create(null);
-            Object.keys(buckets).forEach(function (channel) { replacement[channel] = index(buckets[channel]); });
             repository = replacement;
             available = true;
             ready(Object.keys(replacement).length);
         }
+        function invalidGuide() { failure(I18n.t('Guide TV invalide : données illisibles')); }
         pending.push(Http.get(address, { label: 'EPG', timeoutMs: 60000 }, function (body) {
             if (requestId !== revision) { return; }
             var first = body.replace(/^\s+/, '').charAt(0);
             try {
                 if (first === '<' && typeof XmltvReader !== 'undefined') {
-                    pending.push(XmltvReader.parse(body, selected, xmlTimestamp, commit, failure));
+                    pending.push(XmltvReader.parse(body, selected, xmlTimestamp, function (buckets) {
+                        if (requestId === revision) { commit(indexGuide(buckets)); }
+                    }, failure));
+                } else if (first === '{' || first === '[') {
+                    loadJsonGuide(body, selected, window, commit, invalidGuide);
                 } else {
-                    commit(first === '{' || first === '[' ? jsonGuide(body, selected, window) : domGuide(body, selected, window));
+                    commit(indexGuide(domGuide(body, selected, window)));
                 }
-            } catch (error) { failure(I18n.t('Guide TV invalide : données illisibles')); }
+            } catch (error) { invalidGuide(); }
         }, failure));
     }
 

@@ -341,6 +341,28 @@ test('large artwork stays loaded while visible after losing focus', () => {
     App.releaseBrowseViews();
 });
 
+test('poster grid prioritizes focus within the shared artwork limit and drops removed cards', () => {
+    const { App } = load(['home-ui', 'browse']);
+    const images = Array.from({ length: 10 }, (_, i) => fixtureArtwork(i, 300, 450));
+    const cards = images.map((image, i) => ({
+        getAttribute: () => String(i < 5 ? 0 : 1),
+        querySelector: () => image
+    }));
+    App.$items = { children: cards, querySelectorAll: () => images };
+    App.isLivePosterBrowse = () => false;
+    App._posterWinRowsApplied = 1;
+    App._posterFocusedEl = cards[4];
+    App.loadVisiblePosterImages();
+    assert.deepEqual(images.map((image, i) => image.src ? i : null).filter(i => i !== null), [0, 1, 2, 4]);
+    App.releaseCardArtwork(cards[5]);
+    images[0].finish();
+    assert.ok(images[3].src);
+    images[1].finish();
+    assert.ok(images[6].src);
+    assert.equal(images[5].src, undefined);
+    App.releaseBrowseViews();
+});
+
 test('a shifted poster window leaves overlapping cards attached', () => {
     const { App } = load(['browse']);
     const children = [];

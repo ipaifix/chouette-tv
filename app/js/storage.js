@@ -15,7 +15,7 @@ var Storage = (function () {
         'favChannels', 'favSeries', 'searchHistory', 'followedSeries', 'watchLater',
         'profileRegistry', 'profileMigration', 'viewers',
         'menuType', 'menuLevel', 'menuCat', 'menuFocus', 'menuExpanded',
-        'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang'
+        'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang', 'displayMargin', 'coverSize'
     ];
 
     var KEYS = {};
@@ -47,7 +47,8 @@ var Storage = (function () {
         KEYS.xtreamServer, KEYS.xtreamUser, KEYS.xtreamPass,
         KEYS.resumeMap, KEYS.prefAudioLang, KEYS.prefSubLang,
         KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater,
-        KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang
+        KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang,
+        KEYS.displayMargin, KEYS.coverSize
     ];
     var PROFILE_KEYS = [KEYS.resumeMap, KEYS.favChannels, KEYS.favSeries,
         KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater];

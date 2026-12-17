@@ -580,27 +580,36 @@ var App = App || {};
         return li;
     }
 
-    App.loadPosterCardImage = function (li) {
-        if (!li) { return; }
-        var img = li.querySelector('img[data-src]');
-        if (!img) { return; }
-        var src = img.getAttribute('data-src');
-        if (!src || img.getAttribute('src') === src) { return; }
-        img.src = src;
-    }
-
     App.loadVisiblePosterImages = function () {
-        if (!App.$items) { return; }
-        var lis = App.$items.children;
-        for (var i = 0; i < lis.length; i++) {
-            App.loadPosterCardImage(lis[i]);
+        if (!App.$items || !App.collectArtwork) { return; }
+        var cards = App.$items.children;
+        var startRow = App.posterWindowStart || 0;
+        var endRow = startRow + (App._posterWinRowsApplied || 1);
+        var live = App.isLivePosterBrowse();
+        App.collectArtwork(function () {
+            for (var i = 0; i < cards.length; i++) {
+                var card = cards[i];
+                var focused = card === App._posterFocusedEl;
+                var row = Number(card.getAttribute('data-row'));
+                var visible = live ? card.getAttribute('data-band') === '1' : row >= startRow && row < endRow;
+                App.loadHomeCardImage(card, focused ? 0 : visible ? 1 : 2, focused);
+            }
+        });
+    };
+
+    App.releasePosterArtwork = function () {
+        if (App.$list && App.$list.classList.contains('is-poster') && App.releaseHomeArtwork) {
+            App.releaseHomeArtwork(App.$items);
         }
-    }
+    };
 
     /* How many full poster rows fit in #channel-items at 1080p. */
     App.posterCols = function () {
-        if (App.isCategoryPosterGrid()) { return 10; }
-        return App.isLivePosterBrowse() ? 5 : (App.POSTER_COLS || 7);
+        if (App.isCategoryPosterGrid()) {
+            return App.contentType !== 'live' && App.coverLayout ? App.coverLayout.categoryColumns : 10;
+        }
+        if (App.isLivePosterBrowse()) { return 5; }
+        return App.coverLayout ? App.coverLayout.posterColumns : (App.POSTER_COLS || 7);
     };
 
     App.estimatePosterRowHeight = function () {
@@ -743,6 +752,7 @@ var App = App || {};
 
         App.$items.scrollTop = 0;
         if (!n) {
+            App.releasePosterArtwork();
             App.$items.textContent = '';
             App._posterFocusedEl = null;
             var empty = document.createElement('li');
@@ -759,6 +769,7 @@ var App = App || {};
         var endRow = live ? focusRow + 2 : startRow + winRows + (App.isCategoryPosterGrid() ? 1 : 0);
         var endIdx = Math.min(n, endRow * cols);
         if (force || previousSource !== App.posterSource) {
+            App.releasePosterArtwork();
             App.$items.textContent = '';
             App._posterFocusedEl = null;
         } else {
@@ -767,6 +778,7 @@ var App = App || {};
             for (var m = mounted.length - 1; m >= 0; m--) {
                 var existing = mounted[m].getAttribute('data-index');
                 if (existing === null || Number(existing) < startIdx || Number(existing) >= endIdx) {
+                    if (App.releaseCardArtwork) { App.releaseCardArtwork(mounted[m]); }
                     App.$items.removeChild(mounted[m]);
                 }
             }
@@ -792,7 +804,6 @@ var App = App || {};
             card.setAttribute('data-col', String(col));
             card.setAttribute('data-band', String(band));
         }
-        App.loadVisiblePosterImages();
         App.updatePosterFocus();
     }
 
@@ -817,6 +828,7 @@ var App = App || {};
         App.syncPosterPeekRows();
         App.syncPosterFocusMeta();
         App.ensurePosterInView();
+        App.loadVisiblePosterImages();
     }
 
     App.movePosterFocus = function (dRow, dCol) {
@@ -941,6 +953,7 @@ var App = App || {};
                 App.focusedIndex = rowCount - 1;
             }
 
+            App.releasePosterArtwork();
             App.$items.innerHTML = '';
 
             if (App.isPosterBrowse()) {

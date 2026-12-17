@@ -194,6 +194,7 @@ var App = App || {};
      */
     App.setExclusiveOverlays = function (keep) {
         keep = keep || {};
+        if ((!keep.list || keep.settings) && App.releasePosterArtwork) { App.releasePosterArtwork(); }
         if (!keep.feature && App.$featurePanel) { App.$featurePanel.classList.add('hidden'); }
         if (!keep.wizard && App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
         function showEl(el, on) {

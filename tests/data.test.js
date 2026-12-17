@@ -165,6 +165,21 @@ test('EPG overlapping stop times do not hide the current programme', () => {
     assert.equal(result.next.title, 'Future programme');
 });
 
+test('a large JSON guide loads without workers and cancellation discards queued parsing', async () => {
+    const now = 1700000000000;
+    class FixedDate extends Date { static now() { return now; } }
+    const body = JSON.stringify({ news: [{ start: now - 1000, stop: now + 1000 }], padding: 'x'.repeat(300000) });
+    const { EPG } = load('epg', { Date: FixedDate, Http: { get(url, opts, done) { done(body); } } });
+    EPG.load('https://example.test/old', ['news'], assert.fail, assert.fail);
+    EPG.cancel();
+    assert.equal(EPG.isLoaded(), false);
+    const count = await new Promise((resolve, reject) => {
+        EPG.load('https://example.test/new', ['news'], resolve, reject);
+    });
+    assert.equal(count, 1);
+    assert.ok(EPG.nowNext('news').now);
+});
+
 test('EPG late responses cannot replace the most recently requested guide', () => {
     const requests = [];
     class FixedDate extends Date { static now() { return 1700000000000; } }

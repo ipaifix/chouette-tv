@@ -394,6 +394,7 @@ var App = App || {};
     App.boot = function () {
         if (typeof I18n !== 'undefined') { I18n.applyDom(document); }
         try {
+            App.applyDisplaySettings();
             App.showCatalogLoading();
             Player.init(App.onPlayerStatus);
             Player.setTimeUpdate(App.onPlayerTimeUpdate);
@@ -445,6 +446,7 @@ var App = App || {};
             App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000);
             Storage.hydrate(function () {
                 try {
+                    App.applyDisplaySettings();
                     /* Boot: cache si possible ; refresh réseau seulement sans cache. */
                     App.loadPlaylist({ fromBoot: true });
                 } catch (err) {

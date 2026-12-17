@@ -159,7 +159,7 @@ var App = App || {};
         clearTimeout(App._searchWorkTimer);
         var qEl = App.$searchQuery;
         var q = App.normalizeSearchText(qEl ? qEl.value.trim() : '');
-        var pool = App.collectSearchPool();
+        var pool = q ? App.collectSearchPool() : [];
         var results = [];
         var rows = { live: [], vod: [], series: [] };
         var index = 0;
@@ -206,6 +206,7 @@ var App = App || {};
     };
 
     App.showSearchPane = function () {
+        if (App.releasePosterArtwork) { App.releasePosterArtwork(); }
         if (typeof App.showBrowseShell === 'function') {
             App.showBrowseShell();
         }
@@ -230,7 +231,10 @@ var App = App || {};
     };
 
     App.hideSearchPane = function () {
-        if (App.$searchMain) { App.$searchMain.classList.add('hidden'); }
+        if (App.$searchMain && !App.$searchMain.classList.contains('hidden')) {
+            if (App.releaseHomeArtwork) { App.releaseHomeArtwork(App.$searchShellRows); }
+            App.$searchMain.classList.add('hidden');
+        }
         if (App.$list) { App.$list.classList.remove('is-search-shell'); }
     };
 

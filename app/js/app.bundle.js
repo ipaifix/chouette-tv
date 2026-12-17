@@ -233,7 +233,7 @@ var Storage = (function () {
         'favChannels', 'favSeries', 'searchHistory', 'followedSeries', 'watchLater',
         'profileRegistry', 'profileMigration', 'viewers',
         'menuType', 'menuLevel', 'menuCat', 'menuFocus', 'menuExpanded',
-        'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang'
+        'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang', 'displayMargin', 'coverSize'
     ];
 
     var KEYS = {};
@@ -265,7 +265,8 @@ var Storage = (function () {
         KEYS.xtreamServer, KEYS.xtreamUser, KEYS.xtreamPass,
         KEYS.resumeMap, KEYS.prefAudioLang, KEYS.prefSubLang,
         KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater,
-        KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang
+        KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang,
+        KEYS.displayMargin, KEYS.coverSize
     ];
     var PROFILE_KEYS = [KEYS.resumeMap, KEYS.favChannels, KEYS.favSeries,
         KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater];
@@ -966,6 +967,12 @@ var I18n = (function () {
             "Recherche": "Search",
             "Rechercher": "Search",
             "Réglages": "Settings",
+            "Affichage": "Display",
+            "Marges de l’interface": "Interface margins",
+            "Taille des pochettes": "Cover size",
+            "Standard": "Standard",
+            "Grandes": "Large",
+            "Très grandes": "Extra large",
             "Chaîne": "Channel",
             "chaîne": "channel",
             "chaînes": "channels",
@@ -1265,6 +1272,12 @@ var I18n = (function () {
             "Recherche": "Zoeken",
             "Rechercher": "Zoeken",
             "Réglages": "Instellingen",
+            "Affichage": "Weergave",
+            "Marges de l’interface": "Schermmarges",
+            "Taille des pochettes": "Formaat van de posters",
+            "Standard": "Standaard",
+            "Grandes": "Groot",
+            "Très grandes": "Extra groot",
             "Chaîne": "Zender",
             "chaîne": "zender",
             "chaînes": "zenders",
@@ -2530,11 +2543,20 @@ var XmltvReader = (function () {
 var EPG = (function createGuideRepository() {
     'use strict';
     var repository = Object.create(null), available = false, revision = 0;
-    var pending = [];
+    var pending = [], jsonWorker = null, jsonTimer = null;
     var own = Object.prototype.hasOwnProperty;
 
     function abortPending() {
+        stopJsonWorker();
+        if (jsonTimer !== null) { clearTimeout(jsonTimer); }
+        jsonTimer = null;
         pending.splice(0).forEach(function (abort) { if (typeof abort === 'function') { abort(); } });
+    }
+
+    function stopJsonWorker() {
+        if (!jsonWorker) { return; }
+        jsonWorker.terminate();
+        jsonWorker = null;
     }
 
     function xmlTimestamp(raw) {
@@ -2577,17 +2599,122 @@ var EPG = (function createGuideRepository() {
         if (bucket.length < 512) { bucket.push({ title: String(title || ''), stop: Math.max(start, stop), start: start }); }
     }
 
-    function jsonGuide(body, selected, window) {
-        var source = JSON.parse(body), buckets = Object.create(null);
+    function parseJsonSource(body) {
+        var source = JSON.parse(body);
         if (!source || typeof source !== 'object' || Array.isArray(source)) { throw Error('channel map required'); }
-        Object.keys(source).forEach(function (channel) {
-            if (!Array.isArray(source[channel])) { return; }
-            source[channel].forEach(function (programme) {
-                if (!programme || typeof programme !== 'object') { return; }
-                add(buckets, channel, timestamp(programme.start), timestamp(programme.stop), programme.title, selected, window);
-            });
+        return source;
+    }
+
+    function jsonChannel(programmes, channel, window) {
+        var bucket = Object.create(null);
+        if (!Array.isArray(programmes)) { return null; }
+        programmes.forEach(function (programme) {
+            if (!programme || typeof programme !== 'object') { return; }
+            add(bucket, channel, timestamp(programme.start), timestamp(programme.stop), programme.title, null, window);
         });
-        return buckets;
+        return bucket[channel] ? index(bucket[channel]) : null;
+    }
+
+    function jsonGuide(body, selected, window) {
+        var source = parseJsonSource(body), guide = Object.create(null);
+        Object.keys(selected || source).forEach(function (channel) {
+            if (!own.call(source, channel)) { return; }
+            var indexed = jsonChannel(source[channel], channel, window);
+            if (indexed) { guide[channel] = indexed; }
+        });
+        return guide;
+    }
+
+    function indexGuide(buckets) {
+        var result = Object.create(null);
+        Object.keys(buckets).forEach(function (channel) { result[channel] = index(buckets[channel]); });
+        return result;
+    }
+
+    function runJsonWorker() {
+        self.onmessage = function (event) {
+            var input = event.data;
+            try {
+                var result = jsonGuide(input.body, input.selected, input.window);
+                self.postMessage({ guide: result });
+            } catch (error) {
+                self.postMessage({ invalid: true });
+            }
+        };
+    }
+
+    function loadJsonGuide(body, selected, window, ready, invalid) {
+        if (body.length < 262144) {
+            ready(jsonGuide(body, selected, window));
+            return;
+        }
+        function parseInSlices() {
+            var source, channels, position = 0, guide = Object.create(null);
+            function step() {
+                jsonTimer = null;
+                try {
+                    if (!source) {
+                        source = parseJsonSource(body);
+                        channels = Object.keys(selected || source);
+                        jsonTimer = setTimeout(step, 0);
+                        return;
+                    }
+                    var start = Date.now();
+                    while (position < channels.length) {
+                        var channel = channels[position++];
+                        if (own.call(source, channel)) {
+                            var indexed = jsonChannel(source[channel], channel, window);
+                            if (indexed) { guide[channel] = indexed; }
+                        }
+                        if (Date.now() - start >= 6) {
+                            jsonTimer = setTimeout(step, 0);
+                            return;
+                        }
+                    }
+                    ready(guide);
+                } catch (error) { invalid(); }
+            }
+            jsonTimer = setTimeout(step, 0);
+        }
+        if (typeof Worker === 'undefined' || typeof Blob === 'undefined' ||
+            typeof URL === 'undefined' || !URL.createObjectURL) {
+            parseInSlices();
+            return;
+        }
+        var url, worker;
+        try {
+            // Share the parser with the synchronous fallback on older TVs.
+            var source = 'var own = Object.prototype.hasOwnProperty;\n' +
+                [timestamp, index, add, parseJsonSource, jsonChannel, jsonGuide].join('\n') +
+                '\n(' + runJsonWorker + ')();';
+            url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+            worker = jsonWorker = new Worker(url);
+            worker.onmessage = function (event) {
+                if (jsonWorker !== worker) { return; }
+                stopJsonWorker();
+                if (event.data.invalid) { invalid(); }
+                else {
+                    // Structured cloning can restore a regular object prototype.
+                    var guide = Object.create(null);
+                    Object.keys(event.data.guide).forEach(function (channel) {
+                        guide[channel] = event.data.guide[channel];
+                    });
+                    ready(guide);
+                }
+            };
+            worker.onerror = function (event) {
+                if (jsonWorker !== worker) { return; }
+                if (event.preventDefault) { event.preventDefault(); }
+                stopJsonWorker();
+                parseInSlices();
+            };
+            worker.postMessage({ body: body, selected: selected, window: window });
+        } catch (error) {
+            stopJsonWorker();
+            parseInSlices();
+        } finally {
+            if (url) { URL.revokeObjectURL(url); }
+        }
     }
 
     function domGuide(body, selected, window) {
@@ -2613,24 +2740,27 @@ var EPG = (function createGuideRepository() {
             channels.forEach(function (channel) { if (channel) { selected[channel] = true; } });
         }
         function failure(reason) { if (requestId === revision) { rejected(reason); } }
-        function commit(buckets) {
+        function commit(replacement) {
             if (requestId !== revision) { return; }
-            var replacement = Object.create(null);
-            Object.keys(buckets).forEach(function (channel) { replacement[channel] = index(buckets[channel]); });
             repository = replacement;
             available = true;
             ready(Object.keys(replacement).length);
         }
+        function invalidGuide() { failure(I18n.t('Guide TV invalide : données illisibles')); }
         pending.push(Http.get(address, { label: 'EPG', timeoutMs: 60000 }, function (body) {
             if (requestId !== revision) { return; }
             var first = body.replace(/^\s+/, '').charAt(0);
             try {
                 if (first === '<' && typeof XmltvReader !== 'undefined') {
-                    pending.push(XmltvReader.parse(body, selected, xmlTimestamp, commit, failure));
+                    pending.push(XmltvReader.parse(body, selected, xmlTimestamp, function (buckets) {
+                        if (requestId === revision) { commit(indexGuide(buckets)); }
+                    }, failure));
+                } else if (first === '{' || first === '[') {
+                    loadJsonGuide(body, selected, window, commit, invalidGuide);
                 } else {
-                    commit(first === '{' || first === '[' ? jsonGuide(body, selected, window) : domGuide(body, selected, window));
+                    commit(indexGuide(domGuide(body, selected, window)));
                 }
-            } catch (error) { failure(I18n.t('Guide TV invalide : données illisibles')); }
+            } catch (error) { invalidGuide(); }
         }, failure));
     }
 
@@ -3770,7 +3900,7 @@ var App = App || {};
      *   Pas de touches couleur (Rouge/Jaune/…).
      */
     App.uiState = 'browse';
-    App.SEARCH_DEBOUNCE_MS = 220;
+    App.SEARCH_DEBOUNCE_MS = 120;
     App.SEARCH_MAX_RESULTS = 80;
     App.SEARCH_HISTORY_MAX = 12;
 
@@ -3914,6 +4044,7 @@ var App = App || {};
         '$settingRefresh': 'setting-refresh',
         '$settingCancel': 'setting-cancel',
         '$settingLang': 'setting-lang',
+        '$settingsDisplay': 'settings-display',
         '$settingPrivacy': 'setting-privacy',
         '$setupWizard': 'setup-wizard',
         '$wizardTitle': 'wizard-title',
@@ -3984,6 +4115,10 @@ var App = App || {};
             if (App.$settingsLangActions) {
                 var langs = App.$settingsLangActions.querySelectorAll('button');
                 for (var l = 0; l < langs.length; l++) { raw.push(langs[l]); }
+            }
+        } else if (App.settingsView === 'display') {
+            if (App.$settingsDisplay) {
+                raw = Array.prototype.slice.call(App.$settingsDisplay.querySelectorAll('button'));
             }
         } else if (App.settingsView === 'profile') {
             raw.push(App.$settingsProfileName);
@@ -4956,6 +5091,7 @@ var App = App || {};
      */
     App.setExclusiveOverlays = function (keep) {
         keep = keep || {};
+        if ((!keep.list || keep.settings) && App.releasePosterArtwork) { App.releasePosterArtwork(); }
         if (!keep.feature && App.$featurePanel) { App.$featurePanel.classList.add('hidden'); }
         if (!keep.wizard && App.$setupWizard) { App.$setupWizard.classList.add('hidden'); }
         function showEl(el, on) {
@@ -5661,27 +5797,36 @@ var App = App || {};
         return li;
     }
 
-    App.loadPosterCardImage = function (li) {
-        if (!li) { return; }
-        var img = li.querySelector('img[data-src]');
-        if (!img) { return; }
-        var src = img.getAttribute('data-src');
-        if (!src || img.getAttribute('src') === src) { return; }
-        img.src = src;
-    }
-
     App.loadVisiblePosterImages = function () {
-        if (!App.$items) { return; }
-        var lis = App.$items.children;
-        for (var i = 0; i < lis.length; i++) {
-            App.loadPosterCardImage(lis[i]);
+        if (!App.$items || !App.collectArtwork) { return; }
+        var cards = App.$items.children;
+        var startRow = App.posterWindowStart || 0;
+        var endRow = startRow + (App._posterWinRowsApplied || 1);
+        var live = App.isLivePosterBrowse();
+        App.collectArtwork(function () {
+            for (var i = 0; i < cards.length; i++) {
+                var card = cards[i];
+                var focused = card === App._posterFocusedEl;
+                var row = Number(card.getAttribute('data-row'));
+                var visible = live ? card.getAttribute('data-band') === '1' : row >= startRow && row < endRow;
+                App.loadHomeCardImage(card, focused ? 0 : visible ? 1 : 2, focused);
+            }
+        });
+    };
+
+    App.releasePosterArtwork = function () {
+        if (App.$list && App.$list.classList.contains('is-poster') && App.releaseHomeArtwork) {
+            App.releaseHomeArtwork(App.$items);
         }
-    }
+    };
 
     /* How many full poster rows fit in #channel-items at 1080p. */
     App.posterCols = function () {
-        if (App.isCategoryPosterGrid()) { return 10; }
-        return App.isLivePosterBrowse() ? 5 : (App.POSTER_COLS || 7);
+        if (App.isCategoryPosterGrid()) {
+            return App.contentType !== 'live' && App.coverLayout ? App.coverLayout.categoryColumns : 10;
+        }
+        if (App.isLivePosterBrowse()) { return 5; }
+        return App.coverLayout ? App.coverLayout.posterColumns : (App.POSTER_COLS || 7);
     };
 
     App.estimatePosterRowHeight = function () {
@@ -5824,6 +5969,7 @@ var App = App || {};
 
         App.$items.scrollTop = 0;
         if (!n) {
+            App.releasePosterArtwork();
             App.$items.textContent = '';
             App._posterFocusedEl = null;
             var empty = document.createElement('li');
@@ -5840,6 +5986,7 @@ var App = App || {};
         var endRow = live ? focusRow + 2 : startRow + winRows + (App.isCategoryPosterGrid() ? 1 : 0);
         var endIdx = Math.min(n, endRow * cols);
         if (force || previousSource !== App.posterSource) {
+            App.releasePosterArtwork();
             App.$items.textContent = '';
             App._posterFocusedEl = null;
         } else {
@@ -5848,6 +5995,7 @@ var App = App || {};
             for (var m = mounted.length - 1; m >= 0; m--) {
                 var existing = mounted[m].getAttribute('data-index');
                 if (existing === null || Number(existing) < startIdx || Number(existing) >= endIdx) {
+                    if (App.releaseCardArtwork) { App.releaseCardArtwork(mounted[m]); }
                     App.$items.removeChild(mounted[m]);
                 }
             }
@@ -5873,7 +6021,6 @@ var App = App || {};
             card.setAttribute('data-col', String(col));
             card.setAttribute('data-band', String(band));
         }
-        App.loadVisiblePosterImages();
         App.updatePosterFocus();
     }
 
@@ -5898,6 +6045,7 @@ var App = App || {};
         App.syncPosterPeekRows();
         App.syncPosterFocusMeta();
         App.ensurePosterInView();
+        App.loadVisiblePosterImages();
     }
 
     App.movePosterFocus = function (dRow, dCol) {
@@ -6022,6 +6170,7 @@ var App = App || {};
                 App.focusedIndex = rowCount - 1;
             }
 
+            App.releasePosterArtwork();
             App.$items.innerHTML = '';
 
             if (App.isPosterBrowse()) {
@@ -6919,6 +7068,7 @@ var App = App || {};
     };
 
     App.showHomePane = function () {
+        if (App.releasePosterArtwork) { App.releasePosterArtwork(); }
         App.showBrowseShell();
         if (typeof App.hideSearchPane === 'function') { App.hideSearchPane(); }
         if (App.$homeMain) { App.$homeMain.classList.remove('hidden'); }
@@ -6940,7 +7090,10 @@ var App = App || {};
     App.showCataloguePane = function () {
         App.showBrowseShell();
         if (typeof App.hideSearchPane === 'function') { App.hideSearchPane(); }
-        if (App.$homeMain) { App.$homeMain.classList.add('hidden'); }
+        if (App.$homeMain && !App.$homeMain.classList.contains('hidden')) {
+            App.releaseHomeArtwork(App.$homeRows);
+            App.$homeMain.classList.add('hidden');
+        }
         if (App.$listCol) { App.$listCol.classList.remove('hidden'); }
         if (App.$list) {
             App.$list.classList.remove('is-home');
@@ -7243,7 +7396,7 @@ var App = App || {};
             imageActive++;
             (function (active) {
                 var ended = false, timer;
-                function finish(event) {
+                function finish(event, deferPump) {
                     if (ended) { return; }
                     ended = true; clearTimeout(timer);
                     active.img.removeEventListener('load', finish);
@@ -7252,7 +7405,7 @@ var App = App || {};
                     if (event && event.type === 'load' && active.generation === imageGeneration) {
                         var width = active.img.naturalWidth || active.img.width || 0;
                         var height = active.img.naturalHeight || active.img.height || 0;
-                        if (width > 2048 || height > 2048) {
+                        if (!active.keepLarge && (width > 2048 || height > 2048)) {
                             active.img._homeOversized = true;
                             active.img.removeAttribute('src');
                             if (active.img.parentNode && active.img.parentNode.classList) { active.img.parentNode.classList.add('is-empty'); }
@@ -7261,7 +7414,10 @@ var App = App || {};
                             retainedImages.push(active.img); trimArtwork();
                         }
                     }
-                    if (active.generation === imageGeneration) { imageActive--; pumpImages(); }
+                    if (active.generation === imageGeneration) {
+                        imageActive--;
+                        if (!deferPump) { pumpImages(); }
+                    }
                 }
                 active.cancel = finish;
                 active.img.addEventListener('load', finish);
@@ -7281,20 +7437,26 @@ var App = App || {};
         if (retained >= 0) { retainedImages.splice(retained, 1); }
         img._homePixels = 0; img._homePinned = false; img._homeViewport = null;
         img._homeLoadJob = null;
-        if (job && job.cancel) { job.cancel(); }
+        if (job && job.cancel) { job.cancel(null, true); }
+        else if (job) {
+            var queued = imageQueue.indexOf(job);
+            if (queued >= 0) { imageQueue.splice(queued, 1); }
+        }
         if (img.removeAttribute) { img.removeAttribute('src'); }
         if (img.parentNode && img.parentNode.classList) { img.parentNode.classList.add('is-empty'); }
     }
+    App.releaseCardArtwork = unloadImage;
     App.releaseHomeArtwork = function (host) {
         if (!host || !host.querySelectorAll) { return; }
         var cards = host.querySelectorAll('.home-card, .detail-body');
         for (var i = 0; i < cards.length; i++) { unloadImage(cards[i]); }
     };
-    App.loadHomeCardImage = function (card, priority) {
+    App.loadHomeCardImage = function (card, priority, pinned) {
         if (!card) { return; }
         var img = card.querySelector('img[data-src]');
         if (!img) { return; }
-        if (collectingImages && priority === 1) { img._homeViewport = artworkViewport; }
+        if (typeof pinned === 'boolean') { img._homePinned = pinned; }
+        if (collectingImages && priority < 2) { img._homeViewport = artworkViewport; }
         var src = img.getAttribute('data-src');
         if (!src || img._homeOversized || img.getAttribute('src') === src) { return; }
         if (!img.addEventListener || !img.removeEventListener) { img.src = src; return; }
@@ -7306,7 +7468,8 @@ var App = App || {};
             return;
         }
         var job = {
-            img: img, src: src, generation: imageGeneration, priority: rank, sequence: imageSequence++
+            img: img, src: src, generation: imageGeneration, priority: rank, sequence: imageSequence++,
+            keepLarge: card.classList && card.classList.contains('is-poster')
         };
         img._homeLoadJob = job;
         imageQueue.push(job);
@@ -7352,13 +7515,16 @@ var App = App || {};
             f.zone === 'content' ? rowIdx + 1 : 0
         );
         var sections = rowsHost.children;
-        for (var s = 0; s < sections.length; s++) {
+        var sectionWindow = rowsHost === App.$homeRows && App.listLevel === 'categories';
+        var startSection = sectionWindow ? Math.max(0, mountedSectionCenter - 1) : 0;
+        var endSection = sectionWindow ? Math.min(sections.length, mountedSectionCenter + 2) : sections.length;
+        for (var s = startSection; s < endSection; s++) {
             var section = sections[s];
             if (!section || !section.classList || !section.classList.contains('home-row')) {
                 continue;
             }
             var ri = parseInt(section.getAttribute('data-row'), 10);
-            var track = section.querySelector('.home-row-track');
+            var track = sectionWindow ? section._sectionTrack : section.querySelector('.home-row-track');
             if (!track) { continue; }
             var cards = track.children;
             for (var pin = 0; pin < cards.length; pin++) {
@@ -7368,14 +7534,14 @@ var App = App || {};
                     pinImage._homePinned = f.zone === 'content' && ri === rowIdx && pinIndex === f.itemIndex;
                 }
             }
-            if (ri < firstRow || ri > lastRow) {
+            if (!sectionWindow && (ri < firstRow || ri > lastRow)) {
                 for (var off = 0; off < cards.length; off++) { unloadImage(cards[off]); }
                 continue;
             }
             var rowBounds = pane && section.getBoundingClientRect ? section.getBoundingClientRect() : null;
             var rowOnScreen = rowBounds ? rowBounds.bottom > pane.top && rowBounds.top < pane.bottom
                 : ri >= firstVisibleRow && ri < firstVisibleRow + visibleRowCount - 1;
-            if (App.listLevel === 'categories') {
+            if (sectionWindow) {
                 var viewport = track.getBoundingClientRect();
                 var margin = viewport.width / 4;
                 for (var vc = 0; vc < cards.length; vc++) {
@@ -7419,17 +7585,22 @@ var App = App || {};
         }
     }
 
-    App.loadVisibleHomeImages = function (rowsHost, focus) {
-        rowsHost = rowsHost || App.$homeRows;
-        if (!rowsHost) { return; }
+    App.collectArtwork = function (collect) {
         artworkViewport = {};
         collectingImages = true;
         try {
-            queueVisibleHomeImages(rowsHost, focus);
+            collect();
         } finally {
             collectingImages = false;
             trimArtwork();
             pumpImages();
+        }
+    };
+
+    App.loadVisibleHomeImages = function (rowsHost, focus) {
+        rowsHost = rowsHost || App.$homeRows;
+        if (rowsHost) {
+            App.collectArtwork(function () { queueVisibleHomeImages(rowsHost, focus); });
         }
     };
 
@@ -7454,14 +7625,18 @@ var App = App || {};
         var reusable = Object.create(null);
         var i;
         if (!App._homeActiveRow) { App._homeScrollRow = -1; }
-        if (!sectionRows) {
+        if (sectionRows) {
+            clearSectionWindow();
+        } else {
             for (i = 0; i < rows.length; i++) {
                 signatures[rows[i].id] = homeRowSignature(rows[i]);
             }
         }
         for (i = host.children.length - 1; i >= 0; i--) {
             var child = host.children[i];
-            if (child._homeRowSignature && child._homeRowSignature === signatures[child._homeRowId]) {
+            if (sectionRows && child._sectionTrack && i < rows.length) {
+                reusable[i] = child;
+            } else if (child._homeRowSignature && child._homeRowSignature === signatures[child._homeRowId]) {
                 reusable[child._homeRowId] = child;
             } else if (rows.length || !child.classList.contains(emptyClass)) {
                 if (child === App._homeActiveRow) { App._homeScrollRow = -1; }
@@ -7482,12 +7657,13 @@ var App = App || {};
         }
         for (i = 0; i < rows.length; i++) {
             var row = rows[i];
-            var section = reusable[row.id];
+            var section = reusable[sectionRows ? i : row.id];
             var track;
             var j;
             if (!section) {
                 section = document.createElement('section');
-                section.className = 'home-row';
+                section.className = 'home-row' +
+                    (sectionRows && App.contentType !== 'live' ? ' has-section-covers' : '');
                 section._homeRowId = row.id;
                 section._homeRowSignature = signatures[row.id];
                 section.setAttribute('data-row', String(i));
@@ -7498,11 +7674,17 @@ var App = App || {};
                 track = document.createElement('div');
                 track.className = 'home-row-track';
                 section.appendChild(track);
-                if (!sectionRows) {
+                if (sectionRows) {
+                    section._sectionTrack = track;
+                } else {
                     for (j = 0; j < row.items.length; j++) {
                         track.appendChild(App.createHomeCard(row.items[j], i, j));
                     }
                 }
+            } else if (sectionRows) {
+                section.classList.toggle('has-section-covers', App.contentType !== 'live');
+                if (section.firstChild.textContent !== row.title) { section.firstChild.textContent = row.title; }
+                section._homeRowId = row.id;
             } else if (section.getAttribute('data-row') !== String(i)) {
                 section.setAttribute('data-row', String(i));
                 track = section.querySelector('.home-row-track');
@@ -7590,25 +7772,34 @@ var App = App || {};
         App.endResumeSnap();
     };
 
+    var mountedSectionCenter = -1;
+
+    function clearSectionWindow(nextCenter) {
+        var sections = App.$homeRows.children;
+        for (var i = Math.max(0, mountedSectionCenter - 1);
+            mountedSectionCenter >= 0 && i < sections.length && i <= mountedSectionCenter + 1; i++) {
+            if (nextCenter != null && Math.abs(i - nextCenter) <= 1) { continue; }
+            var track = sections[i]._sectionTrack;
+            if (!track) { continue; }
+            App.releaseHomeArtwork(track);
+            track.textContent = '';
+            track.scrollLeft = 0;
+            track._sectionIndex = 0;
+            track._sectionWindow = '';
+        }
+        mountedSectionCenter = nextCenter == null ? -1 : nextCenter;
+    }
+
     App.mountSectionRowWindows = function () {
         if (App.listLevel !== 'categories' || !App.$homeRows) { return; }
         var focus = App.homeFocus || {};
         var active = focus.rowIndex || 0;
         var sections = App.$homeRows.children;
-        for (var i = 0; i < sections.length; i++) {
-            var track = sections[i].querySelector('.home-row-track');
+        clearSectionWindow(active);
+        for (var i = Math.max(0, active - 1); i < sections.length && i <= active + 1; i++) {
+            var track = sections[i]._sectionTrack;
             var row = App.homeRows[i];
             if (!track || !row) { continue; }
-            if (Math.abs(i - active) > 1) {
-                if (track.firstChild) {
-                    App.releaseHomeArtwork(track);
-                    track.textContent = '';
-                    track.scrollLeft = 0;
-                }
-                track._sectionIndex = 0;
-                track._sectionWindow = '';
-                continue;
-            }
 
             var n = row.items.length;
             if (!n) { continue; }
@@ -7892,8 +8083,9 @@ var App = App || {};
             return;
         }
 
-        /* Quitte réglages / recherche avant de changer de section. */
-        if (App.uiState === 'settings' && rail.action !== 'settings') {
+        /* Settings hide the content pane, so even the previous section must be reopened. */
+        var wasSettings = App.uiState === 'settings';
+        if (wasSettings) {
             if (typeof App.dismissSettingsShell === 'function') {
                 App.dismissSettingsShell();
             }
@@ -7910,7 +8102,7 @@ var App = App || {};
 
         if (rail.action === 'home') {
             App.auxReturnMenu = null;
-            if (App.listLevel === 'types' && App.uiState === 'browse') {
+            if (!wasSettings && App.listLevel === 'types' && App.uiState === 'browse') {
                 App.focusShellContent();
                 return;
             }
@@ -7933,7 +8125,7 @@ var App = App || {};
         }
         if (rail.action === 'type') {
             App.auxReturnMenu = null;
-            if (App.contentType === rail.type && App.listLevel !== 'types' &&
+            if (!wasSettings && App.contentType === rail.type && App.listLevel !== 'types' &&
                 App.listLevel !== 'search' &&
                 (App.listLevel === 'categories' || App.listLevel === 'content' ||
                     App.listLevel === 'favorites' || App.listLevel === 'continue')) {
@@ -9439,7 +9631,7 @@ var App = App || {};
         clearTimeout(App._searchWorkTimer);
         var qEl = App.$searchQuery;
         var q = App.normalizeSearchText(qEl ? qEl.value.trim() : '');
-        var pool = App.collectSearchPool();
+        var pool = q ? App.collectSearchPool() : [];
         var results = [];
         var rows = { live: [], vod: [], series: [] };
         var index = 0;
@@ -9486,6 +9678,7 @@ var App = App || {};
     };
 
     App.showSearchPane = function () {
+        if (App.releasePosterArtwork) { App.releasePosterArtwork(); }
         if (typeof App.showBrowseShell === 'function') {
             App.showBrowseShell();
         }
@@ -9510,7 +9703,10 @@ var App = App || {};
     };
 
     App.hideSearchPane = function () {
-        if (App.$searchMain) { App.$searchMain.classList.add('hidden'); }
+        if (App.$searchMain && !App.$searchMain.classList.contains('hidden')) {
+            if (App.releaseHomeArtwork) { App.releaseHomeArtwork(App.$searchShellRows); }
+            App.$searchMain.classList.add('hidden');
+        }
         if (App.$list) { App.$list.classList.remove('is-search-shell'); }
     };
 
@@ -10141,8 +10337,42 @@ var App = App || {};
         if (App.$settingsHub) { App.$settingsHub.classList.toggle('hidden', view !== 'hub'); }
         if (App.$settingsSource) { App.$settingsSource.classList.toggle('hidden', view !== 'source'); }
         if (App.$settingsLanguage) { App.$settingsLanguage.classList.toggle('hidden', view !== 'language'); }
+        if (App.$settingsDisplay) { App.$settingsDisplay.classList.toggle('hidden', view !== 'display'); }
         if (App.$settingsProfile) { App.$settingsProfile.classList.toggle('hidden', view !== 'profile'); }
     }
+
+    var coverSizes = {
+        standard: { categoryColumns: 10, posterColumns: 7 },
+        large: { categoryColumns: 8, posterColumns: 6 },
+        largest: { categoryColumns: 6, posterColumns: 5 }
+    };
+
+    App.applyDisplaySettings = function () {
+        var margin = Storage.get(Storage.KEYS.displayMargin);
+        if (['3', '5', '7'].indexOf(margin) < 0) { margin = '0'; }
+        var size = Storage.get(Storage.KEYS.coverSize);
+        if (!Object.prototype.hasOwnProperty.call(coverSizes, size)) { size = 'standard'; }
+        App.coverLayout = coverSizes[size];
+        var root = document.documentElement;
+        root.style.setProperty('--display-margin-x', margin + 'vw');
+        root.style.setProperty('--display-margin-y', margin + 'vh');
+        root.style.setProperty('--display-margin-preview', margin + '%');
+        root.style.setProperty('--category-cover-columns', App.coverLayout.categoryColumns);
+        root.style.setProperty('--poster-cover-columns', App.coverLayout.posterColumns);
+        root.classList.toggle('has-display-margins', margin !== '0');
+        root.setAttribute('data-cover-layout', size);
+
+        if (App.$settingsDisplay) {
+            var buttons = App.$settingsDisplay.querySelectorAll('button');
+            for (var i = 0; i < buttons.length; i++) {
+                var button = buttons[i];
+                button.setAttribute('aria-pressed', String(
+                    button.getAttribute('data-display-margin') === margin ||
+                    button.getAttribute('data-cover-size') === size
+                ));
+            }
+        }
+    };
 
     function hubButton(label, action, icon) {
         var btn = document.createElement('button');
@@ -10161,6 +10391,7 @@ var App = App || {};
         host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }, 'live'));
         host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }, 'language'));
         host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }, 'profile'));
+        host.appendChild(hubButton(I18n.t('Affichage'), function () { App.openSettingsDestination('display'); }, 'aspect'));
         host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }, 'privacy'));
         if (App.$settingRefresh) {
             App.$settingRefresh.className = 'feature-button settings-hub-button';
@@ -10241,7 +10472,7 @@ var App = App || {};
     App.openSettingsDestination = function (id) {
         cancelSourceTest();
         if (App.settingsView === 'hub' && id !== 'hub') {
-            hubFocus = { source: 0, language: 1, profile: 2, privacy: 3 }[id] || 0;
+            hubFocus = { source: 0, language: 1, profile: 2, display: 3, privacy: 4 }[id] || 0;
         }
         App.blurSettingsInputs();
         if (id === 'privacy') {
@@ -10275,6 +10506,11 @@ var App = App || {};
             focusIndex = App.renderSettingsProfile() || 0;
             showSettingsPane('profile');
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Profils'); }
+        } else if (id === 'display') {
+            App.settingsView = 'display';
+            showSettingsPane('display');
+            App.applyDisplaySettings();
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Affichage'); }
         } else {
             focusIndex = hubFocus;
             App.settingsView = 'hub';
@@ -10343,8 +10579,7 @@ var App = App || {};
             App.updateSettingsFocusClasses();
             return;
         }
-        if (App.settingsView === 'source' || App.settingsView === 'language' ||
-            App.settingsView === 'profile') {
+        if (App.settingsView !== 'hub') {
             App.openSettingsDestination('hub');
             return;
         }
@@ -10392,10 +10627,7 @@ var App = App || {};
         App.blurSettingsInputs();
         App.fillSettingsSourceFields(!!keepDraft);
         App.enterSettingsShell();
-        App.openSettingsDestination(
-            draftView === 'source' || draftView === 'language' || draftView === 'profile'
-                ? draftView : 'hub'
-        );
+        App.openSettingsDestination(draftView);
         if (keepDraft && App.settingsFocusables.length) {
             App.setSettingsFocus(draftFocus);
         }
@@ -10662,9 +10894,7 @@ var App = App || {};
         }
         if (App.uiState === 'settings' && typeof App.openSettingsDestination === 'function') {
             try {
-                var stay = App.settingsView === 'source' || App.settingsView === 'language' ||
-                    App.settingsView === 'profile';
-                App.openSettingsDestination(stay ? App.settingsView : 'hub');
+                App.openSettingsDestination(App.settingsView);
             } catch (eSettings) {
                 if (typeof App.updateSettingsFocusClasses === 'function') {
                     App.updateSettingsFocusClasses();
@@ -10692,6 +10922,18 @@ var App = App || {};
         App.$settingLang.addEventListener('click', App.cycleLanguage);
     }
     App.showLanguageSetting();
+
+    if (App.$settingsDisplay) {
+        App.$settingsDisplay.addEventListener('click', function (event) {
+            var margin = event.target.getAttribute('data-display-margin');
+            var size = event.target.getAttribute('data-cover-size');
+            if (margin !== null) { Storage.set(Storage.KEYS.displayMargin, margin); }
+            else if (size !== null) { Storage.set(Storage.KEYS.coverSize, size); }
+            else { return; }
+            Storage.flush();
+            App.applyDisplaySettings();
+        });
+    }
     if (App.$settingPrivacy && App.$settingPrivacy.addEventListener) {
         App.$settingPrivacy.addEventListener('click', function () { App.showDataPrivacy(); });
     }
@@ -16151,6 +16393,7 @@ var App = App || {};
     App.boot = function () {
         if (typeof I18n !== 'undefined') { I18n.applyDom(document); }
         try {
+            App.applyDisplaySettings();
             App.showCatalogLoading();
             Player.init(App.onPlayerStatus);
             Player.setTimeUpdate(App.onPlayerTimeUpdate);
@@ -16202,6 +16445,7 @@ var App = App || {};
             App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000);
             Storage.hydrate(function () {
                 try {
+                    App.applyDisplaySettings();
                     /* Boot: cache si possible ; refresh réseau seulement sans cache. */
                     App.loadPlaylist({ fromBoot: true });
                 } catch (err) {

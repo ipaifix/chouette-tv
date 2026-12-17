@@ -49,7 +49,7 @@ var App = App || {};
      *   Pas de touches couleur (Rouge/Jaune/…).
      */
     App.uiState = 'browse';
-    App.SEARCH_DEBOUNCE_MS = 220;
+    App.SEARCH_DEBOUNCE_MS = 120;
     App.SEARCH_MAX_RESULTS = 80;
     App.SEARCH_HISTORY_MAX = 12;
 
@@ -193,6 +193,7 @@ var App = App || {};
         '$settingRefresh': 'setting-refresh',
         '$settingCancel': 'setting-cancel',
         '$settingLang': 'setting-lang',
+        '$settingsDisplay': 'settings-display',
         '$settingPrivacy': 'setting-privacy',
         '$setupWizard': 'setup-wizard',
         '$wizardTitle': 'wizard-title',
@@ -263,6 +264,10 @@ var App = App || {};
             if (App.$settingsLangActions) {
                 var langs = App.$settingsLangActions.querySelectorAll('button');
                 for (var l = 0; l < langs.length; l++) { raw.push(langs[l]); }
+            }
+        } else if (App.settingsView === 'display') {
+            if (App.$settingsDisplay) {
+                raw = Array.prototype.slice.call(App.$settingsDisplay.querySelectorAll('button'));
             }
         } else if (App.settingsView === 'profile') {
             raw.push(App.$settingsProfileName);
