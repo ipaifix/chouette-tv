@@ -1,7 +1,26 @@
 # Préparer la publication
 
-La préparation est locale. Aucun dépôt public, paquet signé ou soumission
-Samsung n’est créé par les outils.
+Les outils locaux préparent l’export public. Le workflow GitHub Actions
+prépare les paquets Android et Tizen à joindre à la release.
+
+## Publier sur GitHub et mettre à jour Apps2Samsung
+
+1. Intégrer le code de la version et le numéro correspondant dans
+   `app/config.xml` sur la branche publique `main`. Les contrôles CI doivent
+   passer sur cette révision. Conserver les identifiants Tizen publics pour
+   permettre la mise à jour sur la TV.
+2. Sur `main`, lancer **Prepare Android and Tizen release** en indiquant le tag
+   stable `vMAJOR.MINOR.PATCH`. Le workflow vérifie la branche, la version
+   Tizen et la révision du tag s’il existe déjà. Il génère un APK signé et un
+   WGT non signé à partir de la même révision. Voir la configuration de la
+   [signature Android](ANDROID.md#publier-une-release-android).
+3. Tester la mise à jour et joindre les deux paquets et leurs fichiers SHA-256
+   au brouillon GitHub. Créer le tag sur le SHA indiqué par le run Actions
+   et publier le brouillon. Vérifier les quatre téléchargements publics.
+4. Attendre la prochaine synchronisation du catalogue Apps2Samsung et y
+   vérifier la version de Chouette TV. Le [manifeste communautaire](https://raw.githubusercontent.com/Apps2Samsung/tizen-community-packages/main/packages/ipaifix__chouette-tv.json)
+   compile `app/` sur `main` à chaque mise à jour. Le WGT joint à la release
+   reste disponible pour une installation manuelle pendant ce délai.
 
 ## Export public contrôlable
 

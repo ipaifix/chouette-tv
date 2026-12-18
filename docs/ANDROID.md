@@ -69,16 +69,14 @@ Configurer les secrets Actions `ANDROID_KEYSTORE_BASE64`,
 Le premier contient le keystore encodé en Base64. Conserver une sauvegarde du
 keystore. Android exige la même identité et la même clé pour une mise à jour.
 
-Sur la révision à publier, lancer le workflow GitHub Actions
-**Prepare signed Android APK** avec le futur tag stable `vMAJOR.MINOR.PATCH`.
-Il compile, signe et vérifie l’APK de la révision sélectionnée. Télécharger
-`chouette-tv.apk` et `chouette-tv.apk.sha256` depuis l’artefact
-`chouette-tv-android-release`. Tester cet APK, puis joindre les deux fichiers
-au brouillon GitHub ciblant la même révision avant de le publier.
+Suivre le [processus de publication Android et Tizen](PUBLICATION.md#publier-sur-github-et-mettre-à-jour-apps2samsung).
+Le workflow **Prepare Android and Tizen release** compile, signe et vérifie
+l’APK de la révision de `main`. L’artefact `chouette-tv-android-release`
+contient `chouette-tv.apk` et `chouette-tv.apk.sha256`.
 
 Le `versionCode` vaut `MAJOR × 1 000 000 + MINOR × 1 000 + PATCH`,
 avec au plus trois chiffres pour les deux derniers champs. Publier les tags dans
-l’ordre croissant. Le projet Tizen public reste disponible dans la CI.
+l’ordre croissant.
 
 ## Qualification sur téléviseur
 

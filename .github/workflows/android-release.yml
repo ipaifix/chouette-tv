@@ -1,4 +1,4 @@
-name: Prepare signed Android APK
+name: Prepare Android and Tizen release
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-release-${{ inputs.version_tag }}
+  group: tv-release-${{ inputs.version_tag }}
   cancel-in-progress: false
 
 jobs:
@@ -21,10 +21,61 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Validate release source and version
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.version_tag }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "Prepare releases from main, the branch used by Apps2Samsung." >&2
+            exit 1
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
+            echo "Use a stable vMAJOR.MINOR.PATCH tag." >&2
+            exit 1
+          fi
+          code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))
+          if (( code < 1 || code > 2100000000 )); then
+            echo "The tag is outside Android's versionCode range." >&2
+            exit 1
+          fi
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG" &&
+            [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+            echo "The existing tag targets a different commit on GitHub." >&2
+            exit 1
+          fi
+          tizen_version="$(python3 -c 'from xml.etree import ElementTree as ET; print(ET.parse("app/config.xml").getroot().get("version", ""))')"
+          if [[ "$tizen_version" != "${RELEASE_TAG#v}" ]]; then
+            echo "app/config.xml on main declares $tizen_version, expected ${RELEASE_TAG#v}." >&2
+            exit 1
+          fi
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: bash tools/check.sh
+      - name: Package the public Tizen WGT
+        env:
+          RELEASE_TAG: ${{ inputs.version_tag }}
+        run: |
+          output="$GITHUB_WORKSPACE/tizen-release"
+          name="chouette-tv-$RELEASE_TAG-unsigned.wgt"
+          mkdir -p "$output"
+          node tools/build-variant.js branding/public.json "$RUNNER_TEMP/chouette-tizen"
+          (
+            cd "$RUNNER_TEMP/chouette-tizen"
+            zip -q -r "$output/$name" .
+          )
+          cd "$output"
+          unzip -tq "$name"
+          sha256sum "$name" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chouette-tv-tizen-release
+          path: tizen-release/
+          if-no-files-found: error
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,28 +87,17 @@ jobs:
         with:
           packages: 'platforms;android-36 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
-      - run: bash tools/check.sh
       - name: Build public release APK
-        id: apk
         env:
           RELEASE_TAG: ${{ inputs.version_tag }}
+          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
-          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
-            echo "Use a stable vMAJOR.MINOR.PATCH tag." >&2
-            exit 1
-          fi
-          code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))
-          if (( code < 1 || code > 2100000000 )); then
-            echo "The tag is outside Android's versionCode range." >&2
-            exit 1
-          fi
           gradle -p android :app:assembleRelease :app:lintRelease \
-            -PappVersion="${RELEASE_TAG#v}" -PappVersionCode="$code"
-          echo "version_code=$code" >> "$GITHUB_OUTPUT"
+            -PappVersion="${RELEASE_TAG#v}" -PappVersionCode="$EXPECTED_VERSION_CODE"
       - name: Sign and verify APK
         env:
           RELEASE_TAG: ${{ inputs.version_tag }}
-          EXPECTED_VERSION_CODE: ${{ steps.apk.outputs.version_code }}
+          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.version_code }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
