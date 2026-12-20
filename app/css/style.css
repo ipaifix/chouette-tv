@@ -801,7 +801,8 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     height: 0.0625rem;
 }
 
-#home-rows {
+#home-rows,
+#search-shell-rows {
     -webkit-box-flex: 1;
     -webkit-flex: 1 1 auto;
     flex: 1 1 auto;
@@ -884,26 +885,6 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     -webkit-flex-basis: 13.125rem;
     flex-basis: 13.125rem;
     width: 13.125rem;
-}
-
-/* Spend extra viewport space on more covers while keeping text and focus at TV scale. */
-@media (min-width: 2560px) and (min-height: 1440px) {
-    #search-shell-rows .home-row-track {
-        --section-card-width: 11.5rem;
-    }
-    #search-shell-rows .home-card:not(.is-query) {
-        -webkit-flex-basis: 11.5rem;
-        -webkit-flex-basis: var(--section-card-width);
-        flex-basis: 11.5rem;
-        flex-basis: var(--section-card-width);
-        width: 11.5rem;
-        width: var(--section-card-width);
-    }
-}
-@media (min-width: 3840px) and (min-height: 2160px) {
-    #search-shell-rows .home-row-track {
-        --section-card-width: 10rem;
-    }
 }
 
 .home-card-art {
@@ -1923,9 +1904,7 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
     -webkit-box-direction: normal;
     -webkit-flex-direction: column;
     flex-direction: column;
-    padding: 0 0.25rem;
-    padding-bottom: 6.25vh;
-    padding-bottom: calc(var(--shell-rail-h) - var(--shell-pad-bot) + 1.1vh);
+    padding: 1rem 0 0;
 }
 
 #search-main.hidden {
@@ -1935,7 +1914,7 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
 #search-shell-head {
     -webkit-flex-shrink: 0;
     flex-shrink: 0;
-    margin: auto auto 1.1vh;
+    margin: 0 auto 1.1vh;
     width: 100%;
     max-width: 38rem;
     text-align: center;
@@ -1963,16 +1942,6 @@ button.focused, button:focus { outline: 0; color: #ffffff; background-color: #2b
 }
 
 #search-shell-meta:empty { margin: 0; }
-
-#search-shell-rows {
-    -webkit-flex: 0 1 auto;
-    flex: 0 1 auto;
-    min-height: 0;
-    margin-bottom: auto;
-    overflow-x: hidden;
-    overflow-y: auto;
-    padding: 0.25rem 0 1rem;
-}
 
 #search-shell-rows .home-empty {
     max-width: 38rem;
@@ -3317,14 +3286,16 @@ button:disabled, #setting-refresh[aria-disabled="true"] {
     outline-offset: 0.1875rem;
 }
 
-#channel-list.is-home:not(.is-section-rows) #home-rows .home-row-track {
+#channel-list.is-home:not(.is-section-rows) #home-rows .home-row-track,
+#search-shell-rows .home-row-track {
     -webkit-box-align: start;
     -webkit-align-items: flex-start;
     align-items: flex-start;
 }
 
-/* Accueil and catalogue shelves use the dimensions of the ten-column grid. */
+/* Home, search and catalogue shelves use the dimensions of the ten-column grid. */
 #channel-list.is-home #home-rows .home-card,
+#search-shell-rows .home-card:not(.is-query),
 .catalog-skeleton-row span {
     -webkit-flex-basis: calc(10vw - 1.95rem);
     flex-basis: calc(10vw - 1.95rem);
@@ -3332,13 +3303,15 @@ button:disabled, #setting-refresh[aria-disabled="true"] {
     margin-right: 1rem;
 }
 
-#channel-list.is-home:not(.is-section-rows) #home-rows .home-row {
+#channel-list.is-home:not(.is-section-rows) #home-rows .home-row,
+#search-shell-rows .home-row {
     -webkit-transform: none;
     transform: none;
 }
 
 @media (max-width: 1150px) {
     #channel-list.is-home #home-rows .home-card,
+    #search-shell-rows .home-card:not(.is-query),
     .catalog-skeleton-row span {
         -webkit-flex-basis: calc(10vw - 1.45rem);
         flex-basis: calc(10vw - 1.45rem);
@@ -3715,7 +3688,8 @@ html[data-cover-layout]:not([data-cover-layout="standard"]) {
     --home-cover-slot: calc((100vw - 2 * var(--display-safe-x)) / var(--category-cover-columns));
 }
 
-html[data-cover-layout]:not([data-cover-layout="standard"]) #channel-list.is-home #home-rows .home-card:not(.is-live) {
+html[data-cover-layout]:not([data-cover-layout="standard"]) #channel-list.is-home #home-rows .home-card:not(.is-live),
+html[data-cover-layout]:not([data-cover-layout="standard"]) #search-shell-rows .home-card:not(.is-live):not(.is-query) {
     -webkit-flex-basis: calc(12.5vw - 1rem);
     -webkit-flex-basis: calc(var(--home-cover-slot) - 1rem);
     flex-basis: calc(12.5vw - 1rem);
@@ -3727,19 +3701,6 @@ html[data-cover-layout]:not([data-cover-layout="standard"]) #channel-list.is-hom
 html[data-cover-layout]:not([data-cover-layout="standard"]) #channel-list.is-section-rows .has-section-covers .home-row-track {
     height: calc(18.75vw + 4.625rem);
     height: calc(var(--home-cover-slot) * 1.5 + 4.625rem);
-}
-
-#search-shell-rows .home-row-track {
-    --search-cover-width: 13.125rem;
-    --search-cover-width: var(--section-card-width, 13.125rem);
-}
-html[data-cover-layout]:not([data-cover-layout="standard"]) #search-shell-rows .home-card:not(.is-live):not(.is-query) {
-    -webkit-flex-basis: 16.4rem;
-    -webkit-flex-basis: calc(var(--search-cover-width) * 10 / var(--category-cover-columns));
-    flex-basis: 16.4rem;
-    flex-basis: calc(var(--search-cover-width) * 10 / var(--category-cover-columns));
-    width: 16.4rem;
-    width: calc(var(--search-cover-width) * 10 / var(--category-cover-columns));
 }
 
 #settings-display fieldset { border: 0; margin: 0.875rem 0 0; padding: 0; min-width: 0; }

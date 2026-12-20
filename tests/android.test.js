@@ -98,3 +98,34 @@ test('Android HLS resolves child playlists relative to the final provider URL', 
     });
     assert.ok(called);
 });
+
+test('Android retries keyboard opening only while the same field is being edited', () => {
+    const calls = [];
+    const timers = new Set();
+    const field = { matches: () => true };
+    const document = {
+        activeElement: field,
+        addEventListener(name, fn) { this[name] = fn; }
+    };
+    const scope = {
+        document,
+        ChouetteNative: { setKeyboardVisible: visible => calls.push(visible) },
+        setTimeout(fn) { timers.add(fn); return fn; },
+        clearTimeout(fn) { timers.delete(fn); }
+    };
+    function flush() {
+        for (const fn of timers) fn();
+        timers.clear();
+    }
+    vm.runInNewContext(fs.readFileSync(path.join(project, 'android/web/platform.js'), 'utf8'), scope);
+    scope.ChouetteAndroid.showKeyboard();
+    assert.deepEqual(calls, [true]);
+    flush();
+    assert.deepEqual(calls, [true, true]);
+    calls.length = 0;
+    scope.ChouetteAndroid.showKeyboard();
+    document.activeElement = null;
+    document.focusout({ target: field });
+    flush();
+    assert.deepEqual(calls, [true, false]);
+});

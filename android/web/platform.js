@@ -60,8 +60,22 @@ var ChouetteAndroid = (function () {
         });
     }
 
+    var keyboardRetry;
+    function showKeyboard() {
+        var field = document.activeElement;
+        clearTimeout(keyboardRetry);
+        ChouetteNative.setKeyboardVisible(true);
+        // Fire TV's WebView may still be attaching the editor after focus().
+        keyboardRetry = setTimeout(function () {
+            if (field && field === document.activeElement && !field.readOnly && !field.disabled) {
+                ChouetteNative.setKeyboardVisible(true);
+            }
+        }, 200);
+    }
+
     document.addEventListener('focusout', function (event) {
         if (event.target.matches('input, textarea')) {
+            clearTimeout(keyboardRetry);
             setTimeout(function () {
                 var field = document.activeElement;
                 if (!field || !field.matches('input:not([readonly]), textarea:not([readonly])')) {
@@ -72,7 +86,7 @@ var ChouetteAndroid = (function () {
     });
 
     return {
-        showKeyboard: function () { ChouetteNative.setKeyboardVisible(true); },
+        showKeyboard: showKeyboard,
         source: source,
         prepareRequest: prepareRequest,
         hlsOptions: hlsOptions,

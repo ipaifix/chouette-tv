@@ -160,8 +160,13 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (web == null || !foreground) return;
                 InputMethodManager keyboard = getSystemService(InputMethodManager.class);
-                if (visible) keyboard.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
-                else keyboard.hideSoftInputFromWindow(web.getWindowToken(), 0);
+                if (visible) {
+                    // Selection via the remote is an explicit request to type.
+                    if (!web.hasFocus()) web.requestFocus();
+                    keyboard.showSoftInput(web, 0);
+                } else {
+                    keyboard.hideSoftInputFromWindow(web.getWindowToken(), 0);
+                }
             });
         }
 
