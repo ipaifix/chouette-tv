@@ -206,7 +206,7 @@ var EPG = (function createGuideRepository() {
             ready(Object.keys(replacement).length);
         }
         function invalidGuide() { failure(I18n.t('Guide TV invalide : données illisibles')); }
-        pending.push(Http.get(address, { label: 'EPG', timeoutMs: 60000 }, function (body) {
+        pending.push(Http.get(address, { label: 'EPG', timeoutMs: 300000 }, function (body) {
             if (requestId !== revision) { return; }
             var first = body.replace(/^\s+/, '').charAt(0);
             try {

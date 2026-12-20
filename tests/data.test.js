@@ -139,6 +139,13 @@ test('HTTP transport settles only once after competing terminal events', () => {
     assert.equal(errors.length, 1);
 });
 
+test('EPG allows five minutes for the guide download', () => {
+    let timeout;
+    const { EPG } = load('epg', { Http: { get(url, opts) { timeout = opts.timeoutMs; } } });
+    EPG.load('https://example.test/guide.xml', [], assert.fail, assert.fail);
+    assert.equal(timeout, 300000);
+});
+
 test('EPG ignores malformed rows and accepts reserved channel IDs', () => {
     const body = '{"constructor":[null,{"start":1700000000,"stop":1700003600,"title":"News"}],"bad":"wrong"}';
     class FixedDate extends Date { static now() { return 1700000000000; } }
