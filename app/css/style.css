@@ -2797,8 +2797,6 @@ button:disabled, #setting-refresh[aria-disabled="true"] {
 .feature-action-list { display: flex; flex-direction: column; align-items: stretch; max-width: 38%; margin-top: 2.2vh; }
 .feature-action-list > * { margin-bottom: 0.75rem; }
 .stream-quality > * { margin: 0 0.5rem 0.5rem 0; }
-.search-page-button { margin-left: 1.125rem; padding: 0.5rem 0.75rem; border: 0.0625rem solid #53617c; background: #121826; color: #eee; font-size: 1.125rem; }
-.search-page-button:focus { outline: 0.1875rem solid #8ab4ff; }
 .feature-action-list .feature-button { width: 100%; text-align: left; margin: 0; }
 .feature-button.is-destructive { border-color: #b85c65; color: #ffd7da; }
 .feature-button { background: #202a3a; color: #f7f8fa; border: 0.125rem solid #3c4c64; border-radius: 0.625rem; padding: 0.875rem 1.25rem; font: inherit; margin: 0.375rem 0.625rem 0.375rem 0; cursor: pointer; }
