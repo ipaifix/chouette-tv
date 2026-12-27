@@ -198,10 +198,15 @@
       <div class="playback-title" id="vod-controls-title"></div>
       <div class="stream-quality hidden" aria-hidden="true" id="vod-quality"></div>
     </div>
-    <div id="vod-bar" tabindex="-1" aria-label="Progression de lecture" data-i18n-attr="aria-label"><div id="vod-bar-buf"></div><div id="vod-bar-fill"></div><div class="hidden" id="vod-bar-scrub"></div></div>
-    <div id="vod-times">
-      <span id="vod-time-cur">0:00</span>
-      <span id="vod-time-dur">0:00</span>
+    <div id="vod-timeline-row">
+      <button class="watch-action" id="vod-action-play-pause" data-ui-icon="pause" type="button" tabindex="-1" aria-label="Mettre en pause"></button>
+      <div id="vod-timeline">
+        <div id="vod-bar" tabindex="-1" aria-label="Progression de lecture" data-i18n-attr="aria-label"><div id="vod-bar-buf"></div><div id="vod-bar-fill"></div><div class="hidden" id="vod-bar-scrub"></div></div>
+        <div id="vod-times">
+          <span id="vod-time-cur">0:00</span>
+          <span id="vod-time-dur">0:00</span>
+        </div>
+      </div>
     </div>
     <div id="vod-actions">
       <button class="watch-action" id="vod-action-aspect" data-ui-icon="aspect" type="button" tabindex="-1" data-i18n>Aspect</button>

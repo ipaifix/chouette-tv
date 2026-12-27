@@ -400,8 +400,9 @@ var App = App || {};
          * WATCH key contract:
          *   OK        → open player overlay (never pause); activate focused action
          *   Play/Pause→ pause/play only (media keys + Space)
-         *   VOD overlay (2 rows): timeline scrub (default) · Aspect | Audio & ST
-         *     ▲▼      → timeline ↔ bottom row · ◀▶ scrub on timeline / toggle bottom
+         *   VOD overlay (2 rows): Play/Pause (default) | timeline · Aspect | Audio & ST
+         *     ▲▼      → top ↔ bottom row · ◀▶ move focus or scrub
+         *     OK on timeline → begin/confirm scrub; right starts forward scrub
          *   Live overlay: ◀▶ Guide ↔ Aspect ↔ Audio ↔ Favori · ▼ guide
          *   Arrows    → if overlay closed, open it (no blind seek)
          *   BACK      → 1) close overlay/info if open · 2) stop + catalogue
@@ -444,6 +445,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
+                    } else if (App.moveVodTopFocus(-1)) {
+                        App.bumpVodControls();
                     } else if (App.vodFocus === 'seek') {
                         App.scrubVod(-App.scrubStepForHold(-1));
                     } else if (typeof App.toggleVodBottomFocus === 'function' &&
@@ -464,6 +467,8 @@ var App = App || {};
                 if (App.isSeekablePlaying()) {
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
+                    } else if (App.moveVodTopFocus(1)) {
+                        App.bumpVodControls();
                     } else if (App.vodFocus === 'seek') {
                         App.scrubVod(App.scrubStepForHold(1));
                     } else if (typeof App.toggleVodBottomFocus === 'function' &&
@@ -491,7 +496,7 @@ var App = App || {};
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
                     } else {
-                        App.activateVodAction();
+                        if (!e.repeat || App.vodFocus !== 'play') { App.activateVodAction(); }
                     }
                 } else if (App.isWatchOverlayOpen()) {
                     if (!e.repeat || App.infoFocus !== 'favorite') { App.activateInfoAction(); }
