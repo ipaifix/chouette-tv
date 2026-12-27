@@ -502,3 +502,31 @@ test('an immediate series loading error is not replaced by an empty seasons plac
     assert.equal(App.listLevel, 'content');
     assert.equal(App.seriesLoading, false);
 });
+
+test('search shares the catalogue shelf window and reaches results beyond the former page limit', () => {
+    const { App } = loadUi(['home-ui.js', 'search-ui.js']);
+    const items = Array.from({ length: 112 }, (_, i) => ({ kind: 'vod', item: { name: 'Film ' + i } }));
+    const track = {};
+    const calls = [];
+    Object.assign(App, {
+        $searchShellRows: { children: [{ _sectionTrack: track }] },
+        searchRows: [{ id: 'search-vod', items }],
+        searchShellFocus: { zone: 'content', rowIndex: 0, itemIndex: 0 },
+        displayCatalogTitle: s => s, homeMetaForCatalogItem: () => '2026',
+        mountShelfCardWindow(host, row, ri, selected, cardForItem) {
+            assert.equal(host, track);
+            assert.equal(row.items, items);
+            assert.equal(ri, 0);
+            calls.push([selected, cardForItem(row.items[selected]).title]);
+        },
+        updateSearchFocusUi() { this.mountSearchShelfWindows(); }
+    });
+    App.mountSearchShelfWindows();
+    for (let i = 1; i < items.length; i++) App.moveSearchFocus(0, 1);
+    assert.deepEqual(calls[14], [14, 'Film 14']);
+    assert.deepEqual(calls[111], [111, 'Film 111']);
+    App.moveSearchFocus(0, 1);
+    assert.equal(calls.length, 112);
+    App.moveSearchFocus(0, -1);
+    assert.deepEqual(calls.at(-1), [110, 'Film 110']);
+});

@@ -850,7 +850,7 @@ var App = App || {};
                 continue;
             }
             var ri = parseInt(section.getAttribute('data-row'), 10);
-            var track = sectionWindow ? section._sectionTrack : section.querySelector('.home-row-track');
+            var track = section._sectionTrack || section.querySelector('.home-row-track');
             if (!track) { continue; }
             var cards = track.children;
             for (var pin = 0; pin < cards.length; pin++) {
@@ -867,7 +867,7 @@ var App = App || {};
             var rowBounds = pane && section.getBoundingClientRect ? section.getBoundingClientRect() : null;
             var rowOnScreen = rowBounds ? rowBounds.bottom > pane.top && rowBounds.top < pane.bottom
                 : ri >= firstVisibleRow && ri < firstVisibleRow + visibleRowCount - 1;
-            if (sectionWindow) {
+            if (section._sectionTrack) {
                 var viewport = track.getBoundingClientRect();
                 var margin = viewport.width / 4;
                 for (var vc = 0; vc < cards.length; vc++) {
@@ -1116,6 +1116,60 @@ var App = App || {};
         mountedSectionCenter = nextCenter == null ? -1 : nextCenter;
     }
 
+    /* Shared bounded horizontal shelf for catalogues and search results. */
+    App.mountShelfCardWindow = function (track, row, i, selected, cardForItem) {
+        var n = row.items.length;
+        if (!n) { return; }
+        var left = track.scrollLeft;
+        if (!track.firstChild) {
+            var before = document.createElement('span');
+            var after = document.createElement('span');
+            before.className = after.className = 'home-row-spacer';
+            var selectedItem = cardForItem(row.items[selected]);
+            track.appendChild(before);
+            track.appendChild(App.createHomeCard(selectedItem, i, selected));
+            track.appendChild(after);
+        }
+
+        // Measure the rendered card so the virtual spacers follow the shared CSS size.
+        var card = track.firstChild.nextSibling;
+        var spacing = parseFloat(window.getComputedStyle(card).marginRight) || 0;
+        var cardStep = card.getBoundingClientRect().width + spacing;
+        if (!cardStep) { return; }
+        var buffer = Math.ceil(track.clientWidth / cardStep) + 2;
+        var start = Math.max(0, selected - buffer);
+        var end = Math.min(n, selected + buffer + 1);
+        var key = start + ':' + end + ':' + cardStep;
+        track._sectionIndex = selected;
+        if (track._sectionWindow === key) { return; }
+
+        track.firstChild.style.width = (start * cardStep) + 'px';
+        track.lastChild.style.width = ((n - end) * cardStep) + 'px';
+
+        /* Keep overlapping cards attached so their focus and images survive. */
+        var child = track.firstChild.nextSibling;
+        while (child !== track.lastChild) {
+            var next = child.nextSibling;
+            var index = Number(child.getAttribute('data-item'));
+            if (index < start || index >= end) {
+                unloadImage(child);
+                track.removeChild(child);
+            }
+            child = next;
+        }
+        var cursor = track.firstChild.nextSibling;
+        for (var j = start; j < end; j++) {
+            if (cursor.getAttribute('data-item') === String(j)) {
+                cursor = cursor.nextSibling;
+                continue;
+            }
+            var item = cardForItem(row.items[j]);
+            track.insertBefore(App.createHomeCard(item, i, j), cursor);
+        }
+        track.scrollLeft = left;
+        track._sectionWindow = key;
+    };
+
     App.mountSectionRowWindows = function () {
         if (App.listLevel !== 'categories' || !App.$homeRows) { return; }
         var focus = App.homeFocus || {};
@@ -1127,58 +1181,10 @@ var App = App || {};
             var row = App.homeRows[i];
             if (!track || !row) { continue; }
 
-            var n = row.items.length;
-            if (!n) { continue; }
             var selected = i === active ? (focus.itemIndex || 0) : (track._sectionIndex || 0);
-            var left = track.scrollLeft;
             var category = row.id.indexOf('category:') === 0 || row.id === 'other';
-            if (!track.firstChild) {
-                var before = document.createElement('span');
-                var after = document.createElement('span');
-                before.className = after.className = 'home-row-spacer';
-                var selectedItem = category ? App.sectionCardForItem(row.items[selected]) : row.items[selected];
-                track.appendChild(before);
-                track.appendChild(App.createHomeCard(selectedItem, i, selected));
-                track.appendChild(after);
-            }
-
-            // Measure the rendered card so the virtual spacers follow the shared CSS size.
-            var card = track.firstChild.nextSibling;
-            var spacing = parseFloat(window.getComputedStyle(card).marginRight) || 0;
-            var cardStep = card.getBoundingClientRect().width + spacing;
-            if (!cardStep) { continue; }
-            var buffer = Math.ceil(track.clientWidth / cardStep) + 2;
-            var start = Math.max(0, selected - buffer);
-            var end = Math.min(n, selected + buffer + 1);
-            var key = start + ':' + end + ':' + cardStep;
-            track._sectionIndex = selected;
-            if (track._sectionWindow === key) { continue; }
-
-            track.firstChild.style.width = (start * cardStep) + 'px';
-            track.lastChild.style.width = ((n - end) * cardStep) + 'px';
-
-            /* Keep overlapping cards attached so their focus and images survive. */
-            var child = track.firstChild.nextSibling;
-            while (child !== track.lastChild) {
-                var next = child.nextSibling;
-                var index = Number(child.getAttribute('data-item'));
-                if (index < start || index >= end) {
-                    unloadImage(child);
-                    track.removeChild(child);
-                }
-                child = next;
-            }
-            var cursor = track.firstChild.nextSibling;
-            for (var j = start; j < end; j++) {
-                if (cursor.getAttribute('data-item') === String(j)) {
-                    cursor = cursor.nextSibling;
-                    continue;
-                }
-                var item = category ? App.sectionCardForItem(row.items[j]) : row.items[j];
-                track.insertBefore(App.createHomeCard(item, i, j), cursor);
-            }
-            track.scrollLeft = left;
-            track._sectionWindow = key;
+            App.mountShelfCardWindow(track, row, i, selected, category
+                ? App.sectionCardForItem : function (item) { return item; });
         }
     };
 
@@ -1214,6 +1220,40 @@ var App = App || {};
         }
     };
 
+    App.focusShelfCard = function (host, card) {
+        if (document.activeElement === card) { return; }
+        var track = card.parentNode;
+        var left = track.scrollLeft;
+        var top = host.scrollTop;
+        try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); }
+        // Older TV browsers may accept the option without honoring it.
+        track.scrollLeft = left;
+        host.scrollTop = top;
+    };
+
+    App.ensureShelfCardVisible = function (host, section, track, card) {
+        var rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+        var inset = rootFontSize * 0.75;
+        var rowInset = rootFontSize * 0.25;
+        var box = card.getBoundingClientRect();
+        var viewport = track.getBoundingClientRect();
+        if (box.left < viewport.left + inset) {
+            track.scrollLeft += box.left - viewport.left - inset;
+        } else if (box.right > viewport.right - inset) {
+            track.scrollLeft += box.right - viewport.right + inset;
+        }
+
+        var pane = host.getBoundingClientRect();
+        var rowBox = section.getBoundingClientRect();
+        if (rowBox.top < pane.top + rowInset) {
+            host.scrollTop += rowBox.top - pane.top - rowInset;
+        } else if (box.bottom > pane.bottom - inset) {
+            host.scrollTop += Math.min(
+                rowBox.top - pane.top - rowInset, box.bottom - pane.bottom + inset
+            );
+        }
+    };
+
     App.ensureHomeFocusVisible = function () {
         var f = App.homeFocus || {};
         if (f.zone !== 'content' || !App.$homeRows) { return; }
@@ -1230,26 +1270,7 @@ var App = App || {};
         var isLive = !!(item && item.kind === 'live');
 
         if (App.listLevel === 'categories' && card) {
-            var rootFontSize = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
-            var inset = rootFontSize * 0.75;
-            var rowInset = rootFontSize * 0.25;
-            var box = card.getBoundingClientRect();
-            var viewport = track.getBoundingClientRect();
-            if (box.left < viewport.left + inset) {
-                track.scrollLeft += box.left - viewport.left - inset;
-            } else if (box.right > viewport.right - inset) {
-                track.scrollLeft += box.right - viewport.right + inset;
-            }
-
-            var pane = App.$homeRows.getBoundingClientRect();
-            var rowBox = section.getBoundingClientRect();
-            if (rowBox.top < pane.top + rowInset) {
-                App.$homeRows.scrollTop += rowBox.top - pane.top - rowInset;
-            } else if (box.bottom > pane.bottom - inset) {
-                App.$homeRows.scrollTop += Math.min(
-                    rowBox.top - pane.top - rowInset, box.bottom - pane.bottom + inset
-                );
-            }
+            App.ensureShelfCardVisible(App.$homeRows, section, track, card);
             return;
         }
 
@@ -1290,13 +1311,7 @@ var App = App || {};
             nextCard.classList.add('focused');
             if (document.activeElement !== nextCard) {
                 if (App.listLevel === 'categories') {
-                    var track = nextCard.parentNode;
-                    var left = track.scrollLeft;
-                    var top = App.$homeRows.scrollTop;
-                    try { nextCard.focus({ preventScroll: true }); } catch (e) { nextCard.focus(); }
-                    // Older TV browsers may accept the option without honoring it.
-                    track.scrollLeft = left;
-                    App.$homeRows.scrollTop = top;
+                    App.focusShelfCard(App.$homeRows, nextCard);
                 } else {
                     try { nextCard.focus(); } catch (e) {}
                 }
