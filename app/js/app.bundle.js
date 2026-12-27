@@ -13164,7 +13164,7 @@ var App = App || {};
         if (!button) { return; }
         var paused = Player.isPaused();
         button.setAttribute('data-ui-icon', paused ? 'play' : 'pause');
-        button.setAttribute('aria-label', I18n.t(paused ? 'Reprendre la lecture' : 'Mettre en pause'));
+        button.setAttribute('aria-label', paused ? I18n.t('Reprendre la lecture') : I18n.t('Mettre en pause'));
     };
 
     App.updateVodProgressUi = function (pos, dur) {
