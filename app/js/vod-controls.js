@@ -13,7 +13,16 @@ var App = App || {};
         return h > 0 ? (h + ':' + mm + ':' + ss) : (m + ':' + ss);
     }
 
+    App.updateVodPlayPauseUi = function () {
+        var button = App.$vodActionPlayPause;
+        if (!button) { return; }
+        var paused = Player.isPaused();
+        button.setAttribute('data-ui-icon', paused ? 'play' : 'pause');
+        button.setAttribute('aria-label', I18n.t(paused ? 'Reprendre la lecture' : 'Mettre en pause'));
+    };
+
     App.updateVodProgressUi = function (pos, dur) {
+        App.updateVodPlayPauseUi();
         App.lastKnownPos = pos || 0;
         App.lastKnownDur = dur || 0;
         var displayPos = (App.scrubTargetSec != null) ? App.scrubTargetSec : pos;
@@ -56,6 +65,7 @@ var App = App || {};
     }
 
     var vodActions = {
+        play: App.$vodActionPlayPause,
         aspect: App.$vodActionAspect,
         subs: App.$vodActionSubs,
         follow: App.$vodActionFollow
@@ -69,6 +79,11 @@ var App = App || {};
     });
 
     App.activateVodAction = function () {
+        if (App.vodFocus === 'play') {
+            App.clearVodScrub();
+            App.toggleVodPause();
+            return;
+        }
         if (App.vodFocus === 'subs') {
             App.showTracksPanel();
             return;
@@ -77,8 +92,9 @@ var App = App || {};
             App.toggleFollowPlayingSeries();
         } else if (App.vodFocus === 'aspect') {
             App.cycleAspectFromOverlay();
-        } else if (App.vodFocus === 'seek' && App.scrubTargetSec != null) {
-            App.confirmVodScrub();
+        } else if (App.vodFocus === 'seek') {
+            if (App.scrubTargetSec != null) { App.confirmVodScrub(); }
+            else { App.scrubVod(0); }
             return;
         }
         App.bumpVodControls();
@@ -130,21 +146,32 @@ var App = App || {};
         App.$vodActionFollow.setAttribute('aria-pressed', String(!!on));
     };
 
-    /* Vertical only: timeline (seek) ↔ bottom row (aspect default). */
+    /* Move between the two rows; cancel an unconfirmed scrub when leaving the timeline. */
     App.moveVodFocus = function (dir) {
-        if (dir > 0) {
-            if (App.vodFocus !== 'seek') { return false; }
+        var top = App.vodFocus === 'play' || App.vodFocus === 'seek';
+        if (dir > 0 && top) {
+            App.clearVodScrub();
             App.vodFocus = 'aspect';
-            App.updateVodFocusUi();
-            return true;
+        } else if (dir < 0 && !top) {
+            App.vodFocus = App.vodFocus === 'aspect' ? 'play' : 'seek';
+        } else {
+            return false;
         }
-        if (App.vodFocus !== 'seek') {
-            App.vodFocus = 'seek';
-            App.updateVodFocusUi();
-            return true;
+        App.updateVodFocusUi();
+        return true;
+    };
+
+    App.moveVodTopFocus = function (dir) {
+        if (App.vodFocus === 'play') {
+            if (dir > 0) { App.vodFocus = 'seek'; }
+        } else if (App.vodFocus === 'seek' && App.scrubTargetSec == null && dir < 0) {
+            App.vodFocus = 'play';
+        } else {
+            return false;
         }
-        return false;
-    }
+        App.updateVodFocusUi();
+        return true;
+    };
 
     /* Bottom row: Aspect ↔ Audio & sous-titres ↔ Suivre. */
     App.toggleVodBottomFocus = function (dir) {
@@ -215,7 +242,7 @@ var App = App || {};
             App.fillStreamQualityEl(App.$vodQuality, ch ? ch.name : '');
         }
         if (!App.vodBarVisible) {
-            App.vodFocus = initialFocus || 'seek';
+            App.vodFocus = initialFocus || 'play';
             App.clearVodScrub();
         }
         App.updateVodFollowUi();
@@ -234,7 +261,8 @@ var App = App || {};
         App.vodBarTimer = null;
         App.vodBarVisible = false;
         App.clearVodScrub();
-        App.vodFocus = 'seek';
+        App.vodFocus = 'play';
+        if (App.$vodActionPlayPause) { App.$vodActionPlayPause.classList.remove('focused'); }
         if (App.$vodControls) { App.$vodControls.classList.add('hidden'); }
         if (App.$vodBar) { App.$vodBar.classList.remove('is-focused'); }
     }
@@ -243,9 +271,9 @@ var App = App || {};
         App.showVodControls(Player.isPaused() || App.scrubTargetSec != null);
     }
 
-    App.openWatchOverlay = function () {
+    App.openWatchOverlay = function (initialFocus) {
         if (App.isSeekablePlaying()) {
-            App.showVodControls(true);
+            App.showVodControls(true, initialFocus);
             return;
         }
         if (App.playingItem()) { App.showInfo(); }

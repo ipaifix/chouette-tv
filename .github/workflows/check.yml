@@ -76,9 +76,20 @@ jobs:
         run: node tests/browser-search-layout.js
         env:
           SEARCH_LAYOUT_SCREENSHOTS: test-results/search-720p
+      - name: Test VOD play/pause geometry and remote navigation
+        run: node tests/browser-vod-play-pause.js
+        env:
+          VOD_SCREENSHOT: test-results/vod/vod
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: chouette-tv-search-720p
           path: test-results/search-720p/
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chouette-tv-vod-layout
+          path: test-results/vod/
           if-no-files-found: warn

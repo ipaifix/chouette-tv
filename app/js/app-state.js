@@ -210,6 +210,7 @@ var App = App || {};
         '$vodBarFill': 'vod-bar-fill',
         '$vodBarBuf': 'vod-bar-buf',
         '$vodBarScrub': 'vod-bar-scrub',
+        '$vodActionPlayPause': 'vod-action-play-pause',
         '$vodActionAspect': 'vod-action-aspect',
         '$vodActionSubs': 'vod-action-subs',
         '$vodActionFollow': 'vod-action-follow',
@@ -372,7 +373,7 @@ var App = App || {};
     App.settingsReturnState = 'browse';
     App.tracksRows = [];
     App.tracksFocus = 0;
-    App.vodFocus = 'seek'; /* 'seek' | 'aspect' | 'subs' | 'follow' */
+    App.vodFocus = 'play'; /* 'play' | 'seek' | 'aspect' | 'subs' | 'follow' */
     App.infoFocus = 'aspect';
     App.scrubTargetSec = null; /* null = follow live position; number = scrubbing */
 

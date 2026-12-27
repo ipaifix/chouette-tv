@@ -2607,6 +2607,28 @@ button:disabled, #setting-refresh[aria-disabled="true"] {
 /* VOD timeline */
 #vod-controls { z-index: 21; }
 
+#vod-timeline-row {
+    display: flex;
+    align-items: center;
+    margin-top: 1.25rem;
+}
+
+#vod-action-play-pause {
+    flex: 0 0 3.125rem;
+    width: 3.125rem;
+    height: 3.125rem;
+    padding: 0;
+    margin-right: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+
+#vod-action-play-pause::before { margin: 0; }
+
+#vod-timeline { flex: 1; min-width: 0; }
+
 #vod-times {
     display: flex;
     justify-content: space-between;
@@ -2621,7 +2643,6 @@ button:disabled, #setting-refresh[aria-disabled="true"] {
 #vod-bar {
     position: relative;
     cursor: pointer;
-    margin-top: 1.25rem;
     height: 0.5rem;
     background: #343946;
     border-radius: 62.4375rem;
