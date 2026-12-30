@@ -64,15 +64,23 @@ configuration et des ressources générées hors des fichiers suivis.
 
 ## Publier une release Android
 
-Configurer les secrets Actions `ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`.
-Le premier contient le keystore encodé en Base64. Conserver une sauvegarde du
-keystore. Android exige la même identité et la même clé pour une mise à jour.
+La signature de distribution reste sur le Mac. Android exige la même clé
+pour mettre à jour une installation existante. Conserver une sauvegarde
+chiffrée hors du dépôt. Ne jamais régénérer une clé pour contourner un échec.
 
-Suivre le [processus de publication Android et Tizen](PUBLICATION.md#publier-sur-github-et-mettre-à-jour-apps2samsung).
-Le workflow **Prepare Android and Tizen release** compile, signe et vérifie
-l’APK de la révision de `main`. L’artefact `chouette-tv-android-release`
-contient `chouette-tv.apk` et `chouette-tv.apk.sha256`.
+Le dossier local ignoré `private/android-signing/` contient `chouette-tv.p12`
+(une identité PKCS#12) et `password` (une ligne, mot de passe commun au magasin
+et à la clé). Les deux fichiers doivent appartenir à l’utilisateur, en mode
+`600`, sans lien symbolique. `CHOUETTE_SIGNING_DIR` permet d’indiquer le chemin
+absolu de ce dossier sur le Mac depuis une autre copie de travail. Le mot de
+passe est lu par `apksigner` depuis le fichier. Les outils de compilation ne
+reçoivent que les sources publiques.
+
+Lancer le [processus commun Android et Tizen](PUBLICATION.md#publier-sur-github-et-mettre-à-jour-apps2samsung).
+Le Mac vérifie l’alignement des bibliothèques natives sur 16 Kio, la signature,
+l’empreinte publique du certificat des versions 1.1.1 et 1.1.6, l’identifiant
+Android public, l’activité Android TV et les deux numéros de version.
+Les commandes hébergées de GitHub ne signent aucun paquet.
 
 Le `versionCode` vaut `MAJOR × 1 000 000 + MINOR × 1 000 + PATCH`,
 avec au plus trois chiffres pour les deux derniers champs. Publier les tags dans
