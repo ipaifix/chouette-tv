@@ -6,6 +6,7 @@ var App = App || {};
     App.settingsEditing = false;
     App.settingsRefreshBusy = false;
     var hubFocus = 0;
+    var languagePanes = ['interface-language', 'content-languages', 'playback-preferences'];
 
     App.isSettingsInput = function (el) {
         return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
@@ -17,6 +18,7 @@ var App = App || {};
             App.catalogLoadGen++;
             App.cancelCatalogLoad();
             App.catalogRequestActive = false;
+            if (App.clearCatalogRefreshingUi) { App.clearCatalogRefreshingUi(); }
             App.cancelCatalogLoad = null;
         }
     }
@@ -91,6 +93,9 @@ var App = App || {};
         if (App.$settingsHub) { App.$settingsHub.classList.toggle('hidden', view !== 'hub'); }
         if (App.$settingsSource) { App.$settingsSource.classList.toggle('hidden', view !== 'source'); }
         if (App.$settingsLanguage) { App.$settingsLanguage.classList.toggle('hidden', view !== 'language'); }
+        if (App.$settingsInterfaceLanguage) { App.$settingsInterfaceLanguage.classList.toggle('hidden', view !== 'interface-language'); }
+        if (App.$settingsContentLanguages) { App.$settingsContentLanguages.classList.toggle('hidden', view !== 'content-languages'); }
+        if (App.$settingsPlaybackPreferences) { App.$settingsPlaybackPreferences.classList.toggle('hidden', view !== 'playback-preferences'); }
         if (App.$settingsDisplay) { App.$settingsDisplay.classList.toggle('hidden', view !== 'display'); }
         if (App.$settingsProfile) { App.$settingsProfile.classList.toggle('hidden', view !== 'profile'); }
     }
@@ -107,7 +112,10 @@ var App = App || {};
         var size = Storage.get(Storage.KEYS.coverSize);
         if (!Object.prototype.hasOwnProperty.call(coverSizes, size)) { size = 'standard'; }
         App.coverLayout = coverSizes[size];
+        var textSize = Storage.get(Storage.KEYS.textSize);
+        if (textSize !== 'large' && textSize !== 'largest') { textSize = 'standard'; }
         var root = document.documentElement;
+        root.setAttribute('data-text-size', textSize);
         root.style.setProperty('--display-margin-x', margin + 'vw');
         root.style.setProperty('--display-margin-y', margin + 'vh');
         root.style.setProperty('--display-margin-preview', margin + '%');
@@ -122,7 +130,8 @@ var App = App || {};
                 var button = buttons[i];
                 button.setAttribute('aria-pressed', String(
                     button.getAttribute('data-display-margin') === margin ||
-                    button.getAttribute('data-cover-size') === size
+                    button.getAttribute('data-cover-size') === size ||
+                    button.getAttribute('data-text-size') === textSize
                 ));
             }
         }
@@ -143,7 +152,7 @@ var App = App || {};
         if (!host) { return; }
         host.textContent = '';
         host.appendChild(hubButton(I18n.t('Source IPTV'), function () { App.openSettingsDestination('source'); }, 'live'));
-        host.appendChild(hubButton(I18n.t('Langue'), function () { App.openSettingsDestination('language'); }, 'language'));
+        host.appendChild(hubButton(I18n.t('Langues'), function () { App.openSettingsDestination('language'); }, 'language'));
         host.appendChild(hubButton(I18n.t('Profils'), function () { App.openSettingsDestination('profile'); }, 'profile'));
         host.appendChild(hubButton(I18n.t('Affichage'), function () { App.openSettingsDestination('display'); }, 'aspect'));
         host.appendChild(hubButton(I18n.t('Données et confidentialité'), function () { App.openSettingsDestination('privacy'); }, 'privacy'));
@@ -180,12 +189,160 @@ var App = App || {};
                         App.toast(I18n.t('Langue enregistrée'));
                     }
                     /* Stay on the language screen; refresh labels and keep the choice focused. */
-                    App.openSettingsDestination('language');
+                    App.openSettingsDestination('interface-language');
                 });
                 host.appendChild(btn);
             })(codes[i], i);
         }
         return currentIndex;
+    };
+
+    function renderLanguageLinks() {
+        var host = document.getElementById('settings-language-links');
+        if (!host) { return; }
+        host.textContent = '';
+        var labels = [I18n.t('Langue de l’interface'), I18n.t('Langues du catalogue'),
+            I18n.t('Préférences de lecture')];
+        languagePanes.forEach(function (pane, index) {
+            host.appendChild(hubButton(labels[index], function () {
+                App.openSettingsDestination(pane);
+            }, 'language'));
+        });
+    };
+
+    var INTERVAL_OPTIONS = ['startup', '24h', '7d', '30d'];
+    App.renderCatalogRefreshSettings = function () {
+        if (App.$settingCatalogRefreshInterval && App.catalogRefreshInterval) {
+            var buttons = App.$settingCatalogRefreshInterval.querySelectorAll('button');
+            for (var i = 0; i < buttons.length; i++) {
+                buttons[i].setAttribute('aria-pressed', String(
+                    buttons[i].getAttribute('data-interval') === App.catalogRefreshInterval()));
+            }
+        }
+        if (App.$catalogLastRefresh) {
+            var date = App.catalogSavedAt ? new Date(App.catalogSavedAt).toLocaleString(I18n.lang()) : '';
+            App.$catalogLastRefresh.textContent = date ? I18n.t('Dernière actualisation : {date}', { date: date })
+                : I18n.t('Dernière actualisation inconnue');
+        }
+    };
+    if (App.$settingCatalogRefreshInterval) {
+        App.$settingCatalogRefreshInterval.addEventListener('click', function (event) {
+            var value = event.target.getAttribute('data-interval');
+            if (INTERVAL_OPTIONS.indexOf(value) < 0) { return; }
+            Storage.set(Storage.KEYS.catalogRefreshInterval, value);
+            Storage.flush();
+            App.renderCatalogRefreshSettings();
+        });
+    }
+
+    function accountStatus() {
+        return { active: I18n.t('Actif'), expired: I18n.t('Expiré'),
+            disabled: I18n.t('Désactivé'), banned: I18n.t('Bloqué') };
+    }
+    var accountRequest = 0;
+    function renderSubscription() {
+        var host = App.$sourceSubscription;
+        if (!host) { return; }
+        var generation = ++accountRequest;
+        host.textContent = '';
+        if (App.settingsSourceKind !== 'xtream' || !Xtream.getAccountInfo) { return; }
+        var source = App.xtreamFromStorage && App.xtreamFromStorage();
+        if (!source || !source.server || !source.user || !source.pass) { return; }
+        var fingerprint = App.catalogSourceFingerprint();
+        host.textContent = I18n.t('Abonnement IPTV : chargement…');
+        function current() {
+            return accountRequest === generation && App.settingsView === 'source' &&
+                App.settingsSourceKind === 'xtream' && fingerprint === App.catalogSourceFingerprint();
+        }
+        Xtream.getAccountInfo(source.server, source.user, source.pass, function (info) {
+            if (!current()) { return; }
+            var parts = [];
+            if (info.status) { parts.push(accountStatus()[info.status]); }
+            if (info.expiresAt) {
+                parts.push(I18n.t('Valable jusqu’au {date}', { date: new Date(info.expiresAt).toLocaleDateString(I18n.lang()) }));
+                var days = Math.max(0, Math.ceil((info.expiresAt - Date.now()) / 86400000));
+                parts.push(I18n.t('{n} j restants', { n: days }));
+            } else { parts.push(I18n.t('Échéance non communiquée')); }
+            host.textContent = I18n.t('Abonnement IPTV') + ' · ' + parts.join(' · ');
+        }, function () {
+            if (current()) { host.textContent = I18n.t('Informations d’abonnement indisponibles'); }
+        });
+    }
+
+    App.contentLanguageNames = { fr: "Français", en: "English", nl: "Nederlands", de: "Deutsch",
+        es: "Español", it: "Italiano", pt: "Português", ar: "العربية", tr: "Türkçe", pl: "Polski",
+        ro: "Română", ru: "Русский", hi: "हिन्दी", ja: "日本語", ko: "한국어", zh: "中文",
+        sv: "Svenska", da: "Dansk", no: "Norsk", fi: "Suomi", el: "Ελληνικά", he: "עברית",
+        cs: "Čeština", hu: "Magyar", uk: "Українська", vi: "Tiếng Việt", th: "ไทย",
+        id: "Bahasa Indonesia", fa: "فارسی", ur: "اردو", bn: "বাংলা" };
+    function renderCatalogPreference(host, codes, label) {
+        if (!host) { return; }
+        var mode = App.catalogPreferenceMode();
+        host.textContent = '';
+        ['auto', 'all'].concat(codes).forEach(function (code) {
+            var button = document.createElement('button');
+            button.type = 'button'; button.className = 'feature-button';
+            button.textContent = code === 'auto' ? I18n.t('Automatique · langue de l’interface') : label(code);
+            button.setAttribute('aria-pressed', String(code === 'auto' ? mode === 'auto' : code === 'all' ? mode === null
+                : Array.isArray(mode) && mode.indexOf(code) !== -1));
+            button.addEventListener('click', function () {
+                var focus = App.settingsFocusables.indexOf(button);
+                var prefs;
+                if (code === 'auto') { prefs = 'auto'; }
+                else if (code === 'all') { prefs = 'null'; }
+                else {
+                    // An explicit choice excludes unclassified items unless requested.
+                    var list = Array.isArray(mode) ? mode.slice() : [];
+                    var i = list.indexOf(code);
+                    if (i >= 0) { list.splice(i, 1); } else { list.push(code); }
+                    prefs = JSON.stringify(list.length ? list : null);
+                }
+                Storage.set(Storage.KEYS.catalogLanguages, prefs);
+                Storage.flush();
+                if (App.fullCatalog) { App.applyCatalogSoft(App.fullCatalog); }
+                App.renderContentLanguageSettings();
+                App.refreshSettingsFocusables();
+                App.setSettingsFocus(focus);
+            });
+            host.appendChild(button);
+        });
+    }
+    App.renderContentLanguageSettings = function () {
+        var codes = ['fr', 'en', 'nl', 'unknown'];
+        (App.catalogLanguageCodes || []).forEach(function (code) {
+            if (codes.indexOf(code) < 0) { codes.push(code); }
+        });
+        renderCatalogPreference(App.$settingsContentLanguageActions, codes, function(code) {
+            return code === 'all' ? I18n.t('Toutes les langues') : code === 'unknown' ?
+                I18n.t('Langue non renseignée') : App.contentLanguageNames[code] || code;
+        });
+    };
+    App.renderPlaybackPreferences = function () {
+        var viewer = App.currentViewer();
+        function render(host, key, options) {
+            if (!host) { return; }
+            host.textContent = '';
+            options.forEach(function (code) {
+                var button = document.createElement('button');
+                button.type = 'button'; button.className = 'feature-button';
+                button.textContent = code === 'ui' ? I18n.t('Langue de l’interface') : code === 'off' ?
+                    I18n.t('Désactivés') : code === 'original' ? I18n.t('Version originale') : App.contentLanguageNames[code] || code;
+                button.setAttribute('aria-pressed', String(viewer[key] === code));
+                button.addEventListener('click', function () {
+                    var focus = App.settingsFocusables.indexOf(button), change = {};
+                    change[key] = code;
+                    App.updateViewer(change);
+                    Storage.flush();
+                    App.renderPlaybackPreferences();
+                    App.refreshSettingsFocusables();
+                    App.setSettingsFocus(focus);
+                });
+                host.appendChild(button);
+            });
+        }
+        var languages = App.catalogLanguageCodes || [];
+        render(App.$settingsAudioActions, 'audio', ['ui','original'].concat(languages));
+        render(App.$settingsSubtitleActions, 'subtitles', ['off','ui'].concat(languages));
     };
 
     function selectSource(kind) {
@@ -197,6 +354,7 @@ var App = App || {};
         App.$sourceM3u.setAttribute('aria-pressed', String(kind === 'm3u'));
         App.refreshSettingsFocusables();
         App.setSettingsFocus(kind === 'm3u' ? 1 : 0);
+        renderSubscription();
     }
     if (App.$sourceXtream && App.$sourceM3u) {
         App.$sourceXtream.addEventListener('click', function () { selectSource('xtream'); });
@@ -249,12 +407,28 @@ var App = App || {};
                 selectSource(active || 'xtream');
                 focusIndex = App.settingsFocus;
             }
+            App.renderCatalogRefreshSettings();
             if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Source IPTV'); }
-        } else if (id === 'language') {
-            App.settingsView = 'language';
+        } else if (id === 'content-languages') {
+            App.settingsView = 'content-languages';
+            showSettingsPane('content-languages');
+            App.renderContentLanguageSettings();
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langues du catalogue'); }
+        } else if (id === 'playback-preferences') {
+            App.settingsView = id;
+            showSettingsPane(id);
+            App.renderPlaybackPreferences();
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Préférences de lecture'); }
+        } else if (id === 'interface-language') {
+            App.settingsView = id;
             focusIndex = App.renderSettingsLanguage() || 0;
+            showSettingsPane(id);
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langue de l’interface'); }
+        } else if (id === 'language') {
+            App.settingsView = id;
+            renderLanguageLinks();
             showSettingsPane('language');
-            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langue'); }
+            if (App.$settingsTitle) { App.$settingsTitle.textContent = I18n.t('Langues'); }
         } else if (id === 'profile') {
             App.settingsView = 'profile';
             focusIndex = App.renderSettingsProfile() || 0;
@@ -331,6 +505,12 @@ var App = App || {};
         if (App.settingsEditing) {
             App.blurSettingsInputs();
             App.updateSettingsFocusClasses();
+            return;
+        }
+        var languageIndex = languagePanes.indexOf(App.settingsView);
+        if (languageIndex >= 0) {
+            App.openSettingsDestination('language');
+            App.setSettingsFocus(languageIndex);
             return;
         }
         if (App.settingsView !== 'hub') {
@@ -431,7 +611,7 @@ var App = App || {};
     };
 
     App.refreshCatalogFromSettings = function () {
-        if (App.settingsRefreshBusy || testingSource) { return; }
+        if (App.settingsRefreshBusy || testingSource || App.catalogRequestActive) { return; }
         if (!App.catalogSourceFingerprint || !App.catalogSourceFingerprint()) {
             App.toast(I18n.t('Enregistrez d’abord un compte IPTV ou une playlist M3U'));
             return;
@@ -445,7 +625,7 @@ var App = App || {};
         App.blurSettingsInputs();
         App.updateSettingsFocusClasses();
         App.refreshCatalogFromServer({
-            soft: App.hasCatalogContent && App.hasCatalogContent(),
+            soft: !!App.catalogAvailable || (App.hasCatalogContent && App.hasCatalogContent()),
             fromHome: false,
             onSettled: function () {
                 App.settingsRefreshBusy = false;
@@ -530,6 +710,7 @@ var App = App || {};
     }
 
     function storeSource(source) {
+        if (App.clearArtworkCache) { App.clearArtworkCache(); }
         Storage.set(Storage.KEYS.xtreamServer, source.server);
         Storage.set(Storage.KEYS.xtreamUser, source.user);
         Storage.set(Storage.KEYS.xtreamPass, source.pass);
@@ -608,6 +789,7 @@ var App = App || {};
         }
     };
     App.applyLanguage = function () {
+        if (App.fullCatalog && App.applyCatalogSoft) { App.applyCatalogSoft(App.fullCatalog); }
         if (typeof I18n !== 'undefined' && I18n.applyDom && typeof document !== 'undefined') {
             I18n.applyDom(document);
         }
@@ -681,8 +863,10 @@ var App = App || {};
         App.$settingsDisplay.addEventListener('click', function (event) {
             var margin = event.target.getAttribute('data-display-margin');
             var size = event.target.getAttribute('data-cover-size');
+            var textSize = event.target.getAttribute('data-text-size');
             if (margin !== null) { Storage.set(Storage.KEYS.displayMargin, margin); }
             else if (size !== null) { Storage.set(Storage.KEYS.coverSize, size); }
+            else if (textSize !== null) { Storage.set(Storage.KEYS.textSize, textSize); }
             else { return; }
             Storage.flush();
             App.applyDisplaySettings();

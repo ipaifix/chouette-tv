@@ -230,6 +230,7 @@ var App = App || {};
         App.previousLive = null;
         try {
             cat = App.normalizeCatalog(cat);
+            if (App.visibleCatalog) { cat = App.visibleCatalog(cat); }
             App.catalog = {
                 live: cat.live,
                 vod: cat.vod,
@@ -314,6 +315,21 @@ var App = App || {};
         });
     }
 
+    /* Coalesce play/resume and seek callbacks. During an AVPlay seek, wait
+     * for the matching completion before touching tracks. */
+    App.scheduleTrackPreferences = function () {
+        var token = Player.getPlaybackToken();
+        clearTimeout(App.trackPreferencesTimer);
+        App.trackPreferencesTimer = setTimeout(function () {
+            if (Player.getPlaybackToken() !== token || (Player.isSeeking && Player.isSeeking())) { return; }
+            var item = App.playingItem && App.playingItem();
+            if (Player.useSubtitleInfo && item && (item.kind === 'vod' || item.kind === 'episode')) {
+                Player.useSubtitleInfo(Player.getTracks().text, item);
+            }
+            App.applyStoredTrackPrefs();
+        }, 400);
+    };
+
     App.onPlayerStatus = function (state, detail) {
         if (App.livePreviewActive && typeof App.onLivePreviewPlayerStatus === 'function') {
             App.onLivePreviewPlayerStatus(state, detail);
@@ -336,10 +352,7 @@ var App = App || {};
                     App.bumpVodControls();
                 }, 200);
             }
-            /* Apply preferred audio / subtitle languages once stream is ready */
-            setTimeout(function () {
-                if (Player.getPlaybackToken() === playbackToken) { App.applyStoredTrackPrefs(); }
-            }, 400);
+            App.scheduleTrackPreferences();
             if (App.isSeekablePlaying()) {
                 App.startResumeSaveLoop();
                 if (App.uiState === 'watch') {
@@ -361,6 +374,7 @@ var App = App || {};
                 if (App.uiState === 'watch') { App.bumpVodControls(); }
             }
         } else if (state === 'seeked' || state === 'seek-unavailable') {
+            if (Player.getPlaybackToken) { App.scheduleTrackPreferences(); }
             App.setVodBufferingUi(false);
             if (App.isSeekablePlaying()) {
                 App.updateVodProgressUi(Player.getPosition(), Player.getDuration());

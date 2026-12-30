@@ -4,9 +4,7 @@ var App = App || {};
     'use strict';
 
     var favLiveCache = null;   /* { list: [], keys: {} } */
-    var favSeriesCache = null; /* { list: [], keys: {} } */
     var favLiveScope = '';
-    var favSeriesScope = '';
 
     function watchLaterIds() {
         try {
@@ -287,26 +285,9 @@ var App = App || {};
 
     /* ---------- Series ---------- */
 
-    App.loadFavoriteSeriesList = function () {
-        var scope = App.profileScope ? App.profileScope() : '';
-        if (favSeriesCache && favSeriesScope === scope) { return favSeriesCache.list; }
-        favSeriesScope = scope;
-        var raw = App.getProfileValue ? App.getProfileValue(Storage.KEYS.favSeries)
-            : Storage.get(Storage.KEYS.favSeries);
-        favSeriesCache = buildFavIndex(parseFavEntries(raw, 'series'));
-        return favSeriesCache.list;
-    };
-
-    App.saveFavoriteSeriesList = function (list) {
-        favSeriesCache = buildFavIndex(list || []);
-        favSeriesScope = App.profileScope ? App.profileScope() : '';
-        try {
-            if (App.setProfileValue) {
-                App.setProfileValue(Storage.KEYS.favSeries, JSON.stringify(favSeriesCache.list));
-            } else {
-                Storage.set(Storage.KEYS.favSeries, JSON.stringify(favSeriesCache.list));
-            }
-        } catch (e) {}
+    /* Older versions saved bookmarks separately from episode tracking. */
+    App.legacySeriesFavorites = function () {
+        return parseFavEntries(App.getProfileValue(Storage.KEYS.favSeries), 'series');
     };
 
     App.findSeriesByFavorite = function (fav) {
@@ -338,16 +319,7 @@ var App = App || {};
     };
 
     App.isFavoriteSeries = function (item) {
-        if (!item || item.kind === 'vod' || item.kind === 'live') { return false; }
-        App.loadFavoriteSeriesList();
-        if (!favSeriesCache) { return false; }
-        var key = App.favoriteSeriesKeyFor(item);
-        if (key && favSeriesCache.keys[key]) { return true; }
-        if (item.seriesId && favSeriesCache.keys['series:' + String(item.seriesId)]) {
-            return true;
-        }
-        if (item.id && favSeriesCache.keys['id:' + String(item.id)]) { return true; }
-        return false;
+        return !!item && item.kind !== 'vod' && item.kind !== 'live' && App.isFollowedSeries(item);
     };
 
     App.countFavoriteSeries = function () {
@@ -355,59 +327,17 @@ var App = App || {};
     };
 
     App.listFavoriteSeries = function () {
-        var favs = App.loadFavoriteSeriesList();
-        var out = [];
-        var seen = {};
-        for (var i = 0; i < favs.length; i++) {
-            var s = App.findSeriesByFavorite(favs[i]);
-            if (!s || !s.seriesId) { continue; }
-            var k = App.favoriteSeriesKeyFor(s) || s.seriesId;
-            if (seen[k]) { continue; }
-            seen[k] = true;
-            out.push(s);
-        }
-        return out;
+        var records = App.loadFollowedSeries();
+        if (!records.length) { return []; }
+        var byId = Object.create(null);
+        App.catalogItems('series').forEach(function (item) {
+            var id = item && (item.seriesId || item.id);
+            if (id && !byId[id]) { byId[id] = item; }
+        });
+        return records.map(function (entry) { return byId[entry.seriesId]; }).filter(Boolean);
     };
 
     App.toggleFavoriteSeries = function (item) {
-        if (!item || !item.seriesId) {
-            App.toast(I18n.t('Impossible d’ajouter aux favoris'));
-            return false;
-        }
-        var key = App.favoriteSeriesKeyFor(item);
-        if (!key) {
-            App.toast(I18n.t('Impossible d’ajouter aux favoris'));
-            return false;
-        }
-        var list = App.loadFavoriteSeriesList().slice();
-        var idx = -1;
-        var i;
-        for (i = 0; i < list.length; i++) {
-            if (list[i].key === key) { idx = i; break; }
-            if (item.seriesId && list[i].seriesId &&
-                String(item.seriesId) === String(list[i].seriesId)) {
-                idx = i;
-                break;
-            }
-        }
-        if (idx >= 0) {
-            list.splice(idx, 1);
-            App.saveFavoriteSeriesList(list);
-            App.toast(I18n.t('Retiré des favoris'));
-            return false;
-        }
-        list.unshift({
-            key: key,
-            seriesId: String(item.seriesId),
-            id: item.id != null ? String(item.id) : String(item.seriesId),
-            name: item.name ? String(item.name) : '',
-            logo: item.logo ? String(item.logo) : '',
-            categoryId: item.categoryId != null ? String(item.categoryId) : '',
-            at: Date.now()
-        });
-        App.saveFavoriteSeriesList(list);
-        App.toast(I18n.t('Ajouté aux favoris'));
-        return true;
+        return App.toggleFollowSeries(item);
     };
-
 })(App);

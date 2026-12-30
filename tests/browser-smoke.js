@@ -137,7 +137,7 @@ async function main() {
                 series: { categories: [{ id: 'series', name: 'Séries' }], items: [{ kind: 'series', name: '|FR| Demo Series', id: 'series-1', seriesId: 'series-1', categoryId: 'series', logo: base + '/icon-117.png' }] }
             };
             Storage.set(Storage.KEYS.playlistUrl, base + '/fixture.m3u');
-            localStorage.setItem('chouette-tv.catalogCache', JSON.stringify({ v: 1, fingerprint: App.catalogSourceFingerprint(), catalog: cat }));
+            localStorage.setItem('chouette-tv.catalogCache', JSON.stringify({ v: 1, savedAt: Date.now(), fingerprint: App.catalogSourceFingerprint(), catalog: cat }));
         }, origin);
         await page.reload();
         await page.waitForFunction(() => App.uiState === 'browse' && App.catalogItems('vod').length === 1);
@@ -205,12 +205,22 @@ async function main() {
         await page.keyboard.press('Enter');
         await page.locator('.feature-profiles .profile-picker-card.is-current').waitFor();
         await page.keyboard.press('Escape');
+        await page.locator('#exit-confirm:visible').waitFor();
+        assert.equal(await page.evaluate(() => App.exitChoiceYes), false);
+        await page.keyboard.press('Enter');
+        await page.locator('.feature-profiles .profile-picker-card.is-current:focus').waitFor();
+        await page.keyboard.press('Enter');
         await page.waitForFunction(() => document.activeElement.getAttribute('data-rail-id') === 'profile');
         await page.keyboard.press('ArrowRight');
         await page.waitForFunction(() => document.activeElement.getAttribute('data-rail-id') === 'home');
         await profileLogo.locator('img').click();
         await page.locator('.feature-profiles .profile-picker-card.is-current').waitFor();
         await page.keyboard.press('Escape');
+        await page.locator('#exit-confirm:visible').waitFor();
+        assert.equal(await page.evaluate(() => App.exitChoiceYes), false);
+        await page.keyboard.press('Enter');
+        await page.locator('.feature-profiles .profile-picker-card.is-current:focus').waitFor();
+        await page.keyboard.press('Enter');
         console.log('PASS profile picker opens from the brand logo by remote or click');
 
         await rail.locator('[data-rail-id="live"]').click();
@@ -429,13 +439,6 @@ async function main() {
                 await page.keyboard.up('Enter');
                 assert.equal(seriesInfoRequests, 2);
                 assert.equal(await page.evaluate(() => App.listContinueEntries('series')[0].id), 'queued-fixture');
-                await page.waitForFunction(() => {
-                    const firstRow = document.querySelector('#home-rows .home-row');
-                    const title = firstRow.querySelector('.home-row-title');
-                    const image = firstRow.querySelector('img');
-                    return title.textContent === 'Continuer à regarder' && image &&
-                        image.complete && image.naturalWidth > 0;
-                });
             }
             if (tab === 'vod') {
                 assert.ok((await page.locator('#home-rows .home-row-title').allTextContents()).includes('À regarder plus tard'));
@@ -444,8 +447,18 @@ async function main() {
             assert.equal(await first.locator('.home-card-title').textContent(), title);
             assert.ok(await first.evaluate(card => document.activeElement === card));
             if (tab === 'series') {
+                assert.equal(await page.evaluate(() => App.listFavoriteSeries().length), 1);
+                await page.keyboard.press('ArrowUp');
+                assert.equal(await page.evaluate(() => App.homeRows[App.homeFocus.rowIndex].id), 'favorites');
                 await page.keyboard.press('ArrowUp');
                 await page.waitForFunction(() => App.homeRows[App.homeFocus.rowIndex].id === 'continue');
+                await page.waitForFunction(() => {
+                    const firstRow = document.querySelector('#home-rows .home-row');
+                    const title = firstRow.querySelector('.home-row-title');
+                    const image = firstRow.querySelector('img');
+                    return title.textContent === 'Continuer à regarder' && image &&
+                        image.complete && image.naturalWidth > 0;
+                });
                 await page.keyboard.down('Enter');
                 await page.waitForFunction(() => !App.homeRows.some(row => row.id === 'continue'));
                 await page.keyboard.up('Enter');
@@ -598,7 +611,8 @@ async function main() {
         assert.equal(await page.locator('#home-rows .home-card[data-row="0"][data-item="0"] .home-card-title').innerText(),
             'Demo Film');
         await page.evaluate(() => {
-            App.toggleFavoriteSeries(App.catalogItems('series')[0]);
+            const series = App.catalogItems('series')[0];
+            if (!App.isFavoriteSeries(series)) { App.toggleFavoriteSeries(series); }
             const episode = { kind: 'episode', id: 'episode-1', seriesId: 'series-1',
                 seriesTitle: 'Demo Series', title: 'Episode 1',
                 url: location.origin + '/episode-1.mp4' };
@@ -608,7 +622,8 @@ async function main() {
             App.enterType('series');
         });
         assert.deepEqual(await page.locator('#home-rows .home-row-title').allInnerTexts(),
-            ['Favoris', 'Continuer à regarder', 'Séries']);
+            ['Continuer à regarder', 'Favoris', 'Séries']);
+        assert.equal(await page.evaluate(() => App.isFollowedSeries(App.catalogItems('series')[0])), true);
         console.log('PASS favorites and resume rows lead their catalogue sections');
 
         await page.evaluate(() => App.toggleWatchLater(App.catalogItems('vod')[0]));
@@ -643,6 +658,16 @@ async function main() {
             assert.equal(await page.evaluate(() => document.activeElement.dataset.railId), target);
             assert.equal(await page.locator('.home-rail-btn[aria-current="page"]').getAttribute('data-rail-id'), target);
         }
+        const activeTab = page.locator('.home-rail-btn[aria-current="page"]');
+        const highlight = await activeTab.evaluate(el => getComputedStyle(el).backgroundColor);
+        await page.keyboard.press('ArrowDown');
+        await page.waitForFunction(() => document.activeElement.classList.contains('home-card'));
+        const muted = await activeTab.evaluate(el => getComputedStyle(el).backgroundColor);
+        assert.equal(highlight, 'rgb(255, 255, 255)');
+        assert.notEqual(muted, highlight);
+        assert.equal(await activeTab.getAttribute('data-rail-id'), 'series');
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.activeElement.dataset.railId === 'series');
         assert.equal(await page.evaluate(() => App.contentType), 'series');
         assert.equal(await page.locator('.home-rail-btn[tabindex="0"]').count(), 1);
         await page.keyboard.press('Tab');
@@ -731,18 +756,23 @@ async function main() {
         await key('Escape');
         await key('ArrowDown');
         await key('Enter');
+        assert.equal(await activeSetting().innerText(), 'Langue de l’interface');
+        assert.equal(await page.locator('#settings-lang-actions button:visible').count(), 0);
+        await key('Enter');
         assert.equal(await activeSetting().getAttribute('aria-pressed'), 'true');
         await key('ArrowRight');
         await key('Enter');
         assert.equal(await activeSetting().innerText(), 'English');
-        await checkSettingsRailReturn('language');
+        await checkSettingsRailReturn('interface-language');
         assert.equal(await activeSetting().getAttribute('aria-pressed'), 'true');
         assert.equal(await page.evaluate(() => document.activeElement === App.settingsFocusables[App.settingsFocus]), true);
         await key('ArrowLeft');
         await key('Enter');
         const back = () => page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 10009, bubbles: true })));
         await back();
-        assert.equal(await activeSetting().innerText(), 'Langue');
+        assert.equal(await activeSetting().innerText(), 'Langue de l’interface');
+        await back();
+        assert.equal(await activeSetting().innerText(), 'Langues');
         await key('ArrowDown');
         await key('Enter');
         await key('Enter');
@@ -925,6 +955,9 @@ async function main() {
 
         await page.evaluate(() => App.closeFeature());
         await page.evaluate(() => App.showSettings());
+        await page.route('https://example.invalid/player_api.php?*', route => route.fulfill({
+            json: { user_info: { status: 'Active', exp_date: '2051222400' } }
+        }));
         await page.evaluate(() => {
             Storage.set(Storage.KEYS.xtreamServer, 'https://example.invalid');
             Storage.set(Storage.KEYS.xtreamUser, 'demo');

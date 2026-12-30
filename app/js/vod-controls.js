@@ -79,6 +79,7 @@ var App = App || {};
     });
 
     App.activateVodAction = function () {
+        if (Player.isSeeking && Player.isSeeking()) { return; }
         if (App.vodFocus === 'play') {
             App.clearVodScrub();
             App.toggleVodPause();
@@ -141,7 +142,7 @@ var App = App || {};
         }
         App.$vodActionFollow.classList.remove('hidden');
         var on = typeof App.isFollowedSeries === 'function' && App.isFollowedSeries(ch);
-        App.$vodActionFollow.textContent = on ? I18n.t('Suivie') : I18n.t('Suivre');
+        App.$vodActionFollow.textContent = on ? I18n.t('Retirer des favoris') : I18n.t('Ajouter aux favoris');
         App.$vodActionFollow.classList.toggle('is-on', on);
         App.$vodActionFollow.setAttribute('aria-pressed', String(!!on));
     };
@@ -238,7 +239,7 @@ var App = App || {};
                     : ch.name)
                 : '';
         }
-        if (typeof App.fillStreamQualityEl === 'function') {
+        if (typeof App.fillStreamQualityEl === 'function' && !(Player.isSeeking && Player.isSeeking())) {
             App.fillStreamQualityEl(App.$vodQuality, ch ? ch.name : '');
         }
         if (!App.vodBarVisible) {
@@ -251,7 +252,7 @@ var App = App || {};
         App.vodBarVisible = true;
         App.updateVodFocusUi();
         clearTimeout(App.vodBarTimer);
-        if (!keepOpen && !Player.isPaused() && App.scrubTargetSec == null) {
+        if (!keepOpen && !(Player.isSeeking && Player.isSeeking()) && !Player.isPaused() && App.scrubTargetSec == null) {
             App.vodBarTimer = setTimeout(App.hideVodControls, App.VOD_BAR_HIDE_MS);
         }
     }
@@ -301,12 +302,13 @@ var App = App || {};
     }
 
     App.scrubVod = function (deltaSec) {
-        if (!App.isSeekablePlaying()) { return; }
+        if (!App.isSeekablePlaying() || (Player.isSeeking && Player.isSeeking())) { return; }
         var pos = Player.getPosition();
         var dur = Player.getDuration();
         if (!(dur > 0) && App.lastKnownDur > 0) { dur = App.lastKnownDur; }
+        if (!(dur > 0)) { App.toast(I18n.t('Cette position est indisponible')); return; }
         var base = App.scrubTargetSec != null ? App.scrubTargetSec
-            : (pos > 0 ? pos : App.lastKnownPos);
+            : (isFinite(pos) && pos >= 0 ? pos : App.lastKnownPos);
         var target = Math.max(0, base + deltaSec);
         if (dur > 0) { target = Math.min(target, Math.max(0, dur - 0.5)); }
         App.scrubTargetSec = target;
@@ -317,7 +319,7 @@ var App = App || {};
     }
 
     App.confirmVodScrub = function () {
-        if (App.scrubTargetSec == null) { return false; }
+        if (App.scrubTargetSec == null || (Player.isSeeking && Player.isSeeking())) { return false; }
         var target = App.scrubTargetSec;
         App.clearVodScrub();
         Player.seekTo(target);
@@ -327,7 +329,8 @@ var App = App || {};
 
     if (App.$vodBar && App.$vodBar.addEventListener) {
         App.$vodBar.addEventListener('click', function (event) {
-            if (App.uiState !== 'watch' || !App.isSeekablePlaying()) { return; }
+            if (App.uiState !== 'watch' || !App.isSeekablePlaying() || (Player.isSeeking && Player.isSeeking())) { return; }
+            if (event.detail === 0) { return; }
             var bounds = App.$vodBar.getBoundingClientRect();
             if (!bounds.width) { return; }
             var duration = Player.getDuration();
@@ -340,7 +343,7 @@ var App = App || {};
     }
 
     App.toggleVodPause = function () {
-        if (!App.isSeekablePlaying()) { return; }
+        if (!App.isSeekablePlaying() || (Player.isSeeking && Player.isSeeking())) { return; }
         var nowPaused = Player.togglePause();
         App.showVodPauseIndicator(nowPaused);
         if (nowPaused) {
@@ -352,7 +355,7 @@ var App = App || {};
     }
 
     App.seekVod = function (deltaSec) {
-        if (!App.isSeekablePlaying()) { return; }
+        if (!App.isSeekablePlaying() || (Player.isSeeking && Player.isSeeking())) { return; }
         App.clearVodScrub();
         var pos = Player.getPosition();
         var dur = Player.getDuration();

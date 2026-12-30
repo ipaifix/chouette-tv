@@ -253,18 +253,17 @@ var App = App || {};
             });
         }
 
-        if (App.loadFollowedSeries) {
-            var followed = App.loadFollowedSeries();
+        if (App.listFavoriteSeries) {
+            var followed = App.listFavoriteSeries().slice(0, max);
             var followedItems = [];
-            followed.forEach(function (record) {
-                var item = App.findSeriesByFavorite(record);
-                if (item && followedItems.length < max) {
+            followed.forEach(function (item) {
+                if (item) {
                     followedItems.push({ kind: 'series', item: item,
-                        title: App.displayCatalogTitle(item.name), logo: item.logo || '', meta: I18n.t('Série suivie') });
+                        title: App.displayCatalogTitle(item.name), logo: item.logo || '', meta: I18n.t('Favoris') });
                 }
             });
             if (followedItems.length) { rows.splice(personalItems.length ? 1 : 0, 0,
-                { id: 'followed', title: I18n.t('Mes séries suivies'), items: followedItems }); }
+                { id: 'followed', title: I18n.t('Séries favorites'), items: followedItems }); }
         }
         if (App.personalizedAdditions) {
             var picks = App.personalizedAdditions(max);
@@ -281,15 +280,6 @@ var App = App || {};
         function card(item) {
             return App.sectionCardForItem(item);
         }
-        if (type === 'live' || type === 'series') {
-            var favorites = type === 'live'
-                ? (App.listFavoriteChannels ? App.listFavoriteChannels() : [])
-                : (App.listFavoriteSeries ? App.listFavoriteSeries() : []);
-            if (favorites.length) {
-                rows.push({ id: 'favorites', title: I18n.t('Favoris'),
-                    items: favorites.map(card) });
-            }
-        }
         if (type === 'vod' || type === 'series') {
             var resumes = App.listContinueEntries ? App.listContinueEntries(type) : [];
             if (resumes.length) {
@@ -300,6 +290,15 @@ var App = App || {};
                             meta: App.homeMetaForContinue(entry),
                             logo: App.homeLogoForContinue(entry) };
                     }) });
+            }
+        }
+        if (type === 'live' || type === 'series') {
+            var favorites = type === 'live'
+                ? (App.listFavoriteChannels ? App.listFavoriteChannels() : [])
+                : (App.listFavoriteSeries ? App.listFavoriteSeries() : []);
+            if (favorites.length) {
+                rows.push({ id: 'favorites', title: I18n.t('Favoris'),
+                    items: favorites.map(card) });
             }
         }
         if (type === 'vod' && App.listWatchLater) {
@@ -644,7 +643,7 @@ var App = App || {};
             img.setAttribute('data-src', item.logo);
             img.onload = function () { art.classList.remove('is-empty'); };
             img.onerror = function () {
-                try { img.style.display = 'none'; } catch (eImg) {}
+                this.style.display = 'none';
                 art.classList.add('is-empty');
             };
             art.appendChild(img);
@@ -693,9 +692,88 @@ var App = App || {};
 
     var imageQueue = [], imageActive = 0, imageGeneration = 0, imageSequence = 0, retainedImages = [];
     var collectingImages = false, artworkViewport = null;
+    /* Reuse decoded posters across shelves, grids and search. Keep URLs only in
+     * memory, within the existing pixel budget, and free them before playback. */
+    var spareImages = [], sparePixels = 0;
+    var ram = typeof navigator !== 'undefined' && Number(navigator.deviceMemory);
+    var spareLimit = ram ? (ram <= 2 ? 0 : 3000000) : 1200000;
+
+    function dropSpare(index) {
+        var img = spareImages.splice(index, 1)[0];
+        sparePixels -= img._homePixels;
+        img.removeAttribute('src');
+    }
+
+    App.clearArtworkCache = function () {
+        while (spareImages.length) { dropSpare(0); }
+    };
+
+    if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('memorypressure', App.clearArtworkCache);
+        window.addEventListener('pagehide', App.clearArtworkCache);
+    }
+
+    function retainPoster(img) {
+        var pixels = img._homePixels, parent = img.parentNode;
+        if (!pixels || pixels > spareLimit || !parent || !parent.replaceChild ||
+            !parent.classList.contains('home-card-art')) { return; }
+        var src = img.getAttribute('src');
+        if (!src || src !== img.getAttribute('data-src') || img._homeOversized) { return; }
+        for (var i = 0; i < spareImages.length; i++) {
+            if (spareImages[i].getAttribute('src') === src) { return; }
+        }
+        // The card may still be mounted. Leave it a fresh lazy-load target.
+        var placeholder = document.createElement('img');
+        placeholder.alt = '';
+        placeholder.width = Number(img.getAttribute('width'));
+        placeholder.height = Number(img.getAttribute('height'));
+        placeholder.setAttribute('decoding', 'async');
+        placeholder.setAttribute('data-src', src);
+        placeholder.onload = img.onload;
+        placeholder.onerror = img.onerror;
+        parent.replaceChild(placeholder, img);
+        parent.classList.add('is-empty');
+        img.onload = img.onerror = null;
+        img._homeViewport = null;
+        img._homePinned = false;
+        spareImages.push(img);
+        sparePixels += pixels;
+        while (spareImages.length > 24 || sparePixels > spareLimit) { dropSpare(0); }
+        return true;
+    }
+
+    function reusePoster(img, src) {
+        var parent = img.parentNode;
+        if (!parent || !parent.replaceChild || !parent.classList.contains('home-card-art')) { return false; }
+        for (var i = spareImages.length - 1; i >= 0; i--) {
+            var cached = spareImages[i];
+            if (cached.getAttribute('src') !== src) { continue; }
+            if (!cached.complete || !cached.naturalWidth) {
+                dropSpare(i);
+                return false;
+            }
+            spareImages.splice(i, 1);
+            sparePixels -= cached._homePixels;
+            cached.width = img.width;
+            cached.height = img.height;
+            cached.onload = img.onload;
+            cached.onerror = img.onerror;
+            cached._homePinned = img._homePinned;
+            cached._homeViewport = img._homeViewport;
+            parent.replaceChild(cached, img);
+            parent.classList.remove('is-empty');
+            retainedImages.push(cached);
+            trimArtwork();
+            return true;
+        }
+        return false;
+    }
+
     function trimArtwork() {
         var pixels = 0;
         for (var p = 0; p < retainedImages.length; p++) { pixels += retainedImages[p]._homePixels || 0; }
+        while (spareImages.length && (retainedImages.length + spareImages.length > 64 ||
+            pixels + sparePixels > 8000000)) { dropSpare(0); }
         while (retainedImages.length > 64 || pixels > 8000000) {
             var victim = -1;
             for (var i = 0; i < retainedImages.length; i++) {
@@ -708,7 +786,8 @@ var App = App || {};
             }
             if (victim < 0) { break; }
             var image = retainedImages.splice(victim, 1)[0];
-            pixels -= image._homePixels || 0; image._homePixels = 0;
+            pixels -= image._homePixels || 0;
+            image._homePixels = 0;
             if (image.removeAttribute) { image.removeAttribute('src'); }
             if (image.parentNode && image.parentNode.classList) { image.parentNode.classList.add('is-empty'); }
         }
@@ -760,7 +839,10 @@ var App = App || {};
         if (!img) { return; }
         var job = img._homeLoadJob;
         var retained = retainedImages.indexOf(img);
-        if (retained >= 0) { retainedImages.splice(retained, 1); }
+        if (retained >= 0) {
+            retainedImages.splice(retained, 1);
+            if (retainPoster(img)) { return; }
+        }
         img._homePixels = 0; img._homePinned = false; img._homeViewport = null;
         img._homeLoadJob = null;
         if (job && job.cancel) { job.cancel(null, true); }
@@ -793,6 +875,7 @@ var App = App || {};
             img._homeLoadJob.priority = rank;
             return;
         }
+        if (spareImages.length && reusePoster(img, src)) { return; }
         var job = {
             img: img, src: src, generation: imageGeneration, priority: rank, sequence: imageSequence++,
             keepLarge: card.classList && card.classList.contains('is-poster')
@@ -802,6 +885,7 @@ var App = App || {};
         if (!deferred) { pumpImages(); }
     };
     App.releaseBrowseViews = function () {
+        App.clearArtworkCache();
         imageGeneration++;
         imageQueue = []; imageActive = 0; retainedImages = [];
         artworkViewport = null;

@@ -146,10 +146,25 @@ var Xtream = (function () {
                 if (rawId == null || rawId === '') { continue; }
                 var cid = String(rawId);
                 var cname = cat.category_name || cat.name || ('Category ' + cid);
-                catMap[cid] = cname;
-                categories.push({ id: cid, name: cname });
+                var category = { id: cid, name: cname };
+                var country = cat.country_code || cat.country || cat.region;
+                if (typeof country === 'string') { category.country = country.trim().slice(0, 80); }
+                if (cat.parent_id != null && String(cat.parent_id) !== '0') { category.parentId = String(cat.parent_id); }
+                catMap[cid] = category;
+                categories.push(category);
             }
         }
+        // Preserve the geographic hint from an otherwise empty parent before pruning it.
+        categories.forEach(function (category) {
+            var seen = Object.create(null), parent = catMap[category.parentId], depth = 0;
+            while (parent && !seen[parent.id] && depth++ < 16) {
+                seen[parent.id] = true;
+                if (!category.parentCountry && parent.country) { category.parentCountry = parent.country; }
+                if (!category.parentNames) { category.parentNames = []; }
+                category.parentNames.push(String(parent.name).slice(0, 100));
+                parent = catMap[parent.parentId];
+            }
+        });
         var seenCat = Object.create(null);
         if (indexedCounts) {
             Object.keys(indexedCounts).forEach(function (categoryId) {
@@ -191,6 +206,8 @@ var Xtream = (function () {
                 url: liveStreamUrl(base, user, pass, s.stream_id, format),
                 categoryId: s.category_id != null ? String(s.category_id) : '',
                 logo: s.stream_icon || '',
+                language: typeof s.language === 'string' ? s.language.trim() : '',
+                country: typeof s.country_code === 'string' ? s.country_code.trim().slice(0, 80) : '',
                 num: isFinite(chNum) ? chNum : 0,
                 catalogIndex: i,
                 userAgent: '',
@@ -224,6 +241,8 @@ var Xtream = (function () {
                 logo: s.stream_icon || '',
                 extension: ext,
                 addedAt: parseAddedAt(s),
+                language: typeof s.language === 'string' ? s.language.trim() : '',
+                country: typeof s.country_code === 'string' ? s.country_code.trim().slice(0, 80) : '',
                 originalLanguage: typeof s.original_language === 'string' ? s.original_language.trim() : '',
                 userAgent: '',
                 referrer: ''
@@ -246,6 +265,8 @@ var Xtream = (function () {
                 categoryId: s.category_id != null ? String(s.category_id) : '',
                 logo: s.cover || '',
                 addedAt: parseAddedAt(s),
+                language: typeof s.language === 'string' ? s.language.trim() : '',
+                country: typeof s.country_code === 'string' ? s.country_code.trim().slice(0, 80) : '',
                 originalLanguage: typeof s.original_language === 'string' ? s.original_language.trim() : '',
                 userAgent: '',
                 referrer: ''
@@ -456,10 +477,21 @@ var Xtream = (function () {
         return cancel;
     }
 
-    /**
-     * Fetch seasons/episodes for one series.
-     * onDone([{ season: '1', name: 'Season 1', episodes: [{id,name,url,episodeNum}] }])
-     */
+    /* Some sources include ffprobe-style stream descriptions in their
+     * existing details response. Never use a movie's original language here. */
+    function subtitleTracks(info) {
+        var streams = info && (info.streams || info.subtitles || info.subtitle);
+        if (!isArray(streams)) { return []; }
+        return streams.filter(function (stream) {
+            if (!stream || typeof stream !== 'object') { return false; }
+            return info.streams ? stream.codec_type === 'subtitle' : true;
+        }).map(function (stream) {
+            var tags = stream.tags || {};
+            return { language: String(tags.language || stream.language || stream.lang || '').slice(0, 32),
+                title: String(tags.title || stream.title || stream.name || '').slice(0, 100) };
+        });
+    }
+
     function normalizeDetails(info) {
         info = info || {};
         function field(value) { return typeof value === 'string' || typeof value === 'number' ? String(value) : ''; }
@@ -469,6 +501,7 @@ var Xtream = (function () {
             duration: field(info.duration), genre: field(info.genre), cast: field(info.cast || info.actors),
             director: field(info.director), rating: field(info.rating),
             originalLanguage: field(info.original_language),
+            subtitleTracks: subtitleTracks(info),
             backdrop: field(isArray(backdrops) ? backdrops[0] : backdrops),
             poster: field(info.movie_image || info.cover)
         };
@@ -482,6 +515,10 @@ var Xtream = (function () {
         }, onError);
     }
 
+    /**
+     * Fetch seasons/episodes for one series.
+     * onDone([{ season: '1', name: 'Season 1', episodes: [{id,name,url,episodeNum}] }])
+     */
     function getSeriesInfo(base, user, pass, seriesId, onDone, onError, opts) {
         base = normalizeBase(base);
         user = (user || '').trim();
@@ -558,6 +595,7 @@ var Xtream = (function () {
                         seriesId: seriesId,
                         seriesTitle: seriesName,
                         originalLanguage: typeof info.original_language === 'string' ? info.original_language : '',
+                        subtitleTracks: subtitleTracks(info),
                         userAgent: '',
                         referrer: ''
                     });
@@ -595,8 +633,26 @@ var Xtream = (function () {
         }, onError);
     }
 
+    function getAccountInfo(base, user, pass, done, failed) {
+        return Http.get(apiUrl(normalizeBase(base), user, pass),
+            { timeoutMs: 15000, label: 'Xtream' }, function (text) {
+                var response;
+                try { response = JSON.parse(text); } catch (e) { failed(); return; }
+                var info = response && response.user_info;
+                if (!info || typeof info !== 'object') { failed(); return; }
+                var expiry = Number(info.exp_date);
+                var status = String(info.status || '').toLowerCase();
+                if (String(info.auth) === '0' && !status) { status = 'disabled'; }
+                done({
+                    status: ['active', 'expired', 'disabled', 'banned'].indexOf(status) >= 0 ? status : '',
+                    expiresAt: isFinite(expiry) && expiry > 0 && expiry < 8640000000000 ? expiry * 1000 : 0
+                });
+            }, failed);
+    }
+
     return {
         load: load,
+        getAccountInfo: getAccountInfo,
         getSeriesInfo: getSeriesInfo,
         getVodDetails: getVodDetails,
         clearSeriesInfoCache: clearSeriesInfoCache,

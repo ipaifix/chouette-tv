@@ -347,6 +347,7 @@ var App = App || {};
     }
 
     App.persistResumePosition = function (force) {
+        if (Player.isSeeking && Player.isSeeking()) { return; }
         var ch = App.playingItem();
         if (!App.isSeekableItem(ch)) { return; }
         var pos = Player.getPosition();
@@ -518,6 +519,7 @@ var App = App || {};
             if (kindFilter === 'vod' && e.kind !== 'vod') { continue; }
             if (kindFilter === 'series' && e.kind !== 'episode') { continue; }
             if (e.kind !== 'vod' && e.kind !== 'episode') { continue; }
+            if (App.catalogHistoryVisible && !App.catalogHistoryVisible(e)) { continue; }
             e.key = key;
             list.push(e);
         }

@@ -239,19 +239,27 @@ var App = App || {};
         App.setBrowseDim(!!keep.dim);
     }
 
+    /* AVPlay can deliver SubRip and WebVTT markup verbatim. Convert line
+     * breaks and common formatting to plain text, never to executable HTML. */
+    function subtitleText(value) {
+        return String(value || '')
+            .replace(/\r\n?/g, '\n')
+            .replace(/(?:<|&lt;)br\s*(?:\/\s*)?(?:>|&gt;)/gi, '\n')
+            .replace(/<\/?(?:b|i|u|s|strong|em|font|span|ruby|rt|c(?:\.[\w.-]+)?|v)(?:\s+[^<>]*)?>/gi, '')
+            .replace(/&(?:nbsp|amp|lt|gt|quot|apos|#39);/gi, function (entity) {
+                return { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>',
+                    '&quot;': '"', '&apos;': "'", '&#39;': "'" }[entity.toLowerCase()];
+            })
+            // A break tag and a literal newline often describe the same line break.
+            .replace(/\n(?:[ \t\u00a0]*\n)+/g, '\n')
+            .trim();
+    }
+
     App.setSubtitleText = function (text) {
         if (!App.$subtitleOverlay) { return; }
-        if (App.livePreviewActive || App.uiState === 'browse' || App.uiState === 'search') {
-            App.$subtitleOverlay.textContent = '';
-            App.$subtitleOverlay.classList.add('hidden');
-            return;
-        }
-        if (text) {
-            App.$subtitleOverlay.textContent = text;
-            App.$subtitleOverlay.classList.remove('hidden');
-        } else {
-            App.$subtitleOverlay.textContent = '';
-            App.$subtitleOverlay.classList.add('hidden');
-        }
-    }
+        var hidden = App.livePreviewActive || App.uiState === 'browse' || App.uiState === 'search';
+        var value = hidden ? '' : subtitleText(text);
+        App.$subtitleOverlay.textContent = value;
+        App.$subtitleOverlay.classList.toggle('hidden', !value.trim());
+    };
 })(App);

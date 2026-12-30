@@ -35,6 +35,7 @@ var App = App || {};
             vod: App.normalizeBucket(cat.vod),
             series: App.normalizeBucket(cat.series),
             epgUrl: cat.epgUrl || '',
+            xtream: !!cat.xtream,
             base: cat.base || '',
             username: cat.username || '',
             password: cat.password || '',
@@ -42,6 +43,171 @@ var App = App || {};
                 ? cat.partialTypes.slice() : []
         };
     }
+
+    /* Provider tags describe the offered version; original_language is not an audio guarantee.
+     * Unknown labels deliberately stay unknown rather than guessing from film titles. */
+    var LANGUAGE_ALIASES = {
+        fr: 'fr fra fre french francais france vf vff vfq vostfr qc quebec', en: 'en eng english anglais uk us usa gb gbr',
+        nl: 'nl nld dut dutch nederlands hollands', de: 'de deu ger german deutsch allemagne',
+        es: 'es spa spanish espagnol espana', it: 'it ita italian italiano italien',
+        pt: 'pt por portuguese portugues portugais br', ar: 'ar ara arabic arabe',
+        tr: 'tr tur turkish turkce', pl: 'pl pol polish polski polonais',
+        ro: 'ro ron rum romanian romana', ru: 'ru rus russian russe',
+        hi: 'hi hin hindi', ja: 'ja jpn japanese japonais', ko: 'ko kor korean coreen',
+        zh: 'zh zho chi chinese chinois', sv: 'sv swe swedish svenska',
+        da: 'da dan danish dansk', no: 'no nor norwegian norsk', fi: 'fi fin finnish suomi',
+        el: 'el ell gre greek grec', he: 'he heb hebrew hebreu', cs: 'cs ces cze czech',
+        hu: 'hu hun hungarian', uk: 'ukr ukrainian', vi: 'vi vie vietnamese',
+        th: 'th tha thai', id: 'id ind indonesian', fa: 'fa fas per persian farsi',
+        ur: 'ur urd urdu', bn: 'bn ben bengali'
+    };
+    var languageAliases = Object.create(null);
+    Object.keys(LANGUAGE_ALIASES).forEach(function (code) {
+        LANGUAGE_ALIASES[code].split(' ').forEach(function (alias) { languageAliases[alias] = code; });
+    });
+    function languageToken(value) {
+        var normalized = String(value || '').trim().toLowerCase();
+        if (App.normalizeSearchText) { normalized = App.normalizeSearchText(normalized); }
+        return languageAliases[normalized] || languageAliases[normalized.split(/[-_]/)[0]] || '';
+    }
+    function markedLanguages(text, category) {
+        text = String(text || '').trim();
+        var match = /^\s*[|\[({]\s*([^|\])}]+)\s*[|\])}]/.exec(text);
+        if (!match && category) { match = /^\s*([A-Za-zÀ-ÿ]+)(?:\s*[:|/–—-]|\s|$)/.exec(text); }
+        if (!match && !category) { match = /^\s*([A-Z]{2,3})\s*[:|–—-]/.exec(text); }
+        if (!match) { return []; }
+        // |FR-EN| lists two versions. Ignore unrecognised suffixes such as HD.
+        var codes = [];
+        match[1].split(/[+/, –—-]+/).forEach(function (tag) {
+            var code = languageToken(tag);
+            if (code && codes.indexOf(code) < 0) { codes.push(code); }
+        });
+        return codes;
+    }
+    // Some live providers put the market first and the actual language last:
+    // "FR | ... Arabic", "Belgique FR | OTT", "TV Plus | FR".
+    function liveGroupLanguages(name) {
+        var label = String(name || '').split(/\s*\|\s*OTT\s*$/i)[0].trim();
+        var suffix = /(?:^|[\s|:])([A-Za-zÀ-ÿ]+)$/.exec(label);
+        if (suffix && suffix.index > 0) {
+            var tag = suffix[1];
+            if (/^(FR|NL|EN|AR|DE|ES|IT|PT|ENG|FRA|ARA|NLD|FRENCH|ENGLISH|ARABIC|ARABE|DUTCH|NEDERLANDS)$/i.test(tag)) {
+                return [languageToken(tag)];
+            }
+        }
+        if (/^united kingdom\b/i.test(label)) { return ['en']; }
+        return markedLanguages(label, true);
+    }
+    // Resolve shared category hints once, even for very large channel lists.
+    function categoryLanguages(category, live) {
+        var tags = live ? liveGroupLanguages(category.name) : markedLanguages(category.name, true);
+        var parents = category.parentNames || (category.parentName ? [category.parentName] : []);
+        for (var i = 0; !tags.length && i < parents.length; i++) {
+            tags = markedLanguages(parents[i], true);
+        }
+        if (tags.length) { return tags; }
+        return markedLanguages(category.country || category.parentCountry, true);
+    }
+    App.catalogItemLanguages = function (item, hints, live) {
+        var direct = item.language && String(item.language).split(/[+,;/ ]+/).map(App.trackLanguageCode).filter(Boolean);
+        if (direct && direct.length) { return direct; }
+        // A channel prefix can identify the distributor rather than the broadcast language.
+        if (live && hints && hints.length) { return hints; }
+        var tags = markedLanguages(item.name, false);
+        if (tags.length) { return tags; }
+        if (typeof hints === 'string') { hints = markedLanguages(hints, true); }
+        if (hints && hints.length) { return hints; }
+        // A movie's production country says nothing about the offered version.
+        if (item.kind === 'live' && item.country) {
+            tags = markedLanguages(item.country, true);
+            if (tags.length) { return tags; }
+        }
+        return ['unknown'];
+    };
+    App.catalogLanguageCodes = Object.keys(LANGUAGE_ALIASES);
+    App.trackLanguageCode = function (lang) {
+        return /^uk(?:[-_]|$)/i.test(lang) ? 'uk' : languageToken(lang);
+    };
+    App.catalogPreferenceMode = function () {
+        try {
+            var raw = Storage.get(Storage.KEYS.catalogLanguages);
+            if (raw === 'null') { return null; }
+            if (raw && raw !== 'auto') {
+                var list = JSON.parse(raw);
+                if (Array.isArray(list)) { return list.filter(function (code) {
+                    return code === 'unknown' || App.catalogLanguageCodes.indexOf(code) !== -1;
+                }); }
+            }
+        } catch (e) {}
+        return 'auto';
+    };
+    function interfaceLang() {
+        return typeof I18n !== 'undefined' && I18n.contentLang ? I18n.contentLang() : '';
+    }
+    App.catalogLanguagePreferences = function () {
+        var mode = App.catalogPreferenceMode(), lang = interfaceLang();
+        return mode === 'auto' ? (lang ? [lang, 'unknown'] : null) : mode;
+    };
+    App.filterCatalog = function (cat, languages) {
+        if (languages == null) { return cat; }
+        var filtered = App.normalizeCatalog(cat);
+        ['live', 'vod', 'series'].forEach(function (type) {
+            var bucket = cat[type], hints = Object.create(null), visible = Object.create(null);
+            var live = type === 'live';
+            var strictGroups = live && languages.indexOf('unknown') < 0;
+            var excluded = Object.create(null);
+            bucket.categories.forEach(function (category) {
+                var codes = categoryLanguages(category, live);
+                hints[category.id] = codes;
+                if (strictGroups && codes.length && !codes.some(matches)) { excluded[category.id] = true; }
+            });
+            function matches(code) { return languages.indexOf(code) >= 0; }
+            var items = bucket.items.filter(function (item) {
+                if (!item || (typeof DataJobs !== 'undefined' && DataJobs.isHeader(item.name))) { return false; }
+                var group = hints[item.categoryId];
+                if (excluded[item.categoryId]) { return false; }
+                var allowed = App.catalogItemLanguages(item, group, live).some(matches);
+                // An unlabelled live group only qualifies if every channel matches.
+                // A single FR stream must not expose an entire international group.
+                if (strictGroups && group && !group.length && !allowed) { excluded[item.categoryId] = true; }
+                if (allowed) { visible[item.categoryId] = true; }
+                return allowed;
+            });
+            if (strictGroups) {
+                items = items.filter(function (item) { return !excluded[item.categoryId]; });
+            }
+            filtered[type] = { items: items, categories: bucket.categories.filter(function (category) {
+                return !!visible[category.id] && !excluded[category.id];
+            }) };
+            if (typeof DataJobs !== 'undefined') {
+                items.forEach(function (item, i) { DataJobs.indexItem(filtered[type], item, i); });
+            }
+        });
+        return filtered;
+    };
+    App.filterCatalogLanguages = function(cat, prefs) { return App.filterCatalog(cat, prefs); };
+    App.visibleCatalog = function (cat) {
+        App.fullCatalog = cat;
+        var languages = App.catalogLanguagePreferences();
+        var visible = App.filterCatalog(cat, languages);
+        App.catalogVisibleIds = null;
+        if (languages !== null) {
+            App.catalogVisibleIds = { vod: Object.create(null), series: Object.create(null) };
+            ['vod', 'series'].forEach(function (type) {
+                visible[type].items.forEach(function (item) {
+                    var id = type === 'series' ? item.seriesId || item.id : item.streamId || item.id;
+                    if (id) { App.catalogVisibleIds[type][String(id)] = true; }
+                });
+            });
+        }
+        return visible;
+    };
+    App.catalogHistoryVisible = function (entry) {
+        if (!App.catalogVisibleIds) { return true; }
+        var type = entry.kind === 'episode' ? 'series' : 'vod';
+        var id = type === 'series' ? entry.seriesId : entry.id;
+        return !!(id && App.catalogVisibleIds[type][String(id)]);
+    };
 
     App.bucketFor = function (type) {
         return App.normalizeBucket(App.catalog[type]);
@@ -260,6 +426,9 @@ var App = App || {};
     }
 
     App.hasCatalogContent = function () {
+        if (App.fullCatalog) {
+            return ['live', 'vod', 'series'].some(function (type) { return App.fullCatalog[type].items.length > 0; });
+        }
         return !!(App.catalogItems('live').length ||
             App.catalogItems('vod').length ||
             App.catalogItems('series').length);
@@ -278,6 +447,12 @@ var App = App || {};
     function opaqueSourceId(value) {
         return 'src-v2|' + sourceHash(value, 2166136261) + sourceHash(value, 3335557771);
     }
+
+    App.subtitleItemKey = function (item) {
+        if (!item) { return ''; }
+        var id = item.id || item.streamId || item.url;
+        return id ? opaqueSourceId([App.catalogSourceFingerprint(), item.kind, item.seriesId || '', id].join('|')) : '';
+    };
 
     /* Fingerprint of the active source without persisting credentials or URLs. */
     App.catalogSourceFingerprint = function () {
@@ -317,7 +492,7 @@ var App = App || {};
     App.applyCatalogSoft = function (cat) {
         var playing = App.playingItem();
         var previousCategory = App.activeCategoryId;
-        cat = App.normalizeCatalog(cat);
+        cat = App.visibleCatalog(App.normalizeCatalog(cat));
         App.catalog = {
             live: cat.live,
             vod: cat.vod,
@@ -394,12 +569,13 @@ var App = App || {};
                 App.renderList(keepType === previousType && App.activeCategoryId === previousCategory);
             } catch (eRender) {}
         }
+        if (App.uiState === 'search' && App.runSearchFilter) { App.runSearchFilter(true); }
         if (App.headerEpgUrl && App.headerEpgUrl !== prevEpg && typeof App.loadEpg === 'function') {
             App.loadEpg();
         }
     }
 
-    App.persistCatalogCache = function (fingerprint, cat) {
+    App.persistCatalogCache = function (fingerprint, cat, savedAt) {
         if (!fingerprint || !cat) { return; }
         var cached = App.normalizeCatalog(cat);
         var secret = cat.password || (App.xtreamCreds && App.xtreamCreds.password) || '';
@@ -428,7 +604,8 @@ var App = App || {};
         Storage.saveCatalogCache({
             v: 2,
             fingerprint: fingerprint,
-            savedAt: Date.now(),
+            savedAt: savedAt == null ? Date.now() : savedAt,
+            writtenAt: Date.now(),
             catalog: cached
         }, function (ok) {
             if (ok === false && typeof App.toast === 'function') {
@@ -451,6 +628,7 @@ var App = App || {};
             });
         });
         cat.epgUrl = Xtream.epgUrl(base, creds.user, creds.pass);
+        cat.base = base; cat.username = creds.user; cat.password = creds.pass;
         return cat;
     };
 })(App);

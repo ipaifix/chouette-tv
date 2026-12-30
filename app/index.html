@@ -52,10 +52,11 @@
     <div id="channel-list-brand" class="hidden" tabindex="-1" role="button" aria-label="Actualiser le catalogue Chouette TV" data-i18n-attr="aria-label" data-i18n-src-aria-label="Actualiser le catalogue {app}">
       <img id="channel-list-logo" src="icon-117.png" width="160" height="160" alt="Chouette TV">
     </div>
-    <div id="home-refresh-overlay" class="hidden" aria-hidden="true">
-      <div class="home-refresh-spinner" aria-label="Chargement" data-i18n-attr="aria-label"><span></span><span></span><span></span></div>
-    </div>
   </main>
+  <div id="home-refresh-overlay" class="hidden" role="status" aria-hidden="true">
+    <span class="catalog-refresh-dot" aria-label="Chargement" data-i18n-attr="aria-label"></span>
+    <span data-i18n>Mise à jour du catalogue…</span>
+  </div>
 
   <div id="catalog-skeleton">
     <p class="sr-only" role="status" data-i18n>Chargement…</p>
@@ -123,12 +124,37 @@
         <label for="setting-epg" data-i18n>Guide TV (facultatif)</label>
         <input readonly placeholder="https://example.invalid/guide.xml" id="setting-epg" type="text">
         <p id="source-status" class="settings-note"></p>
+        <p id="source-subscription" class="settings-note" role="status"></p>
         <div class="btn-row">
           <button id="setting-save" data-ui-icon="check" type="button" data-i18n>Enregistrer et recharger</button>
         </div>
+        <fieldset class="refresh-options">
+          <legend data-i18n>Actualisation du catalogue</legend>
+          <div class="display-options" id="setting-catalog-refresh-interval">
+            <button type="button" data-interval="startup" data-i18n>À chaque démarrage</button>
+            <button type="button" data-interval="24h" data-i18n>Toutes les 24 heures</button>
+            <button type="button" data-interval="7d" data-i18n>Tous les 7 jours</button>
+            <button type="button" data-interval="30d" data-i18n>Tous les 30 jours</button>
+          </div>
+        </fieldset>
+        <p id="catalog-last-refresh" class="settings-note"></p>
       </div>
       <div id="settings-language" class="hidden">
+        <div class="settings-hub-actions" id="settings-language-links"></div>
+      </div>
+      <div id="settings-interface-language" class="hidden">
         <div class="wizard-actions wizard-actions-row" id="settings-lang-actions"></div>
+      </div>
+      <div id="settings-content-languages" class="hidden">
+        <p class="settings-note" data-i18n>Choisissez une ou plusieurs langues pour les chaînes, films et séries. La source indique les langues du catalogue. Les pistes audio peuvent varier.</p>
+        <div class="wizard-actions wizard-actions-row" id="settings-content-language-actions"></div>
+      </div>
+      <div id="settings-playback-preferences" class="hidden">
+        <p class="settings-note" data-i18n>Le lecteur choisit les pistes disponibles selon les préférences du profil actif.</p>
+        <label data-i18n>Audio</label>
+        <div class="wizard-actions wizard-actions-row" id="settings-audio-actions"></div>
+        <label data-i18n>Sous-titres</label>
+        <div class="wizard-actions wizard-actions-row" id="settings-subtitle-actions"></div>
       </div>
       <div id="settings-display" class="hidden">
         <div class="display-preview" aria-hidden="true">
@@ -152,6 +178,14 @@
             <button type="button" data-cover-size="standard" data-i18n>Standard</button>
             <button type="button" data-cover-size="large" data-i18n>Grandes</button>
             <button type="button" data-cover-size="largest" data-i18n>Très grandes</button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend data-i18n>Taille du texte</legend>
+          <div class="display-options">
+            <button type="button" data-text-size="standard" data-i18n>Standard</button>
+            <button type="button" data-text-size="large" data-i18n>Grand</button>
+            <button type="button" data-text-size="largest" data-i18n>Très grand</button>
           </div>
         </fieldset>
       </div>
@@ -211,7 +245,7 @@
     <div id="vod-actions">
       <button class="watch-action" id="vod-action-aspect" data-ui-icon="aspect" type="button" tabindex="-1" data-i18n>Aspect</button>
       <button class="watch-action" id="vod-action-subs" data-ui-icon="tracks" type="button" tabindex="-1" data-i18n>Audio &amp; sous-titres</button>
-      <button class="watch-action hidden" id="vod-action-follow" data-ui-icon="add" type="button" tabindex="-1" data-i18n>Suivre</button>
+      <button class="watch-action hidden" id="vod-action-follow" data-ui-icon="add" type="button" tabindex="-1" data-i18n>Ajouter aux favoris</button>
     </div>
   </section>
   <div class="hidden" id="vod-pause-indicator" data-ui-icon="pause" role="status" data-i18n>En pause</div>

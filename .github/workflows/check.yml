@@ -76,6 +76,8 @@ jobs:
         run: node tests/browser-search-layout.js
         env:
           SEARCH_LAYOUT_SCREENSHOTS: test-results/search-720p
+      - name: Test catalog preferences and cached search at 720p
+        run: node tests/browser-catalog-settings.js
       - name: Test VOD play/pause geometry and remote navigation
         run: node tests/browser-vod-play-pause.js
         env:

@@ -10,8 +10,8 @@ var App = App || {};
      *   EPG: saved URL, else Xtream xmltv.php, else url-tvg="" from M3U header
      *
      * Persistence: Storage module (localStorage + preference + documents file).
-     * Catalogue: snapshot wgt-private/<namespace>-catalog.json — chargé au boot depuis
-     *   le cache ; actualisation réseau manuelle depuis Réglages.
+     * Catalogue: cache privé chargé au boot, puis actualisation périodique
+     *   ou manuelle depuis Réglages.
      */
 
     App.KEY = {
@@ -174,6 +174,15 @@ var App = App || {};
         '$settingsHubActions': 'settings-hub-actions',
         '$settingsSource': 'settings-source',
         '$settingsLanguage': 'settings-language',
+        '$settingsInterfaceLanguage': 'settings-interface-language',
+        '$settingsContentLanguages': 'settings-content-languages',
+        '$settingsContentLanguageActions': 'settings-content-language-actions',
+        '$settingsPlaybackPreferences': 'settings-playback-preferences',
+        '$settingsAudioActions': 'settings-audio-actions',
+        '$settingsSubtitleActions': 'settings-subtitle-actions',
+        '$sourceSubscription': 'source-subscription',
+        '$settingCatalogRefreshInterval': 'setting-catalog-refresh-interval',
+        '$catalogLastRefresh': 'catalog-last-refresh',
         '$settingsLangActions': 'settings-lang-actions',
         '$settingsProfile': 'settings-profile',
         '$settingsProfileName': 'setting-profile-name',
@@ -259,13 +268,19 @@ var App = App || {};
             raw = [App.$sourceXtream, App.$sourceM3u].concat(
                 App.settingsSourceKind === 'm3u' ? [App.$settingUrl] :
                     [App.$settingXtreamServer, App.$settingXtreamUser, App.$settingXtreamPass],
-                [App.$settingEpg, App.$settingSave]
+                [App.$settingEpg, App.$settingSave],
+                App.$settingCatalogRefreshInterval ? Array.prototype.slice.call(App.$settingCatalogRefreshInterval.querySelectorAll('button')) : []
             );
-        } else if (App.settingsView === 'language') {
-            if (App.$settingsLangActions) {
-                var langs = App.$settingsLangActions.querySelectorAll('button');
-                for (var l = 0; l < langs.length; l++) { raw.push(langs[l]); }
+        } else if (App.settingsView === 'language' || App.settingsView === 'interface-language') {
+            var languagePane = App.settingsView === 'language' ? App.$settingsLanguage : App.$settingsLangActions;
+            if (languagePane) { raw = Array.prototype.slice.call(languagePane.querySelectorAll('button')); }
+        } else if (App.settingsView === 'content-languages') {
+            if (App.$settingsContentLanguageActions) {
+                raw = Array.prototype.slice.call(App.$settingsContentLanguageActions.querySelectorAll('button'));
             }
+        } else if (App.settingsView === 'playback-preferences') {
+            var pane = App.$settingsPlaybackPreferences;
+            if (pane) { raw = Array.prototype.slice.call(pane.querySelectorAll('button')); }
         } else if (App.settingsView === 'display') {
             if (App.$settingsDisplay) {
                 raw = Array.prototype.slice.call(App.$settingsDisplay.querySelectorAll('button'));

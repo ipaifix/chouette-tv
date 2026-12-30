@@ -5,6 +5,19 @@ var App = App || {};
 
     /* ---------- audio / subtitle tracks (watch mode) ---------- */
 
+    /* Keep the last exact choice for this viewer, including unnamed and forced
+     * tracks. Never persist a stream URL or a provider-supplied track title. */
+    function saveSubtitleChoice(row) {
+        var key = App.subtitleItemKey(App.playingItem());
+        var changes = {};
+        if (row.index < 0) { changes.subtitles = 'off'; }
+        else if (row.lang) { changes.subtitles = row.lang; }
+        changes.subtitleChoice = key && row.index >= 0 ?
+            { key: key, index: row.index, lang: row.lang || '', inferred: !!row.inferredLanguage } : null;
+        App.updateViewer(changes);
+        Storage.flush();
+    }
+
     function buildTracksRows() {
         var info = Player.getTracks();
         var rows = [];
@@ -15,6 +28,7 @@ var App = App || {};
                     kind: kind,
                     index: track.index,
                     lang: track.lang || '',
+                    inferredLanguage: track.inferredLanguage,
                     label: track.label,
                     selected: track.index === active
                 });
@@ -134,10 +148,10 @@ var App = App || {};
         if (row.kind === 'text') {
             if (row.index < 0) {
                 Player.setSubtitlesOff();
-                App.updateViewer({ subtitles: 'off' });
+                saveSubtitleChoice(row);
                 App.toast(I18n.t('Sous-titres : désactivés'));
             } else if (Player.selectSubtitleTrack(row.index)) {
-                if (row.lang) { App.updateViewer({ subtitles: row.lang }); }
+                saveSubtitleChoice(row);
                 App.toast(I18n.t('Sous-titres : {track}', { track: row.label }));
             } else {
                 App.toast(I18n.t('Impossible de changer de piste de sous-titres'));
@@ -162,9 +176,22 @@ var App = App || {};
             App.toast(I18n.t('Aucune piste audio ou de sous-titres'));
             return;
         }
+        var token = Player.getPlaybackToken();
+        Player.useSubtitleInfo(info.text, App.playingItem());
         App.uiState = 'tracks';
+        function showRows() {
+            if (App.uiState === 'tracks' && token === Player.getPlaybackToken()) {
+                App.renderTracksPanel(true);
+            }
+        }
         App.setExclusiveOverlays({ tracks: true });
-        App.renderTracksPanel(true);
+        if (Player.waitForSubtitleInfo(showRows)) {
+            App.tracksRows = [];
+            App.$tracksAudio.textContent = '';
+            App.$tracksText.textContent = I18n.t('Chargement…');
+        } else {
+            showRows();
+        }
     }
 
     App.hideTracksPanel = function (silent) {
@@ -213,8 +240,13 @@ var App = App || {};
         var resolve = App.resolveTrackLang || function (v) { return v; };
         var audioPref = resolve(viewer ? viewer.audio : Storage.get(Storage.KEYS.prefAudioLang));
         var subPref = resolve(viewer ? viewer.subtitles : Storage.get(Storage.KEYS.prefSubLang));
-        if (!audioPref && !subPref) { return; }
+        if (Player.isSeeking && Player.isSeeking()) { return; }
         var item = App.playingItem();
+        var choice = viewer && viewer.subtitleChoice;
+        if (choice && choice.key && choice.key === App.subtitleItemKey(item)) {
+            subPref = choice;
+        }
+        if (!audioPref && !subPref) { return; }
         var creds = App.xtreamCreds;
         if (!skipMetadata && audioPref === 'original' && item && !item.originalLanguage &&
             creds && creds.base && (item.kind === 'vod' || item.seriesId)) {
@@ -239,6 +271,17 @@ var App = App || {};
         }
         try {
             var result = Player.applyPreferredTracks(audioPref, subPref || '', item && item.originalLanguage);
+            if (!result.text && subPref && subPref !== 'off' && !skipMetadata) {
+                // Some native streams announce text tracks after the first playing event.
+                var retryToken = Player.getPlaybackToken();
+                var retryViewer = viewer && viewer.id;
+                setTimeout(function () {
+                    if (Player.getPlaybackToken() === retryToken && (!viewer || App.currentViewer().id === retryViewer)) {
+                        App.applyStoredTrackPrefs(true);
+                    }
+                }, 1000);
+                return;
+            }
             if (result.originalUnknown) {
                 App.toast(I18n.t('VO non identifiée : piste actuelle conservée. Vérifiez dans Audio / sous-titres.'));
             } else if ((!result.audio && audioPref) || (!result.text && subPref !== 'off')) {

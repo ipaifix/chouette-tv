@@ -15,7 +15,7 @@ var Storage = (function () {
         'favChannels', 'favSeries', 'searchHistory', 'followedSeries', 'watchLater',
         'profileRegistry', 'profileMigration', 'viewers',
         'menuType', 'menuLevel', 'menuCat', 'menuFocus', 'menuExpanded',
-        'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang', 'displayMargin', 'coverSize'
+        'menuSeries', 'menuSeason', 'lastChannelUrl', 'uiLang', 'displayMargin', 'coverSize', 'textSize', 'catalogRefreshInterval', 'catalogLanguages'
     ];
 
     var KEYS = {};
@@ -48,7 +48,7 @@ var Storage = (function () {
         KEYS.resumeMap, KEYS.prefAudioLang, KEYS.prefSubLang,
         KEYS.favChannels, KEYS.favSeries, KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater,
         KEYS.profileRegistry, KEYS.profileMigration, KEYS.viewers, KEYS.uiLang,
-        KEYS.displayMargin, KEYS.coverSize
+        KEYS.displayMargin, KEYS.coverSize, KEYS.textSize, KEYS.catalogRefreshInterval, KEYS.catalogLanguages
     ];
     var PROFILE_KEYS = [KEYS.resumeMap, KEYS.favChannels, KEYS.favSeries,
         KEYS.searchHistory, KEYS.followedSeries, KEYS.watchLater];
@@ -454,11 +454,63 @@ var Storage = (function () {
         }
     }
 
+    var fallbackWrites = 0;
+    var FALLBACK_MARKER = PREFIX_NEW + 'catalogFallback';
+    function fallbackCatalog(mode, action, done) {
+        if (typeof indexedDB === 'undefined') { done(false, null); return; }
+        var settled = false;
+        var timer = setTimeout(function () { finish(false, null); }, 8000);
+        function finish(ok, result) {
+            if (settled) { return; }
+            settled = true; clearTimeout(timer); done(ok, result);
+        }
+        try {
+            var open = indexedDB.open(brand.storageNamespace + '-catalog-fallback', 1);
+            open.onupgradeneeded = function () { open.result.createObjectStore('catalog'); };
+            open.onerror = open.onblocked = function () { finish(false, null); };
+            open.onsuccess = function () {
+                var db = open.result;
+                if (settled) { db.close(); return; }
+                clearTimeout(timer); /* An active transaction must settle before reset. */
+                try {
+                    var tx = db.transaction('catalog', mode);
+                    var request = action(tx.objectStore('catalog'));
+                    tx.oncomplete = function () { db.close(); finish(true, request.result); };
+                    tx.onabort = function () { db.close(); finish(false, null); };
+                } catch (e) { db.close(); finish(false, null); }
+            };
+        } catch (e) { finish(false, null); }
+    }
+
+    function saveCatalogFallback(payload, done) {
+        if (resetting) { if (done) { done(false); } return; }
+        fallbackWrites++;
+        fallbackCatalog('readwrite', function (store) { return store.put(payload, 'current'); }, function (ok) {
+            fallbackWrites--;
+            if (resetting) { if (done) { done(false); } return; }
+            if (ok) {
+                try { window.localStorage.setItem(FALLBACK_MARKER, '1'); } catch (e) {}
+                if (done) { done(true); } return;
+            }
+            try {
+                window.localStorage.setItem(CATALOG_LS_KEY, JSON.stringify(payload));
+                window.localStorage.setItem(FALLBACK_MARKER, '1');
+                if (done) { done(true); }
+            } catch (e) { if (done) { done(false); } }
+        });
+    }
+
+    function newestCatalog(primary, secondary) {
+        if (!primary) { return secondary; }
+        if (!secondary) { return primary; }
+        return (Number(secondary.writtenAt || secondary.savedAt) || 0) > (Number(primary.writtenAt || primary.savedAt) || 0) ? secondary : primary;
+    }
+
     function saveCatalogCache(payload, done) {
         if (resetting) { if (done) { done(false); } return; }
         if (typeof ChouetteAndroid !== 'undefined') {
             ChouetteAndroid.saveCatalog(payload).then(function () { if (done) { done(true); } },
-                function () { if (done) { done(false); } });
+                function () { saveCatalogFallback(payload, done); });
             return;
         }
         var size = 0;
@@ -467,7 +519,11 @@ var Storage = (function () {
         });
         if (typeof DataJobs !== 'undefined' && (size > 2000 ||
             (hasTizenFilesystem() && typeof tizen.filesystem.resolve === 'function'))) {
-            saveCatalogJournal(payload, done);
+            saveCatalogJournal(payload, function (ok) {
+                if (ok) { if (done) { done(true); } }
+                else if (resetting) { if (done) { done(false); } }
+                else { saveCatalogFallback(payload, done); }
+            });
             return;
         }
         var json;
@@ -564,6 +620,18 @@ var Storage = (function () {
     }
 
     function loadCatalogCache(done) {
+        var complete = done;
+        done = function (primary) {
+            try {
+                if (primary && !window.localStorage.getItem(FALLBACK_MARKER)) { complete(primary); return; }
+            } catch (e) {}
+            fallbackCatalog('readonly', function (store) { return store.get('current'); }, function (ok, payload) {
+                var secondary = parseCatalogPayload(payload);
+                try { secondary = newestCatalog(secondary, parseCatalogPayload(JSON.parse(window.localStorage.getItem(CATALOG_LS_KEY)))); }
+                catch (e) {}
+                complete(newestCatalog(primary, secondary));
+            });
+        };
         if (typeof ChouetteAndroid !== 'undefined') {
             ChouetteAndroid.loadCatalog().then(function (payload) { done(parseCatalogPayload(payload)); },
                 function () { done(null); });
@@ -622,7 +690,7 @@ var Storage = (function () {
     function clearAll(done) {
         if (resetBusy) { return; }
         resetBusy = true;
-        var keys = Object.keys(storeCache).concat(SETTINGS_KEYS, [CATALOG_LS_KEY]);
+        var keys = Object.keys(storeCache).concat(SETTINGS_KEYS, [CATALOG_LS_KEY, FALLBACK_MARKER]);
         Object.keys(KEYS).forEach(function (name) { keys.push(KEYS[name]); });
         keys = keys.concat(parseRegistry(readRaw(KEYS.profileRegistry)));
         resetting = true;
@@ -696,13 +764,21 @@ var Storage = (function () {
         }
         function drain() {
             if (completed) { return; }
-            if (fileFlushInProgress || catalogWriting || classicWrites) { setTimeout(drain, 10); return; }
+            if (fileFlushInProgress || catalogWriting || classicWrites || fallbackWrites) { setTimeout(drain, 10); return; }
             removeValues();
-            if (typeof ChouetteAndroid !== 'undefined') {
-                ChouetteAndroid.clearCatalog().then(function () { finish(ok); }, function () { finish(false); });
-                return;
+            function clearPrimary() {
+                if (typeof ChouetteAndroid !== 'undefined') {
+                    ChouetteAndroid.clearCatalog().then(function () { finish(ok); }, function () { finish(false); });
+                    return;
+                }
+                removeFiles();
             }
-            removeFiles();
+            if (typeof indexedDB !== 'undefined') {
+                fallbackCatalog('readwrite', function (store) { return store.clear(); }, function (cleared) {
+                    if (!cleared) { ok = false; }
+                    clearPrimary();
+                });
+            } else { clearPrimary(); }
         }
         drain();
     }

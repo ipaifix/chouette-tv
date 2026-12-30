@@ -147,10 +147,21 @@ test('a cold Xtream refresh opens the navigation as soon as Live arrives and upd
 test('valid boot cache displays without an automatic network refresh', () => {
     const b = boot();
     b.App.loadPlaylist({ fromBoot: true });
-    b.callbacks[0]({ fingerprint: 'source-a', catalog: catalog() });
+    b.callbacks[0]({ fingerprint: 'source-a', savedAt: Date.now(), catalog: catalog() });
     b.drain();
     assert.equal(b.applied.length, 1);
     assert.equal(b.refreshes(), 0);
+});
+
+test('legacy and expired caches remain visible during a background refresh', () => {
+    for (const savedAt of [undefined, Date.now() - 86400001]) {
+        const b = boot();
+        b.App.loadPlaylist({ fromBoot: true });
+        b.callbacks[0]({ fingerprint: 'source-a', savedAt, catalog: catalog() });
+        b.drain();
+        assert.equal(b.applied.length, 1);
+        assert.equal(b.refreshes(), 1);
+    }
 });
 
 test('boot cache cannot overwrite a later settings reload', () => {
@@ -245,4 +256,44 @@ test('changing language refreshes labels without reload and keeps focus on the l
     assert.equal(I18n.lang(), 'en');
     assert.equal(App.settingsFocus, 2);
     assert.match(lang.textContent, /English|Language|Langue/);
+});
+
+test('catalog refresh defaults to 24 hours and honors each duration boundary', () => {
+    let setting = '';
+    const ctx = { window: { addEventListener() {} }, Storage: { KEYS: {}, get: () => setting } };
+    vm.runInNewContext(source('boot.js'), ctx);
+    for (const [choice, days] of [['', 1], ['24h', 1], ['7d', 7], ['30d', 30]]) {
+        setting = choice;
+        const deadline = 1000 + days * 86400000;
+        assert.equal(ctx.App.catalogRefreshDue(1000, true, deadline - 1), false);
+        assert.equal(ctx.App.catalogRefreshDue(1000, false, deadline), true);
+    }
+    setting = 'startup';
+    assert.equal(ctx.App.catalogRefreshDue(1000, true, 1001), true);
+    assert.equal(ctx.App.catalogRefreshDue(1000, false, 1001), false);
+});
+
+test('background refresh leaves the catalog usable and avoids overlapping requests', () => {
+    const b = boot();
+    b.App.catalogAvailable = true;
+    b.App.catalogRequestActive = true;
+    b.App.maybeRefreshCatalog(true);
+    b.App.catalogRequestActive = false;
+    b.App.networkOnline = false;
+    b.App.maybeRefreshCatalog(true);
+    assert.equal(b.refreshes(), 0);
+    b.App.networkOnline = true;
+    let request;
+    b.App.refreshCatalogFromServer = options => { request = options; };
+    b.App.maybeRefreshCatalog(true);
+    assert.equal(request.soft, true);
+    assert.equal(b.App.catalogAvailable, true);
+});
+
+test('restoring an expired cache preserves its age', () => {
+    const b = boot();
+    b.App.loadPlaylist({ fromBoot: true });
+    b.callbacks[0]({ fingerprint: 'source-a', savedAt: 1000, catalog: catalog() });
+    b.drain();
+    assert.equal(b.App.catalogSavedAt, 1000);
 });

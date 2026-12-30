@@ -22,6 +22,7 @@ FILES=(
   xtream.js
   epg-xml.js
   epg.js
+  track-metadata.js
   player.js
   app-state.js
   dev-settings.js

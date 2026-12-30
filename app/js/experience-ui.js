@@ -171,7 +171,7 @@ var App = App || {};
         var key = e.keyCode;
         var current = controls[focus];
         if (key === App.KEY.RETURN || key === App.KEY.ESC) {
-            if (surfaceType === 'profiles-boot') {
+            if (surfaceType === 'profiles-boot' || surfaceType === 'profiles') {
                 App.showExit(function () {
                     App.uiState = 'feature';
                     App.setExclusiveOverlays({ feature: true });
@@ -374,24 +374,20 @@ var App = App || {};
                 if (primaryEpisode) { start(primaryEpisode, primarySeason, primaryEntry); }
             }, actions, 'play');
             primaryButton.disabled = true;
-            var seriesFavorite = App.isFavoriteSeries && App.isFavoriteSeries(item);
+            var seriesFavorite = App.isFollowedSeries(item);
             var favoriteButton = button(seriesFavorite ? I18n.t('Retirer des favoris') : I18n.t('Ajouter aux favoris'), function () {
-                App.toggleFavoriteSeries(item);
+                var added = App.toggleFollowSeries(item);
+                if (added && seasons) { App.applyFollowedSeasons(item, seasons); }
                 App.showDetails(item);
             }, actions, 'favorite');
             if (seriesFavorite) { favoriteButton.classList.add('is-destructive'); }
-            var followed = App.isFollowedSeries(item);
-            button(followed ? I18n.t('Série suivie — retirer') : I18n.t('Suivre cette série'), function () {
-                App.toggleFollowSeries(item);
-                if (seasons && App.isFollowedSeries(item)) { App.applyFollowedSeasons(item, seasons); }
-                App.showDetails(item);
-            }, actions, followed ? 'check' : 'add');
         }
         function render(details) {
             if (!valid()) { return; }
             details = details || {};
             body.textContent = '';
             if (details.originalLanguage) { item.originalLanguage = details.originalLanguage; }
+            if (details.subtitleTracks && details.subtitleTracks.length) { item.subtitleTracks = details.subtitleTracks; }
             var picture = details.poster || item.logo;
             if (/^https?:\/\//i.test(picture || '')) {
                 var img = node('img', null, 'detail-image', body);

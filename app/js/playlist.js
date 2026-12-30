@@ -60,6 +60,7 @@ var Playlist = (function createPlaylistReader() {
                 }
                 record = { name: metadata.label || I18n.t('Inconnu'), logo: fields['tvg-logo'] || '',
                     id: fields['tvg-id'] || '', kind: 'live', categoryId: category,
+                    language: fields['tvg-language'] || '', country: (fields['tvg-country'] || fields['country'] || fields['tvg-country-code'] || '').slice(0, 80),
                     referrer: '', userAgent: '' };
                 return;
             }

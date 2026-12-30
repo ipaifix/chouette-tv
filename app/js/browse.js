@@ -521,7 +521,7 @@ var App = App || {};
                 art.classList.remove('is-empty');
             };
             img.onerror = function () {
-                try { img.style.display = 'none'; } catch (eImg) {}
+                this.style.display = 'none';
                 art.classList.add('is-empty');
             };
             art.appendChild(img);

@@ -415,3 +415,63 @@ test('selecting a live channel starts playback instead of opening an options men
     assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../app/js/experience-ui.js'), 'utf8'),
         /item\.kind === 'live' \? 'Regarder'/);
 });
+
+test('series bookmarks merge with followed episodes once per viewer without dropping history', () => {
+    const h = harness(['storage.js', 'favorites.js', 'follow.js']);
+    const a = h.App, values = {};
+    let scope = 'first';
+    const series = ['1','2','3'].map(seriesId => ({ kind: 'series', seriesId }));
+    Object.assign(a, { catalogItems: () => series, profileScope: () => scope, toast() {},
+        getProfileValue: key => values[scope + key] || '',
+        setProfileValue: (key, value) => { values[scope + key] = value; } });
+    a.setProfileValue(h.Storage.KEYS.favSeries, JSON.stringify([{ seriesId: '1' }, { seriesId: '2' }]));
+    a.setProfileValue(h.Storage.KEYS.followedSeries, JSON.stringify([{ seriesId: '1', seenIds: ['e1'] }]));
+    assert.equal(a.listFavoriteSeries().length, 2);
+    assert.deepEqual([...a.getFollowedSeriesEntry('1').seenIds], ['e1']);
+    assert.ok(a.isFollowedSeries(series[1]));
+    assert.equal(a.toggleFavoriteSeries(series[0]), false);
+    assert.equal(a.isFollowedSeries(series[0]), false);
+    a.FOLLOW_MAX = 1;
+    assert.equal(a.toggleFollowSeries(series[2]), true);
+    assert.equal(a.countFavoriteSeries(), 2);
+    scope = 'second';
+    assert.equal(a.countFavoriteSeries(), 0);
+    scope = 'first';
+    assert.equal(a.isFavoriteSeries(series[0]), false);
+    assert.equal(a.countFavoriteSeries(), 2);
+});
+
+test('manual unlabelled subtitles survive pause, seek and reopening only on the chosen item', () => {
+    const h = harness(['storage.js', 'catalog.js', 'profiles.js', 'tracks-ui.js', 'playback.js']);
+    const a = h.App, calls = [];
+    let item = { kind: 'vod', id: '42' }, seeking = false, token = 1;
+    Object.assign(a, { playingItem: () => item, catalogSourceFingerprint: () => 'demo',
+        toast() {}, renderTracksPanel() {}, isSeekablePlaying: () => false, setVodBufferingUi() {} });
+    h.Player = { getPlaybackToken: () => token, isSeeking: () => seeking, selectSubtitleTrack: () => true,
+        setSubtitlesOff() {}, applyPreferredTracks(audio, text) { calls.push(text); return { audio: true, text: true }; } };
+    a.tracksRows = [{ kind: 'text', lang: '', index: 4, label: 'Track 4' }];
+    a.tracksFocus = 0;
+    a.applyTracksSelection();
+    a.onPlayerStatus('playing');
+    seeking = true;
+    h.tick(400);
+    assert.equal(calls.length, 0);
+    seeking = false;
+    a.onPlayerStatus('seeked');
+    h.tick(400);
+    assert.equal(calls.pop().index, 4);
+    token++;
+    a.applyStoredTrackPrefs();
+    assert.equal(calls.pop().index, 4);
+    item = { kind: 'vod', id: '43' };
+    a.applyStoredTrackPrefs();
+    assert.equal(calls.pop(), 'off');
+    item.id = '42';
+    a.updateViewer({ subtitles: 'fr' });
+    a.applyStoredTrackPrefs();
+    assert.equal(calls.pop(), 'fr');
+    a.scheduleTrackPreferences();
+    token++;
+    h.tick(400);
+    assert.equal(calls.length, 0);
+});

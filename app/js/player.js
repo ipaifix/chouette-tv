@@ -16,7 +16,13 @@ var Player = (function createPlaybackController() {
     var modeIndex = 0, videoEl = null, customRect = null, customRectViewport = null;
     var statusCb = function () {}, timeCb = function () {}, subtitleCb = function () {};
     var hlsInstance = null, hlsJsLoading = null, playbackToken = 0, autoplayResume = null;
+    var subtitleMenuReady = null;
+    var mediaAddress = '', subtitleMetadata = [], cancelHeader = null, headerAttempted = false;
     var pausedFlag = false, timePollTimer = null, TIME_POLL_MS = 500;
+    var nativeSeek = null;
+    function clearNativeSeek() {
+        if (nativeSeek) { clearTimeout(nativeSeek.timer); nativeSeek = null; }
+    }
     var subtitlesSilent = false, selectedAudioIndex = -1, selectedTextIndex = -1;
     var activeVideo = false, background = false, suspendedSession = null;
 
@@ -88,36 +94,62 @@ var Player = (function createPlaybackController() {
         }
     }
 
-    function trackLangFromExtra(extra, type) {
-        if (!extra) { return ''; }
-        if (type === 'AUDIO') {
-            return String(extra.language || extra.lang || extra.track_lang || '').trim();
+    function trackField(values) {
+        for (var i = 0; i < values.length; i++) {
+            var value = values[i];
+            if (typeof value !== 'string') { continue; }
+            value = value.replace(/[\x00-\x1f]+/g, ' ').trim();
+            if (value && !/^(?:und|unk|unknown|null|undefined|zxx|none|n\/a|[-?]+|(?:text|application|audio|video)\/\S+)$/i.test(value)) {
+                return value.slice(0, 100);
+            }
         }
-        return String(extra.track_lang || extra.language || extra.lang || '').trim();
+        return '';
     }
 
-    function trackLabel(type, index, extra) {
-        var lang = trackLangFromExtra(extra, type);
-        var bits = [];
-        if (extra.title || extra.name) { bits.push(String(extra.title || extra.name)); }
-        if (lang) { bits.push(lang); }
-        if (type === 'AUDIO' && extra.channels) {
-            bits.push(extra.channels + 'ch');
-        }
-        if (type === 'AUDIO' && extra.fourCC) {
-            bits.push(String(extra.fourCC));
-        }
-        if (type === 'TEXT' && extra.fourCC) {
-            bits.push(String(extra.fourCC));
-        }
-        if (bits.length) { return bits.join(' · '); }
-        if (typeof I18n !== 'undefined' && I18n.t) {
-            return I18n.t(type === 'AUDIO' ? 'Audio {n}' : 'Sous-titres {n}', { n: index + 1 });
-        }
-        return (type === 'AUDIO' ? 'Audio' : 'Subtitle') + ' ' + (index + 1);
+    function trackInfo(type, index, info, extra) {
+        var tags = extra.tags || info.tags || {};
+        var lang = trackField([type === 'TEXT' ? extra.track_lang : extra.language,
+            extra.language, extra.lang, extra.track_lang, extra.subtitle_lang, extra.subtitle_language,
+            extra.Language, extra.LANG, extra.LANG_CODE, extra.TrackLanguage, extra.language_code, extra.track_language, extra.LanguageCode,
+            tags.language, tags.LANGUAGE, info.language, info.lang, info.track_lang]);
+        var name = trackField([extra.title, extra.name, extra.track_name, extra.track_title, extra.track_label, extra.subtitle_label,
+            extra.subtitle_name, extra.subtitle_title, extra.label, extra.Title, extra.Name,
+            tags.title, tags.TITLE, info.label, info.title, info.name]);
+        return { index: index, type: type, lang: lang, title: name, extra: extra };
+    }
+
+    function labelTracks(tracks, type) {
+        var used = Object.create(null);
+        tracks.forEach(function (track, order) {
+            var code = typeof App !== 'undefined' && App.trackLanguageCode && App.trackLanguageCode(track.lang);
+            var language = code && App.contentLanguageNames && App.contentLanguageNames[code] || track.lang;
+            // Keep the provider's raw language code for track selection.
+            var title = track.title;
+            if (code && title && App.trackLanguageCode(title) === code) { title = ''; }
+            var parts = [];
+            if (language) { parts.push(language); }
+            if (title && title.toLowerCase() !== language.toLowerCase() &&
+                title.toLowerCase() !== track.lang.toLowerCase()) { parts.push(title); }
+            var number = order + 1;
+            if (!parts.length && typeof I18n === 'undefined') {
+                parts.push((type === 'AUDIO' ? 'Audio ' : 'Subtitle ') + number);
+            } else if (!parts.length) {
+                parts.push(type === 'AUDIO' ? I18n.t('Audio {n}', { n: number }) :
+                    I18n.t('Sous-titres {n}', { n: number }));
+            }
+            if (type === 'AUDIO' && track.extra.channels) { parts.push(track.extra.channels + 'ch'); }
+            var codec = type === 'AUDIO' && (track.extra.fourCC || track.extra.fourcc);
+            if (codec) { parts.push(String(codec).replace(/^audio\/(?:x-)?/i, '').toUpperCase()); }
+            track.label = parts.join(' · ');
+            used[track.label] = (used[track.label] || 0) + 1;
+        });
+        tracks.forEach(function (track, order) {
+            if (used[track.label] > 1) { track.label += ' · ' + (order + 1); }
+        });
     }
 
     function emitTime() {
+        if (nativeSeek) { return; }
         try {
             timeCb(getPosition(), getDuration());
         } catch (e) {}
@@ -158,6 +190,7 @@ var Player = (function createPlaybackController() {
     }
 
     function applyDisplayMode() {
+        if (nativeSeek) { return; }
         var profile = projectionProfiles[modeIndex];
         var screenWidth = window.innerWidth || 1920, screenHeight = window.innerHeight || 1080;
         var rectangle = customRect || {
@@ -218,9 +251,15 @@ var Player = (function createPlaybackController() {
     }
 
     function stop() {
+        mediaAddress = '';
+        subtitleMetadata = [];
+        headerAttempted = false;
+        subtitleMenuReady = null;
+        if (cancelHeader) { cancelHeader(); cancelHeader = null; }
         activeVideo = false;
         updateScreenSaver();
         playbackToken++;
+        clearNativeSeek();
         clearAutoplayResume();
         stopTimePoll();
         pausedFlag = false;
@@ -242,6 +281,7 @@ var Player = (function createPlaybackController() {
 
     function play(address, options) {
         stop();
+        if (nativePlayer && !androidPlayer) { mediaAddress = address; }
         if (androidPlayer) { openAndroid(address, options || {}); }
         else if (nativePlayer) { openSamsung(address, options || {}); }
         else { openBrowser(address); }
@@ -280,7 +320,7 @@ var Player = (function createPlaybackController() {
         function guarded(action) {
             return function () { if (session === playbackToken) { action.apply(null, arguments); } };
         }
-        function failure(error) { reportStatus('error', error && error.message ? error.message : error); }
+        function failure(error) { clearNativeSeek(); reportStatus('error', error && error.message ? error.message : error); }
         try {
             var native = nativePlayer;
             native.open(address);
@@ -292,10 +332,14 @@ var Player = (function createPlaybackController() {
                 onerror: guarded(failure),
                 onbufferingstart: guarded(function () { reportStatus('buffering'); }),
                 oncurrentplaytime: guarded(emitTime),
-                onbufferingcomplete: guarded(function () { if (!pausedFlag) { reportStatus('playing'); } emitTime(); }),
+                onbufferingcomplete: guarded(function () {
+                    if (nativeSeek) { return; }
+                    if (!pausedFlag) { reportStatus('playing'); } emitTime();
+                }),
                 onsubtitlechange: guarded(function (duration, text) { emitSubtitle(subtitlesSilent ? '' : text); }),
                 onstreamcompleted: guarded(function () {
                     playbackToken++;
+                    clearNativeSeek();
                     attempt(function () { native.stop(); });
                     stopTimePoll(); pausedFlag = false; emitSubtitle(''); reportStatus('ended');
                 })
@@ -405,6 +449,7 @@ var Player = (function createPlaybackController() {
     }
 
     function pause() {
+        if (nativeSeek) { return false; }
         if (androidPlayer && androidPlayer.getState() === 'OPENING') {
             androidPlayer.pause();
             pausedFlag = true;
@@ -435,6 +480,7 @@ var Player = (function createPlaybackController() {
     }
 
     function resume() {
+        if (nativeSeek) { return false; }
         if (androidPlayer) {
             if (!isPaused()) { return false; }
             androidPlayer.play();
@@ -470,6 +516,7 @@ var Player = (function createPlaybackController() {
     }
 
     function togglePause() {
+        if (nativeSeek) { return nativeSeek.paused; }
         if (isPaused()) {
             resume();
             return false;
@@ -479,6 +526,7 @@ var Player = (function createPlaybackController() {
     }
 
     function isPaused() {
+        if (nativeSeek) { return nativeSeek.paused; }
         if (nativePlayer) {
             try {
                 return nativePlayer.getState() === 'PAUSED';
@@ -492,6 +540,7 @@ var Player = (function createPlaybackController() {
 
     /* Position / duration in seconds (AVPlay APIs return ms). */
     function getPosition() {
+        if (nativeSeek) { return nativeSeek.target; }
         if (nativePlayer) {
             try {
                 var t = nativePlayer.getCurrentTime();
@@ -508,6 +557,7 @@ var Player = (function createPlaybackController() {
     }
 
     function getDuration() {
+        if (nativeSeek) { return nativeSeek.duration; }
         if (nativePlayer) {
             try {
                 var d = nativePlayer.getDuration();
@@ -525,6 +575,7 @@ var Player = (function createPlaybackController() {
 
     function seekTo(seconds) {
         var token = playbackToken;
+        if (nativeSeek) { return false; }
         function unavailable() {
             reportStatus('seek-unavailable');
             return false;
@@ -537,28 +588,41 @@ var Player = (function createPlaybackController() {
         }
         if (nativePlayer) {
             if (androidPlayer && !androidPlayer.isSeekable()) { return unavailable(); }
-            try {
-                var ms = Math.round(seconds * 1000);
+            /* Samsung forbids other AVPlay calls while async seekTo is pending.
+             * Avoid the unsupported exact start/end timestamps as well. */
+            if (!androidPlayer && dur > 2) {
+                seconds = Math.max(1, Math.min(seconds, dur - 1));
+            }
+            if (!androidPlayer) {
+                var pending = { target: seconds, duration: dur, paused: isPaused() };
+                nativeSeek = pending;
+                function finish(ok) {
+                    if (token !== playbackToken || nativeSeek !== pending) { return; }
+                    clearNativeSeek();
+                    if (ok) { emitTime(); reportStatus('seeked'); }
+                    else { unavailable(); }
+                }
+                pending.timer = setTimeout(function () { finish(false); }, 15000);
                 reportStatus('seeking');
-                nativePlayer.seekTo(ms, function () {
-                    if (token !== playbackToken) { return; }
-                    emitTime();
-                    reportStatus('seeked');
-                }, function () {
-                    if (token !== playbackToken) { return; }
-                    unavailable();
-                });
-                return true;
-            } catch (e) {
                 try {
-                    nativePlayer.seekTo(Math.round(seconds * 1000));
-                    emitTime();
-                    reportStatus('seeked');
+                    nativePlayer.seekTo(Math.round(seconds * 1000),
+                        function () { finish(true); }, function () { finish(false); });
                     return true;
-                } catch (e2) {
-                    return unavailable();
+                } catch (e) {
+                    finish(false);
+                    return false;
                 }
             }
+            try {
+                reportStatus('seeking');
+                androidPlayer.seekTo(Math.round(seconds * 1000), function () {
+                    if (token !== playbackToken) { return; }
+                    emitTime(); reportStatus('seeked');
+                }, function () {
+                    if (token === playbackToken) { unavailable(); }
+                });
+                return true;
+            } catch (eAndroid) { return unavailable(); }
         }
         if (videoEl) {
             try {
@@ -578,7 +642,7 @@ var Player = (function createPlaybackController() {
     }
 
     function decoderLifecycle(method) {
-        if (nativePlayer && !androidPlayer) { attempt(function () { nativePlayer[method](); }); }
+        if (nativePlayer && !androidPlayer && !nativeSeek) { attempt(function () { nativePlayer[method](); }); }
     }
     function suspend() {
         background = true;
@@ -612,6 +676,7 @@ var Player = (function createPlaybackController() {
                     if (t.type === 'AUDIO') { selectedAudioIndex = Number(t.index); }
                     if (t.type === 'TEXT' && !subtitlesSilent) { selectedTextIndex = Number(t.index); }
                 }
+                return cur;
             } catch (e) {}
             return;
         }
@@ -634,29 +699,87 @@ var Player = (function createPlaybackController() {
         }
     }
 
+    /* Only use provider/container order when the player exposes exactly the
+     * same set of subtitles. AVPlay's indices include video and audio. */
+    function mergeTextMetadata(text) {
+        if (!subtitleMetadata.length || subtitleMetadata.length !== text.length) { return; }
+        var entries = subtitleMetadata.map(function (row, i) {
+            return trackInfo('TEXT', text[i].index, row, row);
+        });
+        for (var i = 0; i < entries.length; i++) {
+            if (text[i].lang && entries[i].lang && text[i].lang !== entries[i].lang &&
+                !(typeof App !== 'undefined' && App.trackLanguageCode && App.trackLanguageCode(text[i].lang) &&
+                    App.trackLanguageCode(text[i].lang) === App.trackLanguageCode(entries[i].lang))) { return; }
+        }
+        entries.forEach(function (entry, n) {
+            if (!text[n].lang && entry.lang) {
+                text[n].lang = entry.lang;
+                text[n].inferredLanguage = true;
+            }
+            text[n].title = text[n].title || entry.title;
+        });
+    }
+
+    function useSubtitleInfo(rows, item, onChange) {
+        if (!nativePlayer || androidPlayer || !item || (item.kind !== 'vod' && item.kind !== 'episode') ||
+            !rows.length || !rows.some(function (track) { return !track.lang; })) { return; }
+        if (item.subtitleTracks && item.subtitleTracks.length === rows.length && !subtitleMetadata.length) {
+            subtitleMetadata = item.subtitleTracks;
+            if (onChange) { onChange(); }
+            rows = getTracks().text;
+            if (rows.every(function (track) { return track.lang; })) { return; }
+        }
+        if (headerAttempted || typeof TrackMetadata === 'undefined' ||
+            !/^https?:\/\/[^#?]+\.mkv(?:[?#]|$)/i.test(mediaAddress)) { return; }
+        headerAttempted = true;
+        var token = playbackToken;
+        cancelHeader = TrackMetadata.readHeader(mediaAddress, function (entries) {
+            if (token !== playbackToken || !headerAttempted) { return; }
+            cancelHeader = null;
+            var ready = subtitleMenuReady;
+            subtitleMenuReady = null;
+            if (entries.length !== rows.length) {
+                if (ready) { ready(); }
+                return;
+            }
+            entries.forEach(function (row, n) {
+                if (!row.title && subtitleMetadata[n]) { row.title = subtitleMetadata[n].title; }
+            });
+            subtitleMetadata = entries;
+            if (onChange) { onChange(); }
+            if (ready) { ready(); }
+        });
+    }
+
     function getTracks() {
         var audio = [];
         var text = [];
         if (nativePlayer) {
             try {
                 var all = nativePlayer.getTotalTrackInfo() || [];
+                var current = refreshSelectedFromStream() || [];
                 for (var i = 0; i < all.length; i++) {
                     var tr = all[i];
                     if (!tr) { continue; }
-                    var extra = parseExtraInfo(tr.extra_info);
+                    var extra = parseExtraInfo(tr.extra_info || tr.extraInfo);
                     var idx = Number(tr.index);
-                    var entry = {
-                        index: idx,
-                        type: tr.type,
-                        lang: trackLangFromExtra(extra, tr.type),
-                        label: trackLabel(tr.type, idx, extra),
-                        extra: extra
-                    };
+                    if (tr.type !== 'AUDIO' && tr.type !== 'TEXT') { continue; }
+                    var entry = trackInfo(tr.type, idx, tr, extra);
+                    for (var c = 0; c < current.length; c++) {
+                        var active = current[c];
+                        if (!active || active.type !== tr.type || Number(active.index) !== idx) { continue; }
+                        var meta = trackInfo(tr.type, idx, active, parseExtraInfo(active.extra_info || active.extraInfo));
+                        entry.lang = entry.lang || meta.lang;
+                        entry.title = entry.title || meta.title;
+                        break;
+                    }
                     if (tr.type === 'AUDIO') { audio.push(entry); }
                     else if (tr.type === 'TEXT') { text.push(entry); }
                 }
             } catch (e) {}
-            refreshSelectedFromStream();
+            mergeTextMetadata(text);
+            labelTracks(audio, 'AUDIO');
+            labelTracks(text, 'TEXT');
             return {
                 audio: audio,
                 text: text,
@@ -668,14 +791,7 @@ var Player = (function createPlaybackController() {
         if (videoEl && videoEl.audioTracks && videoEl.audioTracks.length) {
             for (var a = 0; a < videoEl.audioTracks.length; a++) {
                 var at = videoEl.audioTracks[a];
-                audio.push({
-                    index: a,
-                    type: 'AUDIO',
-                    lang: String(at.language || '').trim(),
-                    label: (at.label || at.language || (typeof I18n !== 'undefined' && I18n.t
-                        ? I18n.t('Audio {n}', { n: a + 1 }) : ('Audio ' + (a + 1)))),
-                    extra: {}
-                });
+                audio.push(trackInfo('AUDIO', a, at, {}));
                 if (at.enabled) { selectedAudioIndex = a; }
             }
         }
@@ -684,17 +800,12 @@ var Player = (function createPlaybackController() {
                 var st = videoEl.textTracks[s];
                 /* Skip metadata tracks */
                 if (st.kind && st.kind !== 'subtitles' && st.kind !== 'captions') { continue; }
-                text.push({
-                    index: s,
-                    type: 'TEXT',
-                    lang: String(st.language || '').trim(),
-                    label: (st.label || st.language || (typeof I18n !== 'undefined' && I18n.t
-                        ? I18n.t('Sous-titres {n}', { n: s + 1 }) : ('Subtitle ' + (s + 1)))),
-                    extra: {}
-                });
+                text.push(trackInfo('TEXT', s, st, {}));
                 if (st.mode === 'showing') { selectedTextIndex = s; }
             }
         }
+        labelTracks(audio, 'AUDIO');
+        labelTracks(text, 'TEXT');
         return {
             audio: audio,
             text: text,
@@ -735,9 +846,9 @@ var Player = (function createPlaybackController() {
 
         if (nativePlayer) {
             try {
+                nativePlayer.setSelectTrack('TEXT', index);
                 try { nativePlayer.setSilentSubtitle(false); } catch (e1) {}
                 subtitlesSilent = false;
-                nativePlayer.setSelectTrack('TEXT', index);
                 selectedTextIndex = index;
                 return true;
             } catch (e) {
@@ -745,6 +856,8 @@ var Player = (function createPlaybackController() {
             }
         }
         if (videoEl && videoEl.textTracks) {
+            var target = videoEl.textTracks[index];
+            if (!target || (target.kind && target.kind !== 'captions' && target.kind !== 'subtitles')) { return false; }
             for (var i = 0; i < videoEl.textTracks.length; i++) {
                 var kind = videoEl.textTracks[i].kind;
                 if (kind && kind !== 'subtitles' && kind !== 'captions') { continue; }
@@ -815,6 +928,19 @@ var Player = (function createPlaybackController() {
             }
         }
 
+        if (subPref && typeof subPref === 'object') {
+            for (var t = 0; t < tracks.text.length; t++) {
+                var track = tracks.text[t];
+                if (track.index === subPref.index && (!subPref.lang || track.lang === subPref.lang ||
+                    (subPref.inferred && !track.lang))) {
+                    applied.text = selectSubtitleTrack(track.index);
+                    if (applied.text) { return applied; }
+                    break;
+                }
+            }
+            // An index can change when a provider repackages the video.
+            subPref = subPref.lang || null;
+        }
         if (subPref === 'off' || subPref === '') {
             applied.text = setSubtitlesOff();
         } else if (subPref && tracks.text.length) {
@@ -920,7 +1046,7 @@ var Player = (function createPlaybackController() {
                 for (var i = 0; i < all.length; i++) {
                     var tr = all[i];
                     if (!tr) { continue; }
-                    var extra = parseExtraInfo(tr.extra_info);
+                    var extra = parseExtraInfo(tr.extra_info || tr.extraInfo);
                     if (tr.type === 'VIDEO' && !videoExtra) { videoExtra = extra; }
                     if (tr.type === 'AUDIO') {
                         var aIdx = Number(tr.index);
@@ -1026,6 +1152,7 @@ var Player = (function createPlaybackController() {
         getPlaybackToken: function () { return playbackToken; },
         getDuration: getDuration,
         seekTo: seekTo,
+        isSeeking: function () { return !!nativeSeek; },
         setTimeUpdate: setTimeUpdate,
         setSubtitleHandler: setSubtitleHandler,
         cycleDisplayMode: cycleDisplayMode,
@@ -1034,6 +1161,12 @@ var Player = (function createPlaybackController() {
         clearDisplayRect: clearDisplayRect,
         getDisplayRect: getDisplayRect,
         getTracks: getTracks,
+        useSubtitleInfo: useSubtitleInfo,
+        waitForSubtitleInfo: function (ready) {
+            if (!cancelHeader) { return false; }
+            subtitleMenuReady = ready;
+            return true;
+        },
         getStreamQuality: getStreamQuality,
         selectAudioTrack: selectAudioTrack,
         selectSubtitleTrack: selectSubtitleTrack,

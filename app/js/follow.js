@@ -3,7 +3,7 @@ var App = App || {};
 (function (App) {
     'use strict';
 
-    var followCache = null; /* { list: [] } */
+    var followCache = null;
     var followScope = '';
     var continueRequests = Object.create(null);
 
@@ -41,18 +41,44 @@ var App = App || {};
         }
     }
 
+    function indexSeries(list) {
+        var byId = Object.create(null);
+        list.forEach(function (record) { byId[record.seriesId] = record; });
+        return { list: list, byId: byId };
+    }
+
     App.loadFollowedSeries = function () {
         var scope = App.profileScope ? App.profileScope() : '';
         if (followCache && followScope === scope) { return followCache.list; }
         followScope = scope;
         var raw = App.getProfileValue ? App.getProfileValue(Storage.KEYS.followedSeries)
             : Storage.get(Storage.KEYS.followedSeries);
-        followCache = { list: parseFollowedList(raw) };
+        var list = parseFollowedList(raw);
+        followCache = indexSeries(list);
+        if (App.legacySeriesFavorites && App.getProfileValue) {
+            var legacy = App.legacySeriesFavorites();
+            if (legacy.length) {
+                var known = followCache.byId;
+                legacy.forEach(function (entry) {
+                    var match = /^(?:series|id):(.+)$/.exec(entry.key);
+                    var id = entry.seriesId || entry.id || (match && match[1]);
+                    if (!id || known[id]) { return; }
+                    var record = { seriesId: id, name: entry.name, logo: entry.logo, seenIds: [], at: entry.at };
+                    known[id] = record;
+                    list.push(record);
+                });
+                App.saveFollowedSeries(list);
+                // Only retire the old list once the combined records can be read back.
+                if (App.getProfileValue(Storage.KEYS.followedSeries) === JSON.stringify(list)) {
+                    App.setProfileValue(Storage.KEYS.favSeries, '[]');
+                }
+            }
+        }
         return followCache.list;
     };
 
     App.saveFollowedSeries = function (list) {
-        followCache = { list: list || [] };
+        followCache = indexSeries(list || []);
         followScope = App.profileScope ? App.profileScope() : '';
         try {
             if (App.setProfileValue) {
@@ -95,25 +121,14 @@ var App = App || {};
     };
 
     App.isFollowedSeries = function (item) {
-        var sid = App.seriesIdFromItem(item);
-        if (!sid) { return false; }
-        var list = App.loadFollowedSeries();
-        var i;
-        for (i = 0; i < list.length; i++) {
-            if (list[i] && String(list[i].seriesId) === sid) { return true; }
-        }
-        return false;
+        return !!App.getFollowedSeriesEntry(App.seriesIdFromItem(item));
     };
 
     App.getFollowedSeriesEntry = function (seriesId) {
         if (!seriesId) { return null; }
-        var sid = String(seriesId);
         var list = App.loadFollowedSeries();
-        var i;
-        for (i = 0; i < list.length; i++) {
-            if (list[i] && String(list[i].seriesId) === sid) { return list[i]; }
-        }
-        return null;
+        if (!followCache || followCache.list !== list) { followCache = indexSeries(list); }
+        return followCache.byId[seriesId] || null;
     };
 
     App.flattenSeriesEpisodes = function (seasons) {
@@ -220,7 +235,7 @@ var App = App || {};
         var rec = item && item.kind === 'episode' ? App.seriesRecordForEpisode(item) : item;
         var sid = App.seriesIdFromItem(rec || item);
         if (!sid) {
-            App.toast(I18n.t('Impossible de suivre cette série'));
+            App.toast(I18n.t('Impossible d’ajouter aux favoris'));
             return false;
         }
         var list = App.loadFollowedSeries().slice();
@@ -232,11 +247,8 @@ var App = App || {};
         if (idx >= 0) {
             list.splice(idx, 1);
             App.saveFollowedSeries(list);
-            App.toast(I18n.t('Série retirée du suivi'));
+            App.toast(I18n.t('Retiré des favoris'));
             return false;
-        }
-        if (list.length >= (App.FOLLOW_MAX || 40)) {
-            list.pop();
         }
         list.unshift({
             seriesId: sid,
@@ -246,7 +258,7 @@ var App = App || {};
             at: Date.now()
         });
         App.saveFollowedSeries(list);
-        App.toast(I18n.t('Série suivie — les nouveaux épisodes iront dans Continuer à regarder'));
+        App.toast(I18n.t('Série ajoutée aux favoris · les nouveaux épisodes apparaîtront dans Continuer à regarder'));
         return true;
     };
 
@@ -297,19 +309,29 @@ var App = App || {};
         }
         Xtream.getSeriesInfo(creds.base, creds.username, creds.password, sid, function (seasons) {
             if (!isCurrent()) { return; }
+            delete follow.retryPending;
             var result = App.applyFollowedSeasons(item, seasons, { restoreBefore: started });
             if (result.queued && App.uiState === 'browse' && App.isHomeDash()) {
                 App.renderHomeDash(true);
             }
         }, function () {
-            if (isCurrent()) { App.toast(I18n.t('Impossible de charger l’épisode à reprendre')); }
+            if (isCurrent()) { follow.retryPending = true; App.toast(I18n.t('Impossible de charger l’épisode à reprendre')); }
         });
     };
 
     App.refreshFollowedSeries = function (opts) {
         if (App.backgroundSuspended) { return; }
         opts = opts || {};
-        var list = App.loadFollowedSeries();
+        /* Limit provider requests, never evict a saved series to enforce the budget. */
+        var all = App.loadFollowedSeries();
+        var limit = App.FOLLOW_MAX || 40;
+        var list = all;
+        if (all.length > limit && !App._followRefreshBusy) {
+            var start = (App._followCursor || 0) % all.length;
+            list = all.slice(start, start + limit);
+            if (list.length < limit) { list = list.concat(all.slice(0, limit - list.length)); }
+            App._followCursor = (start + limit) % all.length;
+        }
         if (!list.length || !App.xtreamCreds || typeof Xtream === 'undefined' ||
             typeof Xtream.getSeriesInfo !== 'function') {
             return;

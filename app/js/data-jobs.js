@@ -82,7 +82,7 @@ var DataJobs = (function () {
     function writeCatalog(payload, write, done, fail) {
         var types = ['live', 'vod', 'series'], type = 0, index = 0, count = 0;
         var catalog = payload.catalog;
-        var header = { v: 3, fingerprint: payload.fingerprint, savedAt: payload.savedAt,
+        var header = { v: 3, fingerprint: payload.fingerprint, savedAt: payload.savedAt, writtenAt: payload.writtenAt,
             xtream: !!catalog.xtream, epgUrl: catalog.epgUrl || '', categories: {} };
         types.forEach(function (kind) { header.categories[kind] = catalog[kind].categories; });
         try { write(JSON.stringify(header) + '\n'); } catch (e) { fail(); return; }
@@ -131,11 +131,11 @@ var DataJobs = (function () {
                         indexItem(catalog[row.type], row.item, catalog[row.type].items.length);
                         catalog[row.type].items.push(row.item); count++;
                     }
-                    if (++rows >= 100 || Date.now() - start >= 6) { setTimeout(step, 0); return; }
+                    if (++rows >= 400 || Date.now() - start >= 6) { setTimeout(step, 0); return; }
                 }
                 if (!ended) { throw new Error('incomplete'); }
                 text = '';
-                done({ v: 3, fingerprint: header.fingerprint, savedAt: header.savedAt, catalog: catalog });
+                done({ v: 3, fingerprint: header.fingerprint, savedAt: header.savedAt, writtenAt: header.writtenAt, catalog: catalog });
             } catch (e) { text = ''; done(null); }
         }
         setTimeout(step, 0);

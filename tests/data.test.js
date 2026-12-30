@@ -423,3 +423,86 @@ test('XMLTV conversion supports reserved channel names and Unicode entities', ()
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).constructor[0].title, 'News 📺 😀 &amp;');
 });
+
+test('offered languages come from metadata, title tags or categories', () => {
+    const { App } = load('catalog');
+    assert.deepEqual([...App.catalogItemLanguages({ name: '[FR] Film' }, '|ENG| Films')], ['fr']);
+});
+
+test('provider category prefixes distinguish versions from unclassified content', () => {
+    const { App } = load('catalog');
+    for (const [group, expected] of [['|FR| HD', 'fr'], ['France TV', 'fr'], ['|QC| Films', 'fr'],
+        ['USA | TV', 'en'], ['|ENG| Movies', 'en'], ['|AR| TV', 'ar'], ['|MULTI|', 'unknown']]) {
+        assert.deepEqual([...App.catalogItemLanguages({ name: 'Demo' }, group)], [expected]);
+    }
+    assert.deepEqual([...App.catalogItemLanguages({ name: 'Demo' }, '|FR-EN|')], ['fr', 'en']);
+    assert.deepEqual([...App.catalogItemLanguages({ name: 'Demo' }, '|FR-CA|')], ['fr']);
+    assert.deepEqual([...App.catalogItemLanguages({ language: 'fra+eng', name: '[DE] Film' })], ['fr', 'en']);
+    assert.deepEqual([...App.catalogItemLanguages({ name: '[FR+NL] Film' })], ['fr', 'nl']);
+    assert.deepEqual([...App.catalogItemLanguages({ originalLanguage: 'en' })], ['unknown']);
+});
+
+test('manual live filtering respects the group language and rejects mixed unlabelled groups', () => {
+    const { App } = load('catalog');
+    const cat = App.normalizeCatalog({ live: {
+        categories: [
+            { id: 'fr', name: 'France HD | OTT' }, { id: 'arabic', name: 'FR| OQEE ARABIC' },
+            { id: 'be', name: 'Belgique FR | OTT' }, { id: 'nl', name: 'Belgique NL' },
+            { id: 'mix', name: 'TV UHD' }, { id: 'kids', name: 'Enfants' },
+            { id: 'gb', name: 'United Kingdom | OTT' }, { id: 'tv', name: 'TV Plus | FR' }
+        ],
+        items: [
+            ['fr', 'Demo'], ['arabic', 'FR: Demo'], ['be', 'BE: Demo'], ['nl', 'BE: Demo'],
+            ['mix', 'FR: Sport'], ['mix', 'ES: Sport'], ['kids', 'FR: Kids'], ['gb', 'FR: News'], ['tv', 'Demo']
+        ].map(([categoryId, name]) => ({ categoryId, name, kind: 'live' }))
+    } });
+    const groups = langs => Array.from(App.filterCatalog(cat, langs).live.categories, c => c.id);
+    assert.deepEqual(groups(['fr']), ['fr', 'be', 'kids', 'tv']);
+    assert.deepEqual(groups(['fr', 'en']), ['fr', 'be', 'kids', 'gb', 'tv']);
+    assert.deepEqual(groups(['ar']), ['arabic']);
+    assert.deepEqual(groups(['nl']), ['nl']);
+    assert.deepEqual(groups(['fr', 'unknown']), ['fr', 'be', 'mix', 'kids', 'tv']);
+    assert.equal(App.filterCatalog(cat, ['fr']).live.items.length, 4);
+    assert.equal(App.filterCatalog(cat, null).live.items.length, 9);
+});
+
+test('one language selection applies to channels, films and series without changing the source', () => {
+    const { App } = load('catalog');
+    for (const kind of ['live', 'vod', 'series']) {
+        const cat = App.normalizeCatalog({ [kind]: {
+            categories: [{ id: 'a', name: 'Sports', parentNames: ['HD', '[GB] TV'] },
+                { id: 'b', name: 'Divers' }, { id: 'c', name: 'Films', country: 'FR' }],
+            items: [{ kind, categoryId: 'a', language: 'fr' }, { kind, categoryId: 'a' },
+                { kind, categoryId: 'b', country: 'BE' }, { kind, categoryId: 'c' }]
+        } });
+        assert.equal(App.filterCatalog(cat, ['fr'])[kind].items.length, kind === 'live' ? 1 : 2);
+        assert.equal(App.filterCatalog(cat, ['fr', 'en'])[kind].items.length, 3);
+        assert.equal(App.filterCatalog(cat, ['unknown'])[kind].categories[0].id, 'b');
+        assert.equal(cat[kind].items.length, 4);
+    }
+});
+
+test('automatic catalog choices follow the interface and include unclassified items', () => {
+    let lang = 'fr';
+    const { App } = load('catalog', { I18n: { contentLang: () => lang } });
+    for (const language of ['fr', 'en', 'nl']) {
+        lang = language;
+        assert.deepEqual([...App.catalogLanguagePreferences()], [lang, 'unknown']);
+    }
+});
+
+test('Xtream subscription limits the response to status and expiry in milliseconds', () => {
+    const { Xtream } = load('xtream', { Http: { get(url, opts, done) {
+        done(JSON.stringify({ user_info: { status: 'Active', exp_date: '2000000000', username: 'demo' } }));
+    } } });
+    Xtream.getAccountInfo('https://example.test', 'demo', 'demo', info => {
+        assert.deepEqual({ ...info }, { status: 'active', expiresAt: 2000000000000 });
+    }, assert.fail);
+});
+
+test('invalid Xtream subscription JSON calls the failure handler', () => {
+    const { Xtream } = load('xtream', { Http: { get(url, opts, done) { done('invalid'); } } });
+    let failures = 0;
+    Xtream.getAccountInfo('https://example.test', 'demo', 'demo', assert.fail, () => failures++);
+    assert.equal(failures, 1);
+});

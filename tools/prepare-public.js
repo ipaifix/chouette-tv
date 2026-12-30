@@ -26,7 +26,7 @@ const FILES = [
     'tools/privacy-audit.js', 'tools/prepare-public.js', 'tools/make-channels.js', 'tools/xmltv-to-json.js',
     'tools/audit-netflix-light.js', 'tools/epg-workflow.yml', 'tools/guide-format.js',
     'tests/android.test.js', 'tests/data.test.js', 'tests/build.test.js', 'tests/catalog-benchmark.js', 'tests/audit-fixes.test.js',
-    'tests/browser-smoke.js', 'tests/playback.test.js', 'tests/settings-boot.test.js', 'tests/ui.test.js',
+    'tests/browser-smoke.js', 'tests/browser-catalog-settings.js', 'tests/playback.test.js', 'tests/settings-boot.test.js', 'tests/ui.test.js',
     'tests/setup-wizard.test.js', 'tests/experience.test.js', 'tests/preview.js', 'tests/publication.test.js',
     'tests/i18n.test.js', 'tests/i18n-fixture.js', 'tests/storage-privacy.test.js'
 ];

@@ -131,13 +131,13 @@ var App = App || {};
         } else {
             var seriesId = App.seriesIdFromItem(item);
             var followed = App.getFollowedSeriesEntry(seriesId);
-            var retry = followed && (!followed.seenIds.length || App.hasDismissedSeriesContinue(seriesId));
+            var retry = followed && (followed.retryPending || App.hasDismissedSeriesContinue(seriesId));
             added = retry || App.toggleFollowSeries(item);
             if (added) { App.addFollowedSeriesToContinue(item); }
         }
 
         var shelfChanged = App.listLevel === 'types' ||
-            (App.listLevel === 'categories' && item.kind !== 'series' && App.contentType === item.kind);
+            (App.listLevel === 'categories' && App.contentType === item.kind);
         if (App.uiState === 'browse' && shelfChanged) { App.renderHomeDash(item); }
         var card = document.activeElement;
         if (card && stillOnPoster(hold)) {
@@ -496,7 +496,7 @@ var App = App || {};
                     if (!App.vodBarVisible) {
                         App.openWatchOverlay();
                     } else {
-                        if (!e.repeat || App.vodFocus !== 'play') { App.activateVodAction(); }
+                        if (!e.repeat) { App.activateVodAction(); }
                     }
                 } else if (App.isWatchOverlayOpen()) {
                     if (!e.repeat || App.infoFocus !== 'favorite') { App.activateInfoAction(); }

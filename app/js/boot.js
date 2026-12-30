@@ -5,6 +5,23 @@ var App = App || {};
 
     /* Invalide les callbacks réseau périmés (Save rapide, double boot, etc.). */
     App.catalogLoadGen = 0;
+    var REFRESH_PERIODS = { startup: 0, '24h': 86400000, '7d': 604800000, '30d': 2592000000 };
+    App.catalogRefreshInterval = function () {
+        var value = Storage.get(Storage.KEYS.catalogRefreshInterval);
+        return Object.prototype.hasOwnProperty.call(REFRESH_PERIODS, value) ? value : '24h';
+    };
+    App.catalogRefreshDue = function (savedAt, boot, now) {
+        var period = REFRESH_PERIODS[App.catalogRefreshInterval()];
+        if (period === 0) { return !!boot; }
+        now = now == null ? Date.now() : now;
+        return !Number(savedAt) || now < Number(savedAt) || now - Number(savedAt) >= period;
+    };
+    App.maybeRefreshCatalog = function (boot) {
+        if (App.backgroundSuspended || App.catalogRequestActive || !App.catalogAvailable ||
+            App.networkOnline === false || !App.catalogRefreshDue(App.catalogSavedAt, boot)) { return; }
+        if (!boot && App.catalogLastAttempt && Date.now() - App.catalogLastAttempt < 15 * 60000) { return; }
+        App.refreshCatalogFromServer({ soft: true });
+    };
 
     App.showCatalogLoading = function () {
         App.uiState = 'loading';
@@ -99,21 +116,25 @@ var App = App || {};
     App.onCatalogRefreshDone = function (fingerprint, catalog, opts) {
         opts = opts || {};
         var partial = catalog && catalog.partialTypes || [];
-        if (opts.soft && App.hasCatalogContent() && partial.length) {
-            catalog = App.mergePartialCatalog(catalog, App.catalog);
+        if (opts.soft && (App.fullCatalog || App.hasCatalogContent()) && partial.length) {
+            catalog = App.mergePartialCatalog(catalog, App.fullCatalog || App.catalog);
         }
+        App.catalogAvailable = true;
+        App.catalogSavedAt = partial.length ? (opts.soft ? App.catalogSavedAt || 0 : 0) : Date.now();
         if (typeof Xtream.clearSeriesInfoCache === 'function') {
             Xtream.clearSeriesInfoCache();
         }
-        if (opts.soft && App.hasCatalogContent()) {
+        if (opts.soft && (App.fullCatalog || App.hasCatalogContent())) {
             App.applyCatalogSoft(catalog);
         } else {
             App.startFromCatalog(catalog);
         }
-        /* Paint the catalogue before serializing the offline copy. */
-        setTimeout(function () {
-            if (fingerprint === App.catalogSourceFingerprint()) { App.persistCatalogCache(fingerprint, catalog); }
-        }, 100);
+        /* Keep the original snapshot, not the filtered view. Start its write immediately
+         * after displaying it, even if the viewer quickly closes the application. */
+        if (fingerprint === App.catalogSourceFingerprint()) {
+            App.persistCatalogCache(fingerprint, catalog, App.catalogSavedAt);
+        }
+        if (App.renderCatalogRefreshSettings) { App.renderCatalogRefreshSettings(); }
         App.toast(partial.length
             ? I18n.t('Catalogue partiel — rubriques indisponibles conservées')
             : I18n.t('Catalogue à jour'));
@@ -139,7 +160,7 @@ var App = App || {};
 
     App.onCatalogRefreshError = function (err, opts) {
         opts = opts || {};
-        if (App.hasCatalogContent()) {
+        if (App.catalogAvailable || App.hasCatalogContent()) {
             App.toast(I18n.t('Maj catalogue échouée — dernier catalogue conservé'));
             return;
         }
@@ -150,16 +171,15 @@ var App = App || {};
     /**
      * Fetch always from server (Xtream live+vod+series, or M3U).
      * opts.soft — update in place if a catalogue is already on screen.
-     * opts.fromHome — spinner Accueil (pas de toast « Mise à jour… »).
+     * opts.fromHome — refresh requested via the home logo.
      */
     App.refreshCatalogFromServer = function (opts) {
         opts = opts || {};
         var soft = !!opts.soft;
-        var fromHome = !!opts.fromHome;
         var onSettled = typeof opts.onSettled === 'function' ? opts.onSettled : null;
         var settled = false;
-        var gen = ++App.catalogLoadGen;
         if (App.cancelCatalogLoad) { App.cancelCatalogLoad(); App.cancelCatalogLoad = null; }
+        var gen = ++App.catalogLoadGen;
         var fingerprint = App.catalogSourceFingerprint();
         var creds = opts.source || App.xtreamFromStorage();
         var server = creds.server;
@@ -168,6 +188,11 @@ var App = App || {};
         var url = opts.source ? opts.source.m3u : Storage.get(Storage.KEYS.playlistUrl);
         var displayedProgress = false;
         App.catalogRequestActive = true;
+        if (!opts.source) {
+            App.catalogLastAttempt = Date.now();
+            App.catalogRefreshing = true;
+            App.showHomeRefreshSpinner();
+        }
         var loadOptions = { format: Xtream.liveFormat(), incremental: true, onProgress: function (catalog) {
             if (!stillCurrent() || soft || opts.source) { return; }
             if (displayedProgress) {
@@ -184,8 +209,10 @@ var App = App || {};
         function finishRefreshUi() {
             if (settled) { return; }
             settled = true;
-            if (stillCurrent()) { App.catalogRequestActive = false; App.cancelCatalogLoad = null; }
-            if (fromHome) { App.clearCatalogRefreshingUi(); }
+            if (stillCurrent()) {
+                App.catalogRequestActive = false; App.cancelCatalogLoad = null;
+                App.clearCatalogRefreshingUi();
+            }
             if (onSettled) { onSettled(); }
         }
 
@@ -212,9 +239,6 @@ var App = App || {};
         }
 
         var hasAccount = server && user && pass;
-        if ((hasAccount || url) && !fromHome && !opts.source && App.uiState !== 'loading') {
-            App.toast(I18n.t('Mise à jour du catalogue…'), true);
-        }
 
         if (hasAccount) {
             trackCancellation(Xtream.load(server, user, pass, loadOptions, loaded, failed));
@@ -254,6 +278,8 @@ var App = App || {};
                     url: ch.url || '',
                     categoryId: ch.categoryId || '',
                     logo: ch.logo || '',
+                    language: ch.language || '',
+                    country: ch.country || '',
                     userAgent: ch.userAgent || '',
                     referrer: ch.referrer || ''
                 });
@@ -270,7 +296,7 @@ var App = App || {};
 
     /* Actualisation manuelle du catalogue (anti double-trigger). */
     App.refreshCatalogFromHome = function () {
-        if (App.catalogRefreshing) { return; }
+        if (App.catalogRequestActive || App.catalogRefreshing) { return; }
         if (!App.catalogSourceFingerprint()) {
             App.toast(I18n.t('Bienvenue — configurez Xtream ou une URL M3U'));
             if (typeof App.showSetupWizard === 'function') { App.showSetupWizard(); }
@@ -280,7 +306,7 @@ var App = App || {};
         App.catalogRefreshing = true;
         App.showHomeRefreshSpinner();
         App.refreshCatalogFromServer({
-            soft: App.hasCatalogContent(),
+            soft: !!App.catalogAvailable || App.hasCatalogContent(),
             fromHome: true
         });
     }
@@ -315,7 +341,7 @@ var App = App || {};
     /*
      * Entry point unique (boot + Settings Save).
      * Settings Save: refresh réseau systématique.
-     * opts.fromBoot — cache si dispo (pas de refresh forcé) ; sinon fetch réseau.
+     * opts.fromBoot — cache first, then refresh in the background if due.
      */
     App.loadPlaylist = function (opts) {
         opts = opts || {};
@@ -341,23 +367,22 @@ var App = App || {};
             function applyCached() {
                 if (gen !== App.catalogLoadGen ||
                     fingerprint !== App.catalogSourceFingerprint()) { return; }
-                var cacheOk = cached && cached.fingerprint === fingerprint &&
-                    App.isUsableCachedCatalog(App.restoreCatalogUrls ? App.restoreCatalogUrls(cached.catalog) : cached.catalog);
+                var restored = cached && cached.fingerprint === fingerprint &&
+                    (App.restoreCatalogUrls ? App.restoreCatalogUrls(cached.catalog) : cached.catalog);
+                var cacheOk = App.isUsableCachedCatalog(restored);
 
                 if (cacheOk) {
                     try {
-                        /* Only a successfully displayed cache skips the network. */
-                        if (App.startFromCatalog(cached.catalog) !== false) {
-                            if (cached.v !== 3 && App.persistCatalogCache &&
-                                App.xtreamCreds && App.xtreamCreds.base) {
-                                setTimeout(function () {
-                                    if (fingerprint !== App.catalogSourceFingerprint()) { return; }
-                                    cached.catalog.base = App.xtreamCreds.base;
-                                    cached.catalog.username = App.xtreamCreds.username;
-                                    cached.catalog.password = App.xtreamCreds.password;
-                                    App.persistCatalogCache(fingerprint, cached.catalog);
-                                }, 500);
-                            }
+                        if (App.startFromCatalog(restored) !== false) {
+                            App.catalogAvailable = true;
+                            App.catalogSavedAt = Number(cached.savedAt) || 0;
+                            /* A sanitized v2/Android cache is already usable. Do not rewrite
+                             * it at each launch or reset the age of an old snapshot. */
+                            setTimeout(function () {
+                                if (gen === App.catalogLoadGen && fingerprint === App.catalogSourceFingerprint()) {
+                                    App.maybeRefreshCatalog(true);
+                                }
+                            }, 0);
                             return;
                         }
                     } catch (eCache) {}
@@ -442,12 +467,13 @@ var App = App || {};
                     if (App.startResumeSaveLoop) { App.startResumeSaveLoop(); }
                 }
             });
+            App.catalogRefreshTimer = setInterval(function () { App.maybeRefreshCatalog(false); }, 15 * 60000);
             App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS);
             App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000);
             Storage.hydrate(function () {
                 try {
                     App.applyDisplaySettings();
-                    /* Boot: cache si possible ; refresh réseau seulement sans cache. */
+                    /* Boot: cache first; network refresh only when due or missing. */
                     App.loadPlaylist({ fromBoot: true });
                 } catch (err) {
                     App.toast(I18n.t('Erreur de chargement : {error}', { error: err && err.message ? err.message : err }), true);
@@ -483,6 +509,7 @@ var App = App || {};
             if (!App.epgRefreshTimer) { App.epgRefreshTimer = setInterval(App.loadEpg, App.EPG_REFRESH_MS); }
             if (!App.liveProgrammeTimer) { App.liveProgrammeTimer = setInterval(App.refreshLiveProgrammes, 60000); }
             App.refreshLiveProgrammes();
+            if (App.catalogAvailable) { App.maybeRefreshCatalog(false); }
             if (App.uiState === 'search' && App.runSearchFilter) { App.runSearchFilter(true); }
             if (App.scheduleFollowedSeriesRefresh) { App.scheduleFollowedSeriesRefresh({ rebuildHome: true }); }
             if (!EPG.isLoaded || !EPG.isLoaded()) { App.loadEpg(); }

@@ -78,7 +78,10 @@ var App = App || {};
         var id = App.currentViewer().id;
         data.list.forEach(function (p) {
             if (p.id !== id) { return; }
-            ['name', 'avatar', 'audio', 'subtitles', 'autoplay'].forEach(function (key) {
+            if (Object.prototype.hasOwnProperty.call(changes, 'subtitles')) {
+                delete p.subtitleChoice;
+            }
+            ['name', 'avatar', 'audio', 'subtitles', 'subtitleChoice', 'autoplay'].forEach(function (key) {
                 if (Object.prototype.hasOwnProperty.call(changes, key)) { p[key] = changes[key]; }
             });
         });
@@ -126,9 +129,11 @@ var App = App || {};
         App._seriesCtxToken = (App._seriesCtxToken || 0) + 1;
         App._seriesCtxLoading = '';
         App._seriesCtxWaiters = [];
+        if (App.clearArtworkCache) { App.clearArtworkCache(); }
         App._followGeneration = (App._followGeneration || 0) + 1;
         App._followRefreshBusy = false;
         App._followRefreshAgain = null;
+        App._followCursor = 0;
         clearTimeout(App._followRefreshTimer);
         if (App._followRequestCancel) { App._followRequestCancel(); App._followRequestCancel = null; }
         data.active = id;

@@ -427,3 +427,131 @@ test('cached catalog reconstructs playback credentials from settings', () => {
     assert.equal(App.xtreamCreds.username, 'alice');
     assert.equal(App.xtreamCreds.password, 'secret');
 });
+
+test('an exact subtitle selection distinguishes tracks sharing a language and unnamed tracks', () => {
+    const h = avplayHarness();
+    const selected = [];
+    h.avplay.getTotalTrackInfo = () => [
+        { type: 'TEXT', index: 3, extra_info: '{"track_lang":"fra"}' },
+        { type: 'TEXT', index: 4, extra_info: '{"track_lang":"fra"}' },
+        { type: 'TEXT', index: 5 }
+    ];
+    h.avplay.setSelectTrack = (type, index) => selected.push([type, index]);
+    for (const pref of [{ index: 4, lang: 'fra' }, { index: 5, lang: '' }, { index: 5, lang: 'fra' }]) {
+        assert.equal(h.Player.applyPreferredTracks('', pref).text, true);
+    }
+    assert.deepEqual(selected, [['TEXT', 4], ['TEXT', 5], ['TEXT', 3]]);
+});
+
+test('AVPlay exposes subtitle languages and titles instead of repeated text/plain codec labels', () => {
+    const h = avplayHarness();
+    h.avplay.getTotalTrackInfo = () => [
+        { type: 'VIDEO', index: 0 },
+        { type: 'AUDIO', index: 1, extra_info: '{"language":"fre","channels":6}' },
+        { type: 'TEXT', index: 5, extra_info: '{"fourCC":"text/plain","track_lang":"und","subtitle_lang":"fra","track_name":"Forcés"}' },
+        { type: 'TEXT', index: 6, extra_info: { fourCC: 'text/plain', tags: { language: 'eng', title: 'SDH' } } },
+        { type: 'TEXT', index: 7, extra_info: '{"fourCC":"text/plain","track_lang":""}' }
+    ];
+    const tracks = h.Player.getTracks();
+    assert.match(tracks.text[0].label, /fra.*Forcés/);
+    assert.match(tracks.text[1].label, /eng.*SDH/);
+    assert.equal(tracks.text[2].label, 'Sous-titres 3');
+    assert.equal(tracks.text[2].lang, '');
+    assert.equal(tracks.text[2].index, 7);
+    assert.equal(tracks.audio[0].lang, 'fre');
+});
+
+test('Samsung metadata fallback numbers unknown tracks without changing AVPlay indices or inventing languages', () => {
+    const h = avplayHarness();
+    h.avplay.getTotalTrackInfo = () => [5, 6, 8].map(index => ({
+        type: 'TEXT', index, extra_info: '{"fourCC":"text/plain"}'
+    }));
+    const rows = h.Player.getTracks().text;
+    assert.deepEqual(Array.from(rows, r => r.label), ['Sous-titres 1', 'Sous-titres 2', 'Sous-titres 3']);
+    const source = { kind: 'episode', subtitleTracks: [{ language: 'deu' }] };
+    h.Player.useSubtitleInfo(rows, source, assert.fail);
+    source.subtitleTracks = [{ language: 'fra' }, { language: 'fra' }, { language: 'eng' }];
+    let updates = 0;
+    h.Player.useSubtitleInfo(rows, source, () => { updates++; });
+    assert.equal(updates, 1);
+    const updated = h.Player.getTracks().text;
+    assert.notEqual(updated[0].label, updated[1].label);
+    assert.deepEqual(Array.from(updated, t => [t.index, t.lang]), [[5,'fra'],[6,'fra'],[8,'eng']]);
+    h.Player.stop();
+    assert.equal(h.Player.getTracks().text[0].lang, '');
+});
+
+test('Matroska header parsing reads only complete subtitle entries and prefers BCP 47 tags', () => {
+    const h = vm.createContext({ Uint8Array });
+    load(h, 'track-metadata.js');
+    function element(hex, bytes) {
+        const payload = Buffer.from(bytes);
+        assert.ok(payload.length < 127);
+        return Buffer.concat([Buffer.from(hex, 'hex'), Buffer.from([128 + payload.length]), payload]);
+    }
+    const audio = element('ae', element('83', [2]));
+    const fr = element('ae', Buffer.concat([element('83', [17]), element('22b59c', 'fre'),
+        element('536e', 'Français forcés'), element('22b59d', 'fr-FR')]));
+    const en = element('ae', Buffer.concat([element('83', [17]), element('22b59c', 'eng')]));
+    const tracks = element('1654ae6b', Buffer.concat([audio, fr, en]));
+    const data = Buffer.concat([element('1a45dfa3', []), Buffer.from('1853806701ffffffffffffff', 'hex'), tracks]);
+    const read = bytes => JSON.parse(JSON.stringify(h.TrackMetadata.matroska(bytes)));
+    assert.deepEqual(read(data), [{ type: 17, language: 'fr-FR', title: 'Français forcés' },
+        { type: 17, language: 'eng', title: '' }]);
+    assert.deepEqual(read(data.subarray(0, -1)), []);
+    assert.deepEqual(read(Buffer.alloc(65537)), []);
+    assert.deepEqual(read(Buffer.from('not a Matroska stream')), []);
+});
+
+test('AVPlay cancels Matroska metadata lookups when playback changes and ignores stale callbacks', () => {
+    const h = avplayHarness();
+    const requests = [];
+    let cancelled = 0, updates = 0;
+    h.avplay.getTotalTrackInfo = () => [{ type: 'TEXT', index: 4, extra_info: '{"fourCC":"text/plain"}' }];
+    const context = vm.createContext({ ...timers(), I18n: frenchI18n(), webapis: { avplay: h.avplay },
+        window: { innerWidth: 1280, innerHeight: 720 },
+        TrackMetadata: { readHeader(url, done) { requests.push(done); return () => cancelled++; } } });
+    load(context, 'player.js');
+    const player = context.Player;
+    player.init();
+    function openMenu(kind) {
+        player.useSubtitleInfo(player.getTracks().text, { kind }, () => { updates++; });
+    }
+    player.play('https://example.test/film.mkv');
+    openMenu('live');
+    assert.equal(requests.length, 0);
+    openMenu('vod');
+    openMenu('vod');
+    assert.equal(requests.length, 1);
+    player.play('https://example.test/next.mkv');
+    assert.equal(cancelled, 1);
+    requests[0]([{ language: 'eng', title: 'SDH' }]);
+    assert.equal(updates, 0);
+    openMenu('episode');
+    let ready = 0;
+    assert.equal(player.waitForSubtitleInfo(() => { ready++; }), true);
+    requests[1]([{ language: 'fra', title: 'Forcés' }]);
+    assert.equal(updates, 1);
+    assert.equal(ready, 1);
+    assert.equal(player.waitForSubtitleInfo(assert.fail), false);
+    assert.match(player.getTracks().text[0].label, /fra.*Forcés/);
+    assert.equal(player.getTracks().text[0].index, 4);
+    player.stop();
+});
+
+test('a provider ignoring byte ranges is stopped as soon as the response headers arrive', () => {
+    let xhr;
+    const context = vm.createContext({ XMLHttpRequest: class {
+        constructor() { xhr = this; }
+        open(method, url) { assert.equal(method, 'GET'); }
+        setRequestHeader(k, v) { assert.equal(k, 'Range'); assert.equal(v, 'bytes=0-65535'); }
+        abort() { this.cancelled = true; }
+        send() { this.status = 200; this.readyState = 2; this.onreadystatechange(); }
+    } });
+    load(context, 'track-metadata.js');
+    let fallback;
+    context.TrackMetadata.readHeader('https://example.test/demo.mkv', tracks => { fallback = tracks.length; });
+    xhr.onloadend();
+    assert.equal(fallback, 0);
+    assert.equal(xhr.cancelled, true);
+});
