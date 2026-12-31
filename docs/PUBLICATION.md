@@ -2,84 +2,43 @@
 
 ## Publier sur GitHub et mettre à jour Apps2Samsung
 
-La signature Android se fait sur le Mac. Les builds hébergés sont non signés.
-La commande `publish` utilise GitHub CLI pour créer un brouillon et le rendre
-public seulement après vérification des quatre téléchargements.
+Après fusion sur `main`, **Check application** valide la révision. Si la version
+de `app/config.xml` dépasse la dernière version publique, **Publish Android TV and
+Samsung Tizen** publie automatiquement les deux paquets sur GitHub. Une version
+identique est ignorée. Pour préparer une sortie, augmenter la version au format
+`X.Y.Z` dans la PR à livrer. Le workflow crée lui-même le tag et les notes.
 
-### Une fois sur le Mac
+### Signature et contrôles
 
-- Installer Node.js 22, Git, Bash, zip, unzip, curl et les
-  [outils Android](ANDROID.md#compiler-sur-mac). Le SDK et Gradle déjà installés
-  dans `dist/android-local/` sont détectés sur le Mac. Ailleurs, définir
-  `JAVA_HOME`, `ANDROID_HOME` et placer Gradle 8.13 dans le PATH.
-- Conserver la [clé de mise à jour Android](ANDROID.md#publier-une-release-android)
-  sur le Mac. Aucun secret de signature à configurer dans GitHub Actions.
-- Pour la publication uniquement, installer [GitHub CLI](https://cli.github.com/)
-  et se connecter avec le compte autorisé sur le dépôt public (`gh auth login --web`).
-  Vérifier la connexion avec `gh auth status --hostname github.com`.
-  Ne jamais placer un jeton dans le dépôt, les notes ou les arguments de commande.
+Les runners Ubuntu de GitHub compilent et vérifient les deux applications depuis
+l’export public du même commit. Le job de signature utilise l’environnement
+`tv-release`, limité à la branche `main` dans Settings → Environments.
+Y conserver le PKCS#12 Android d’origine encodé en base64 dans
+`ANDROID_KEYSTORE_BASE64` et son mot de passe dans `ANDROID_KEYSTORE_PASSWORD`.
+Garder une sauvegarde hors ligne pour les futures mises à jour.
 
-### Préparer et vérifier
-
-Sur une copie propre de `main`, après intégration du code et du nouveau numéro
-dans `app/config.xml`, utiliser le même tag stable pour les deux plateformes.
-Exemple pour la prochaine version, à adapter :
-
-```sh
-git switch main
-git pull --ff-only
-node tools/release.js prepare v1.1.7
-node tools/release.js verify v1.1.7
-```
-
-La préparation refuse un arbre modifié, un tag local contradictoire ou une version
-différente. Elle exécute les tests et l’audit de confidentialité, exporte les
-sources publiques, puis lance Gradle et la construction Tizen depuis cet export.
-Le résultat apparaît seulement après succès dans `dist/releases/v1.1.7/`.
-`commit.txt` identifie la révision. Seuls ces quatre fichiers de `assets/`
-sont destinés à GitHub :
+Seule l’étape de signature reçoit ces secrets. La clé temporaire est supprimée en
+fin d’étape. La publication dispose seule du droit d’écriture et contrôle le
+certificat Android, la version, le bundle Tizen, l’alignement et les sommes SHA-256.
+Le brouillon doit contenir exactement quatre fichiers vérifiés par téléchargement.
 
 | Paquet | Somme SHA-256 |
 | --- | --- |
 | `chouette-tv.apk` signé pour Android TV | `chouette-tv.apk.sha256` |
-| `chouette-tv-v1.1.7-unsigned.wgt` pour Tizen | `SHA256SUMS.txt` |
+| `chouette-tv-v1.1.7-unsigned.wgt` pour Tizen (exemple) | `SHA256SUMS.txt` |
 
-Tester la mise à jour sur Android TV et Tizen, sans désinstaller l’application.
-Conserver le dossier pour reprendre un transfert. Pour reconstruire, déplacer
-l’ancien dossier hors du chemin cible. La commande refuse de l’écraser.
-`CHOUETTE_OFFLINE=1` utilise les dépendances Gradle déjà en cache.
-La préparation locale peut continuer si GitHub Actions attend un serveur.
+Apps2Samsung signe le WGT pour chaque téléviseur lors de l’installation.
 
-### Publier après validation
+### Vérification et reprise
 
-Préparer les notes publiques dans un fichier Markdown hors des sources et des
-quatre fichiers de distribution. La commande suivante **publie** la version :
-
-```sh
-node tools/release.js publish v1.1.7 dist/notes-v1.1.7.md
-```
-
-- Le commit préparé doit toujours être celui de `main` local et distant, avec
-  **Check application** réussi sur ce SHA. Une CI en attente bloque la mise en
-  ligne. Un tag existant doit désigner ce commit, la version doit augmenter.
-- L’outil crée un brouillon ciblant ce SHA, transfère les quatre fichiers et
-  compare chaque téléchargement avec la copie locale. Il vérifie de nouveau
-  la source avant de rendre la release publique, puis retélécharge les fichiers
-  sans authentification et contrôle le tag.
-- En cas d’interruption avant publication, relancer la même commande. Seuls les
-  fichiers absents du brouillon de ce SHA sont envoyés. Si un fichier est
-  incomplet, différent ou en trop, contrôler le brouillon avant de le corriger.
-  L’outil refuse de remplacer une version publique.
-- En cas de doute après la publication, vérifier les quatre liens depuis un
-  checkout propre de la révision publiée avec
-  `node tools/release.js public v1.1.7`. Cette vérification est aussi déclenchée
-  par GitHub Actions pour les releases stables. En cas d’échec, examiner les
-  fichiers publics avant toute intervention sur la release.
-
-Le workflow manuel **Validate Android and Tizen packages** sur `main` lance
-`node tools/release.js ci v1.1.7`. Il compile les deux paquets **non signés**,
-les contrôle et les regroupe en un artefact de diagnostic. L’APK de ce lot
-ne peut pas alimenter la commande de publication.
+Le lancement manuel sur `main` compile et signe la version courante, même si elle est déjà publiée.
+Cocher **Publish a pending version after verification** pour publier une nouvelle version.
+Après un échec, relancer les jobs en erreur. La reprise complète le brouillon
+du même commit et compare les fichiers octet par octet. En cas de conflit,
+examiner le brouillon avant toute intervention. Une version publique est définitive.
+Après publication, le workflow vérifie les quatre téléchargements anonymes.
+Pour répéter le contrôle depuis le commit du tag avec le SDK Android installé,
+exécuter `node tools/release.js public v1.1.7` en adaptant la version.
 
 Apps2Samsung synchronise séparément la version de `main`. Vérifier sa version
 dans le [catalogue](https://apps2samsung.com/catalog/resolved.json) après la

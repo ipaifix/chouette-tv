@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { checkSource, version, verifyFiles, checkAssets, sums, publish } = require('../tools/release');
+const { checkSource, version, verifyFiles, checkAssets, sums, publish, nextTag, requireMain } = require('../tools/release');
 
 const v = { ...version('v1.2.3'), sha: 'a'.repeat(40) };
 
@@ -85,12 +85,12 @@ function draftFixture(files) {
 test('a Tizen-only upload stays a draft; a retry verifies both platforms before making it public', t => {
     const files = packages(t);
     const { events, draft, remote } = draftFixture(files);
-    assert.throws(() => publish(v, files, null, remote), /Incomplete/);
+    assert.throws(() => publish(v, files, remote), /Incomplete/);
     assert.equal(draft.draft, true);
     assert.ok(!events.includes('edit'));
     draft.assets.push({ id: 4, name: 'chouette-tv.apk', state: 'uploaded', size: fs.statSync(path.join(files.assets, 'chouette-tv.apk')).size });
     events.length = 0;
-    publish(v, files, null, remote);
+    publish(v, files, remote);
     assert.deepEqual(events, ['checked', 'draft', 'checked', 'edit', 'public']);
 });
 
@@ -103,22 +103,61 @@ test('wrong revision, a failed download or a public tag prevent publication', t 
         if (conflict === 'older') previous.tag_name = 'v1.2.4';
         if (conflict === 'etag') remote.downloadAndCompare = () => { throw Error('different bytes'); };
         if (conflict === 'ci') remote.checkSource = () => { throw Error('queued'); };
-        assert.throws(() => publish(v, files, null, remote));
+        assert.throws(() => publish(v, files, remote));
         assert.ok(!events.includes('edit'));
     }
 });
 
-test('hosted releases never use signing secrets or produce publishable Android files', () => {
-    const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/android-release.yml'), 'utf8');
-    assert.doesNotMatch(workflow, /secrets\.|KEYSTORE|contents:\s*write|private\/|release\.js publish/);
-    assert.match(workflow, /release\.js ci /);
-    assert.match(workflow, /contents: read/);
-    assert.match(workflow, /release\.js public /);
-    assert.match(workflow, /types: \[published\]/);
-    assert.equal((workflow.match(/upload-artifact@/g) || []).length, 1);
+test('only an increased stable version starts a release', () => {
+    assert.equal(nextTag('1.1.6', 'v1.1.6'), '');
+    assert.equal(nextTag('1.1.7', 'v1.1.6'), 'v1.1.7');
+    assert.throws(() => nextTag('1.1.5', 'v1.1.6'));
+    assert.throws(() => nextTag('1.1.7-beta', 'v1.1.6'));
 });
 
-test('only green checks for the exact main revision and a compatible tag allow publication', () => {
+test('detached Actions checkout must match the main run and source repository', () => {
+    const env = { GITHUB_ACTIONS: 'true', GITHUB_REF: 'refs/heads/main', SOURCE_SHA: v.sha,
+        GITHUB_EVENT_NAME: 'workflow_run', GITHUB_REPOSITORY: 'ipaifix/chouette-tv' };
+    requireMain(v.sha, null, env);
+    for (const change of [{ GITHUB_REF: 'refs/heads/topic' }, { GITHUB_EVENT_NAME: 'pull_request' },
+        { SOURCE_SHA: 'b'.repeat(40) }, { GITHUB_REPOSITORY: 'other/fork' }]) {
+        assert.throws(() => requireMain(v.sha, null, { ...env, ...change }));
+    }
+});
+
+test('only the signing step receives keys and only the publisher can write', () => {
+    const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/android-release.yml'), 'utf8');
+    const [build, sign, publish] = workflow.split(/\n  (?:sign|publish):\n/);
+    assert.match(build, /workflow_run\.event == 'push'/);
+    assert.match(build, /workflow_run\.conclusion == 'success'/);
+    assert.match(build, /release\.js ci /);
+    assert.match(sign, /environment: tv-release/);
+    assert.equal((sign.match(/secrets\./g) || []).length, 2);
+    assert.match(sign, /release\.js unsigned [\s\S]*apksigner[\s\S]*release\.js verify /);
+    assert.doesNotMatch(build + publish, /secrets\.|KEYSTORE/);
+    assert.doesNotMatch(build + sign, /contents: write/);
+    assert.match(publish, /contents: write/);
+    assert.match(publish, /release\.js publish /);
+    assert.doesNotMatch(workflow, /uses: [^\n@]+@(?![0-9a-f]{40} )/);
+});
+
+test('unsigned build artifacts cannot be published as signed downloads', t => {
+    const { assets } = packages(t);
+    assert.throws(() => verifyFiles(assets, v, false));
+    fs.unlinkSync(path.join(assets, 'chouette-tv.apk'));
+    fs.unlinkSync(path.join(assets, 'chouette-tv.apk.sha256'));
+    const name = 'chouette-tv-unsigned.apk';
+    fs.writeFileSync(path.join(assets, name), 'sample');
+    const hash = crypto.createHash('sha256').update('sample').digest('hex');
+    fs.writeFileSync(path.join(assets, name + '.sha256'), hash + '  ' + name + '\n');
+    verifyFiles(assets, v, false);
+    assert.throws(() => verifyFiles(assets, v));
+});
+
+test('only green checks for the exact main revision and a compatible tag allow publication', t => {
+    const original = process.env.GITHUB_ACTIONS;
+    delete process.env.GITHUB_ACTIONS;
+    t.after(() => { if (original !== undefined) process.env.GITHUB_ACTIONS = original; });
     const ci = { head_sha: v.sha, event: 'push', head_branch: 'main', conclusion: 'success' };
     const hub = route => route === 'commits/main' ? { sha: v.sha } : { workflow_runs: [ci] };
     const refs = (cmd) => cmd === 'branch' ? 'main' : '';
@@ -136,9 +175,6 @@ test('only green checks for the exact main revision and a compatible tag allow p
 test('a fresh publication creates a draft pinned to the tested commit, then verifies every upload', t => {
     const files = packages(t);
     const { remote, events, draft, previous } = draftFixture(files);
-    const notes = files.assets + '.md';
-    t.after(() => fs.rmSync(notes, { force: true }));
-    fs.writeFileSync(notes, 'Chouette TV test');
     let created = false;
     const original = remote.api;
     remote.api = route => route.startsWith('releases?') && !created ? [previous] : original(route);
@@ -147,6 +183,7 @@ test('a fresh publication creates a draft pinned to the tested commit, then veri
         if (verb === 'create') {
             assert.equal(tag, v.tag);
             assert.ok(args.includes('--draft'));
+            assert.ok(args.includes('--generate-notes'));
             assert.equal(args[args.indexOf('--target') + 1], v.sha);
             created = true;
             events.push(verb);
@@ -159,7 +196,7 @@ test('a fresh publication creates a draft pinned to the tested commit, then veri
             action(cmd, verb, tag, ...args);
         }
     };
-    publish(v, files, notes, remote);
+    publish(v, files, remote);
     assert.deepEqual(events, ['checked', 'create', 'upload', 'draft', 'checked', 'edit', 'public']);
 });
 
@@ -178,21 +215,7 @@ test('a partial upload or a concurrent change must never expose an unverified as
                 return api(route);
             };
         }
-        assert.throws(() => publish(v, files, null, remote));
+        assert.throws(() => publish(v, files, remote));
         assert.ok(!events.includes('edit'));
     }
-});
-
-test('block non-public notes before any draft or upload', t => {
-    const files = packages(t);
-    const notes = files.assets + '.md';
-    t.after(() => fs.rmSync(notes, { force: true }));
-    const { remote, events, previous } = draftFixture(files);
-    remote.api = route => route.startsWith('releases?') ? [previous] : previous;
-    const unsafe = ['-----BEGIN', 'PRIVATE', 'KEY-----'].join(' ');
-    for (const body of [' ', 'data' + String.fromCharCode(0), unsafe]) {
-        fs.writeFileSync(notes, body);
-        assert.throws(() => publish(v, files, notes, remote), /non-public release notes/);
-    }
-    assert.ok(!events.includes('create'));
 });

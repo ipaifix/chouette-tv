@@ -11,12 +11,11 @@ Node.js 18+ et Bash sont requis. `NODE` peut désigner un autre exécutable Node
 Les contrôles vérifient syntaxe, bundle, régressions et export public sans
 contacter de fournisseur. `build-bundle.sh --check` ne modifie pas le bundle.
 
-## Publication depuis le Mac
+## Publication sur GitHub Actions
 
-`node tools/release.js prepare vX.Y.Z` prépare les deux paquets et leurs sommes
-de contrôle dans `dist/releases/`. Utiliser une version réelle définie dans
-`app/config.xml`. Voir le [guide de publication](../docs/PUBLICATION.md)
-pour la vérification, la publication du brouillon et la reprise sur erreur.
+Le workflow publie les deux paquets après validation d’une nouvelle version
+sur main. Voir le [guide de publication](../docs/PUBLICATION.md) pour les
+secrets, les contrôles de signature et la reprise sur erreur.
 
 ## Variantes et export
 
