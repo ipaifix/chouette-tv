@@ -1,26 +1,50 @@
-# Préparer la publication
-
-Les outils locaux préparent l’export public. Le workflow GitHub Actions
-prépare les paquets Android et Tizen à joindre à la release.
+# Publier Chouette TV
 
 ## Publier sur GitHub et mettre à jour Apps2Samsung
 
-1. Intégrer le code de la version et le numéro correspondant dans
-   `app/config.xml` sur la branche publique `main`. Les contrôles CI doivent
-   passer sur cette révision. Conserver les identifiants Tizen publics pour
-   permettre la mise à jour sur la TV.
-2. Sur `main`, lancer **Prepare Android and Tizen release** en indiquant le tag
-   stable `vMAJOR.MINOR.PATCH`. Le workflow vérifie la branche, la version
-   Tizen et la révision du tag s’il existe déjà. Il génère un APK signé et un
-   WGT non signé à partir de la même révision. Voir la configuration de la
-   [signature Android](ANDROID.md#publier-une-release-android).
-3. Tester la mise à jour et joindre les deux paquets et leurs fichiers SHA-256
-   au brouillon GitHub. Créer le tag sur le SHA indiqué par le run Actions
-   et publier le brouillon. Vérifier les quatre téléchargements publics.
-4. Attendre la prochaine synchronisation du catalogue Apps2Samsung et y
-   vérifier la version de Chouette TV. Le [manifeste communautaire](https://raw.githubusercontent.com/Apps2Samsung/tizen-community-packages/main/packages/ipaifix__chouette-tv.json)
-   compile `app/` sur `main` à chaque mise à jour. Le WGT joint à la release
-   reste disponible pour une installation manuelle pendant ce délai.
+Après fusion sur `main`, **Check application** valide la révision. Si la version
+de `app/config.xml` dépasse la dernière version publique, **Publish Android TV and
+Samsung Tizen** publie automatiquement les deux paquets sur GitHub. Une version
+identique est ignorée. Pour préparer une sortie, augmenter la version au format
+`X.Y.Z` dans la PR à livrer. Le workflow crée lui-même le tag et les notes.
+
+### Signature et contrôles
+
+Les runners Ubuntu de GitHub compilent et vérifient les deux applications depuis
+l’export public du même commit. Le job de signature utilise l’environnement
+`tv-release`, limité à la branche `main` dans Settings → Environments.
+Y conserver le PKCS#12 Android d’origine encodé en base64 dans
+`ANDROID_KEYSTORE_BASE64` et son mot de passe dans `ANDROID_KEYSTORE_PASSWORD`.
+Garder une sauvegarde hors ligne pour les futures mises à jour.
+
+Seule l’étape de signature reçoit ces secrets. La clé temporaire est supprimée en
+fin d’étape. La publication dispose seule du droit d’écriture et contrôle le
+certificat Android, la version, le bundle Tizen, l’alignement et les sommes SHA-256.
+Le brouillon doit contenir exactement quatre fichiers vérifiés par téléchargement.
+
+| Paquet | Somme SHA-256 |
+| --- | --- |
+| `chouette-tv.apk` signé pour Android TV | `chouette-tv.apk.sha256` |
+| `chouette-tv-v1.1.7-unsigned.wgt` pour Tizen (exemple) | `SHA256SUMS.txt` |
+
+Apps2Samsung signe le WGT pour chaque téléviseur lors de l’installation.
+
+### Vérification et reprise
+
+Le lancement manuel sur `main` compile et signe la version courante, même si elle est déjà publiée.
+Cocher **Publish a pending version after verification** pour publier une nouvelle version.
+Après un échec, relancer les jobs en erreur. La reprise complète le brouillon
+du même commit et compare les fichiers octet par octet. En cas de conflit,
+examiner le brouillon avant toute intervention. Une version publique est définitive.
+Après publication, le workflow vérifie les quatre téléchargements anonymes.
+Pour répéter le contrôle depuis le commit du tag avec le SDK Android installé,
+exécuter `node tools/release.js public v1.1.7` en adaptant la version.
+
+Apps2Samsung synchronise séparément la version de `main`. Vérifier sa version
+dans le [catalogue](https://apps2samsung.com/catalog/resolved.json) après la
+synchronisation. Le [manifeste communautaire](https://raw.githubusercontent.com/Apps2Samsung/tizen-community-packages/main/packages/ipaifix__chouette-tv.json)
+compile `app/` sur `main` à chaque mise à jour. Le WGT joint à la release
+reste disponible pour une installation manuelle pendant ce délai.
 
 ## Export public contrôlable
 

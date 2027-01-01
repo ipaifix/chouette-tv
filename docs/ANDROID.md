@@ -63,16 +63,9 @@ Elle utilise un identifiant Android dérivé du `packageId` Tizen de sa
 configuration et des ressources générées hors des fichiers suivis.
 
 ## Publier une release Android
-
-Configurer les secrets Actions `ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` et `ANDROID_KEY_PASSWORD`.
-Le premier contient le keystore encodé en Base64. Conserver une sauvegarde du
-keystore. Android exige la même identité et la même clé pour une mise à jour.
-
-Suivre le [processus de publication Android et Tizen](PUBLICATION.md#publier-sur-github-et-mettre-à-jour-apps2samsung).
-Le workflow **Prepare Android and Tizen release** compile, signe et vérifie
-l’APK de la révision de `main`. L’artefact `chouette-tv-android-release`
-contient `chouette-tv.apk` et `chouette-tv.apk.sha256`.
+La publication sur GitHub Actions utilise le certificat Android d’origine pour
+permettre la mise à jour sur place. Le workflow vérifie son empreinte et
+l’identité du paquet avant diffusion. Voir le [guide de publication](PUBLICATION.md).
 
 Le `versionCode` vaut `MAJOR × 1 000 000 + MINOR × 1 000 + PATCH`,
 avec au plus trois chiffres pour les deux derniers champs. Publier les tags dans
